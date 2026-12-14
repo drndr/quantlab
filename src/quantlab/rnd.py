@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import datetime as dt
 import json
 import math
 import sys
@@ -18,7 +17,6 @@ from .engine.metrics import sharpe, sharpe_bootstrap
 
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
-from .paths import REPORTS
 from .periods import build_periods, holdout_names
 from .pipeline import Period, PreparedPeriod, backtest_config, prepare_periods, run_config_periods
 
@@ -45,12 +43,6 @@ class CandidateScore:
     avg_sharpe: float
     # If constraint violated, how far over the cap (positive number)
     maxdd_violation: float
-
-
-def _now_slug() -> str:
-    # Europe/Berlin local time for folder naming
-    now = dt.datetime.now()
-    return now.strftime("%Y-%m-%d_%H%M%S")
 
 
 def _set_in(cfg: dict[str, Any], dotted_key: str, value: Any) -> None:
@@ -268,61 +260,6 @@ def _positive_number(value: Any) -> float:
     return x
 
 
-def _decision_dir(slug: str) -> Path:
-    root = REPORTS / "trend_based" / "decisions"
-    root.mkdir(parents=True, exist_ok=True)
-    today = dt.datetime.now().strftime("%Y-%m-%d")
-    folder = root / f"{today}_{slug}"
-    return folder
-
-
-def _write_decision_bundle(
-    *,
-    slug: str,
-    cfg: dict[str, Any],
-    topk: pd.DataFrame | None,
-    best_results: pd.DataFrame,
-    score: CandidateScore,
-    notes: dict[str, Any],
-) -> Path:
-    d = _decision_dir(slug)
-    d.mkdir(parents=True, exist_ok=True)
-
-    (d / "best.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
-    best_results.to_csv(d / "results.csv", index=False)
-
-    if topk is not None:
-        topk.to_csv(d / "top_k.csv", index=False)
-
-    (d / "notes.json").write_text(json.dumps(notes, indent=2, sort_keys=True), encoding="utf-8")
-
-    holdout_line = ""
-    if notes.get("score_exclude"):
-        ran = notes.get("with_holdout") or "none"
-        holdout_line = f"Holdouts (never scored): {notes.get('score_exclude')}; run: {ran}\n\n"
-
-    decision_md = (
-        f"# Decision: {slug}\n\n"
-        f"Timestamp: {dt.datetime.now().isoformat(timespec='seconds')}\n\n"
-        f"Objective: maximize sum(period PnL%) subject to worst MaxDD <= {notes['dd_cap_percent']}%\n\n"
-        + holdout_line
-        + f"## Best score\n\n"
-        + f"- OK under cap: {score.ok}\n"
-        + f"- Sum PnL%: {score.sum_pnl:.2f}\n"
-        + f"- Worst MaxDD%: {score.worst_maxdd:.2f}\n"
-        + f"- Avg Sharpe: {score.avg_sharpe:.2f}\n\n"
-        + f"## Files\n\n"
-        + f"- best.yaml\n"
-        + f"- results.csv\n"
-        + f"- top_k.csv (if sweep)\n"
-        + f"- notes.json\n"
-    )
-    (d / "DECISION.md").write_text(decision_md, encoding="utf-8")
-
-    (d / "raw").mkdir(exist_ok=True)
-    return d
-
-
 def _emit(args: argparse.Namespace, *, payload: dict[str, Any], text: str) -> None:
     fmt = (getattr(args, "format", "json") or "json").strip().lower()
     if fmt == "text":
@@ -381,30 +318,6 @@ def cmd_run(args: argparse.Namespace) -> int:
     }
 
     _emit(args, payload=payload, text=text)
-
-    if args.decision_slug:
-        notes = {
-            "kind": "run",
-            "config_path": str(args.config),
-            "mode": (cfg.get("periods", {}) or {}).get("mode"),
-            "dd_cap_percent": float(args.dd_cap),
-            "initial_capital": float(args.initial_capital),
-            "score_exclude": list(score_exclude),
-            "with_holdout": list(args.with_holdout),
-        }
-        d = _write_decision_bundle(
-            slug=args.decision_slug,
-            cfg=cfg,
-            topk=None,
-            best_results=results_df,
-            score=score,
-            notes=notes,
-        )
-        msg = f"\nWrote decision bundle: {d}"
-        if (getattr(args, "format", "json") or "json").strip().lower() == "json":
-            print(msg, file=sys.stderr)
-        else:
-            print(msg)
 
     return 0
 
@@ -565,36 +478,6 @@ def cmd_sweep(args: argparse.Namespace) -> int:
 
     _emit(args, payload=payload, text=text)
 
-    if args.decision_slug:
-        assert best_cfg is not None and best_score is not None and best_results_df is not None
-        notes = {
-            "kind": "sweep",
-            "sweep_path": str(args.sweep),
-            "base": str(base_path),
-            "mode": (best_cfg.get("periods", {}) or {}).get("mode"),
-            "dd_cap_percent": dd_cap,
-            "initial_capital": initial_capital,
-            "objective": "sum_pnl subject_to worst_maxdd_cap",
-            "sweep_kind": kind,
-            "n_candidates": len(combos),
-            "grid": {k: grid[k] for k in keys},
-            "score_exclude": holdout_names(best_cfg),
-            "with_holdout": list(args.with_holdout),
-        }
-        d = _write_decision_bundle(
-            slug=args.decision_slug,
-            cfg=best_cfg,
-            topk=topk_df,
-            best_results=best_results_df,
-            score=best_score,
-            notes=notes,
-        )
-        msg = f"\nWrote decision bundle: {d}"
-        if (getattr(args, "format", "json") or "json").strip().lower() == "json":
-            print(msg, file=sys.stderr)
-        else:
-            print(msg)
-
     return 0
 
 
@@ -621,7 +504,6 @@ def main(argv: list[str] | None = None) -> int:
         choices=["json", "text"],
         help="Output format (default: json)",
     )
-    ap_run.add_argument("--decision-slug", default="", help="If set, write decision bundle under reports/trend_based/decisions")
     ap_run.add_argument("--with-holdout", nargs="+", default=[], metavar="NAME", help=WITH_HOLDOUT_HELP)
     ap_run.set_defaults(func=cmd_run)
 
@@ -634,7 +516,6 @@ def main(argv: list[str] | None = None) -> int:
         choices=["json", "text"],
         help="Output format (default: json)",
     )
-    ap_sw.add_argument("--decision-slug", default="", help="If set, write decision bundle")
     ap_sw.add_argument("--progress", default="", help="Print progress every N combos")
     ap_sw.add_argument("--with-holdout", nargs="+", default=[], metavar="NAME", help=WITH_HOLDOUT_HELP)
     ap_sw.set_defaults(func=cmd_sweep)

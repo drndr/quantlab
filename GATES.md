@@ -1,0 +1,143 @@
+# Gates
+
+The strategy (`TrendStrategyWithGates`) starts from a simple trend signal and passes it through
+the gates listed under `pipeline:` in the config, in that order. Each gate takes the position
+series and returns a changed one: it can block entries, force the position flat, or change its size.
+
+- **Position size:** 0 = flat, 1 = 0.01 lot (1 oz), 2 = 0.02 lot. Long only; the engine caps size at 2.
+- **Timing:** a gate decides at a bar's close, using data up to that close. The engine fills the
+  decision at the next bar's close (5 minutes later). Gates add no delay of their own.
+- **15-minute data:** gates marked *15m* compute on 15-minute bars (stamped at their close) and apply
+  the last finished 15-minute value to each 5-minute bar.
+- **Order matters:** e.g. sizing after the filters, the shock exit last.
+
+Results of switching gates on and off are in [JOURNAL.md](JOURNAL.md).
+
+## Overview
+
+| Gate | Type | In `current.yaml` | What it does |
+|---|---|---|---|
+| *base signal* | signal | yes (EMA 30/110) | Long while the fast moving average is above the slow one |
+| `ema_sep` | entry filter, 15m | yes | Only long when the 15m EMAs are clearly apart (trend, not chop) |
+| `nochop` | entry filter, 15m | yes | Only long when most recent 15m closes are above their EMA |
+| `htf_confirm` | entry filter, 15m | no | Only long when the 15m SMA fast is above slow |
+| `corr` | entry filter + sizing | no | Only enter when gold's correlation with silver/EURUSD is stable; size by confirmations |
+| `time_filter` | force flat | yes | Flat around calendar events (FOMC) and in blocked months (June) |
+| `ema_strength_sizing` | sizing, 15m | yes | Size 2 instead of 1 when the trend is strong at entry |
+| `seasonality_cap` | sizing | no | Cap the size in chosen months |
+| `churn` | entry control | no | Wait N bars before entering; cooldown after an exit |
+| `shock_exit` | exit | yes | Exit when one 5m bar moves more than a threshold |
+| `mid_loss_limiter` | exit | no | Exit losing trades in a mid-duration band |
+| `no_recovery_exit` | exit | no | Exit if a trade isn't above a return after N bars |
+| `profit_milestone` | exit | no | Exit if a trade never reached a profit milestone by N bars |
+| `rolling_max_exit` | exit | no | Exit if a trade's recent best return is too low |
+
+## Base signal
+
+`trend: {fast, slow, ma_kind}` on 5-minute closes: position 1 while MA(fast) > MA(slow), else 0.
+`ma_kind` is `ema` or `sma`. Canonical: EMA 30/110.
+
+## Entry filters
+
+### `ema_sep` *(15m)*
+**Purpose:** stay out of choppy, directionless markets.
+**How:** on 15m bars, long is allowed only if EMA(`ema_fast`) > EMA(`ema_slow`) **and** their gap is
+more than `sep_k` × ATR(`atr_n`). Otherwise the position is forced to 0.
+**Canonical:** `ema_fast 50, ema_slow 300, atr_n 20, sep_k 0.07`.
+
+### `nochop` *(15m)*
+**Purpose:** require a sustained trend, not one cross.
+**How:** counts the 15m closes above EMA(`ema`) over the last `lookback` bars; long is allowed only if
+the count is at least `min_closes`. With `entry_held: true` it is checked at entry only and the trade
+is then kept (in that mode the size is reset to 1).
+**Canonical:** `ema 20, lookback 40, min_closes 25, entry_held false`.
+
+### `htf_confirm` *(15m)*
+**Purpose:** confirm the 5m trend with the 15m trend.
+**How:** long is allowed only while 15m SMA(`fast`) > SMA(`slow`).
+**Status:** dropped from the canonical config in February.
+
+### `corr`
+**Purpose:** only trade when gold moves in a stable relationship with silver (XAGUSD) and the euro (EURUSD).
+**How:** rolling correlation of 5m returns with each; "stable" when |corr| ≥ `*_min_abs` and the sign
+flipped at most `*_max_flips` times over `*_flip_lookback` bars. An entry needs one (`logic: or`) or both
+(`and`) stable; the trade is then held. Size is `confirm_size_one` with one confirmation and
+`confirm_size_both` with both.
+**Status:** not canonical; needs XAGUSD and EURUSD data (not downloaded). Its stability check uses the
+previous bar, one bar more than the timing rule. Not covered by the golden test.
+
+## Time filter
+
+### `time_filter`
+**Purpose:** avoid holding through scheduled market shocks and a weak season.
+**How:** settings live in the config's top-level `time_filter:` block (the gate has no params):
+- `events: {FOMC: {pre_hours, post_hours}}` → flat from `pre_hours` before to `post_hours` after each
+  event in `data/econ_calendar/events.csv` (New York time, daylight saving handled).
+- `months: {block: [6]}` → flat for whole months.
+
+No position is held during a blocked bar: the exit fills at the close of the bar before the window.
+The run fails if a configured event isn't in the calendar or the calendar doesn't cover the period.
+**Canonical:** FOMC 2h before / 0.5h after; June blocked.
+**Known issue:** unscheduled events (2019-10-11, the 2020 emergency actions) also get the "before"
+window, which assumes knowing they were coming.
+
+## Sizing
+
+### `ema_strength_sizing` *(15m)*
+**Purpose:** take more risk when the trend is strong.
+**How:** at each entry, if 15m EMA(`ema_fast`) − EMA(`ema_slow`) > `strong_k` × ATR(`atr_n`) on the
+**previous** bar, the trade gets `size_strong`, otherwise `size_base`; the size is kept for the whole trade.
+It never creates entries.
+**Canonical:** `ema_fast 40, ema_slow 300, atr_n 20, strong_k 0.2, size_base 1.0, size_strong 2.0`.
+
+### `seasonality_cap`
+**Purpose:** limit size in historically weak months.
+**How:** `month_size_cap: {6: 1.0}` caps the size in June at 1. Replaced in February by blocking June
+in `time_filter`.
+
+## Entry control
+
+### `churn`
+**Purpose:** cut quick in-and-out trades.
+**How:** an entry waits until the signal has been on for `min_on_bars` bars; after an exit, new entries
+are blocked for `cooldown_bars` bars (the whole would-be trade is dropped).
+
+## Exits
+
+### `shock_exit`
+**Purpose:** get out after a violent bar.
+**How:** a shock is a 5m bar return with |return| ≥ `shock_exit_abs_ret`, or ≥ `shock_exit_sigma_k` ×
+its rolling standard deviation over `shock_exit_sigma_window` bars. The rest of the trade is closed from
+the shock bar (filled at the next bar's close); `shock_cooldown_bars` blocks entries for a while after.
+Both directions count, so an up-spike also exits (it works like a take-profit).
+**Canonical:** `shock_exit_abs_ret 0.007` (0.7%), no sigma, no cooldown.
+
+### `mid_loss_limiter`, `no_recovery_exit`, `profit_milestone`, `rolling_max_exit`
+**Purpose:** cut trades that go nowhere, from February's trade-duration analysis.
+**How:** based on the unrealised return since entry (price / entry signal price − 1):
+- `mid_loss_limiter`: exit if `min_bars` ≤ bars in trade ≤ `max_bars` and return ≤ `stop_ret`.
+- `no_recovery_exit`: exit if bars in trade ≥ `bar_n` and return ≤ `min_ret`.
+- `profit_milestone`: exit if bars in trade ≥ `bar_n` and the best return so far < `milestone_ret`.
+- `rolling_max_exit`: exit if bars in trade ≥ `min_bars` and the best return over the last `window_bars` < `min_peak_ret`.
+
+**Status:** not canonical. They use the previous bar's values (one bar more than the timing rule) and
+measure from the signal price, not the fill price.
+
+## Adding a gate
+
+1. Add a class under `src/quantlab/strategies/gates/` and register it:
+
+```python
+from quantlab.strategies.gates.registry import register_gate
+
+@register_gate("my_gate")
+class MyGate:
+    def __init__(self, **params): ...
+    @property
+    def name(self) -> str: ...
+    def __call__(self, positions, prices, context=None): ...  # returns the new position series
+```
+
+2. Add its typed params to `src/quantlab/configs/schema.py` (unknown keys are rejected).
+3. Add a golden case in `tests/regression/test_golden.py` (the test fails until every gate has one).
+4. Describe it here.

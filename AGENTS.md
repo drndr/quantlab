@@ -1,0 +1,35 @@
+# Working in quantlab
+
+Research repo for a long-only XAUUSD 5-minute trend strategy, sized for one broker account:
+$1,000, IC Markets Raw Spread, 0.01 lot = 1 oz, up to 2 oz, 1:20 margin. **Fixed-lot sizing is
+intentional**; don't switch to %-of-equity sizing.
+
+## Research protocol
+- Tune and decide on **2020–22 and 2023–25 only** (2023–25 weighs more).
+- **Holdouts: 2019 and 2026.** `quantlab-rnd` skips them; don't run them (`--with-holdout NAME`) or
+  quote their results unless the user asks. Every time one is opened, add a line to the holdout log
+  in [JOURNAL.md](JOURNAL.md). The explorer (the webapp) always shows them.
+- Every experiment or decision gets a [JOURNAL.md](JOURNAL.md) entry: date, what changed, periods,
+  numbers, decision, commit, and the command to rerun it. Update "Current baseline" when the
+  canonical config's results change.
+- [GATES.md](GATES.md) describes each gate; keep it current when a gate or the config changes.
+
+## Code rules
+- Timing: a decision at a bar's close fills at the next bar's close. Gates add no delay of their own
+  and use no data after the bar's close.
+- Costs come from the config (`costs:`): commission, spread, overnight swap. Don't hard-code them.
+- Run `./check.sh` before committing. Update the golden file (`python tests/regression/test_golden.py --update`)
+  only for an intended behaviour change, and say which one in the commit message.
+
+## Git
+- Commit straight to `main` (no branches), and only when the user asks.
+- No AI co-author or attribution lines in commit messages.
+
+## Commands (repo root, venv active)
+```
+quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml   # tuning periods
+quantlab-rnd sweep --sweep my_sweep.yaml
+quantlab-ui --port 8080                                                     # the explorer
+quantlab-download --symbols XAUUSD --start 2026-12-14                        # new data
+./check.sh
+```

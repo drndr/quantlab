@@ -2,7 +2,7 @@
 
     <repo>/src/quantlab/  code + configs (this file is <repo>/src/quantlab/paths.py)
     <repo>/data/          datasets (not tracked) + econ_calendar inputs
-    <repo>/reports/       generated reports + decision bundles
+    <repo>/reports/       generated HTML reports
 
 Relative paths in configs (e.g. `data/econ_calendar/...`) are relative to <repo>.
 """

@@ -10,6 +10,8 @@ It includes a WebUI runner for HTML reports and an agent-friendly `quantlab.rnd`
 - **Config-as-truth** — YAML configs define the full pipeline; no hidden logic in code
 - **Agent-friendly CLI** — `quantlab.rnd` outputs JSON, designed for automated R&D loops
 
+Docs: [GATES.md](GATES.md) (what each gate does) · [JOURNAL.md](JOURNAL.md) (research log: results, decisions, holdout use) · [AGENTS.md](AGENTS.md) (rules for agents working here).
+
 ## File Structure
 
 ```
@@ -25,7 +27,7 @@ It includes a WebUI runner for HTML reports and an agent-friendly `quantlab.rnd`
 │   │   ├── mean_reversion.py
 │   │   ├── trend_following.py   # TrendStrategy, TrendStrategyWithGates
 │   │   └── gates/               # Composable gate implementations
-│   ├── time_filter/             # Time-blocking infra (FOMC + econ calendar + month blocks)
+│   ├── time_filter/             # Time-blocking infra (event calendar + month blocks)
 │   ├── data/                    # Data code (the datasets live in <repo>/data/)
 │   │   ├── dukascopy.py         # Dukascopy download: ticks (1s/1m) or minute candles (1m)
 │   │   ├── resampling.py        # 5m/15m mid + OHLC
@@ -35,16 +37,17 @@ It includes a WebUI runner for HTML reports and an agent-friendly `quantlab.rnd`
 │   ├── configs/
 │   │   ├── schema.py            # Pydantic validation for canonical config
 │   │   └── trend_based/
-│   │       ├── reference/       # Archived reference configs
 │   │       └── current.yaml     # Canonical config
 │   ├── reporting/               # Report generation (HTML)
 │   ├── webui/                   # Browser interface
 │   ├── rnd.py                   # Low-token CLI runner (agent-friendly)
 │   ├── pipeline.py              # Shared run pipeline: data -> time filter -> strategy -> engine
 │   └── periods.py / paths.py    # Period building, repo + data paths
-├── data/                        # Datasets (not tracked) + econ_calendar inputs (tracked)
-├── reports/                     # Output reports + decision bundles
+├── data/                        # Datasets (not tracked) + econ_calendar and rates inputs (tracked)
+├── reports/                     # Generated HTML reports (not tracked)
 ├── tests/                       # Unit tests + regression (golden series)
+├── archive/2026-02/             # February's research (GPT-5.2 + OpenClaw), kept as is
+├── README.md · GATES.md · JOURNAL.md · AGENTS.md (+ CLAUDE.md → AGENTS.md)
 ├── pyproject.toml               # Dependencies, commands, pytest config
 └── check.sh                     # Unit + regression checks (one command)
 ```
@@ -60,20 +63,16 @@ python -m venv .venv
 
 Then activate the venv (`source .venv/bin/activate`, Windows: `.venv\Scripts\activate`) and run everything from the repo root.
 
-### WebUI (human inspection)
+### Explorer (web UI)
 ```bash
-quantlab-ui --port 8080
+quantlab-ui --port 8080      # then open http://localhost:8080
 ```
 
 ### CLI R&D loop (agent-friendly)
 ```bash
 # JSON by default; use --format text for humans.
 
-# Configs
-# - canonical run:     src/quantlab/configs/trend_based/current.yaml
-# - reference:         src/quantlab/configs/trend_based/reference/*.yaml
-
-# Single scoring run
+# Single scoring run (canonical config)
 quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml
 
 # Holdouts (2019: periods.holdout, 2026: periods.score_exclude) are not run while tuning; the WebUI shows them.
@@ -81,8 +80,9 @@ quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml
 
 # (Optional) Sweeps
 # Sweeps are driven by `quantlab-rnd sweep` and dotted-path keys (see `--help`).
-# Decision bundles are written under `reports/trend_based/decisions/`.
 ```
+
+Results and decisions go into [JOURNAL.md](JOURNAL.md).
 
 ## Data Management
 
@@ -112,122 +112,45 @@ The fed funds rate for overnight swap (`data/rates/fed_funds.csv`) comes from FR
 | `dukascopy_15m` | ts, bid, ask, mid, spread |
 | `dukascopy_15m_ohlc` | ts, open, high, low, close |
 
-## Strategy Classes
+## Strategies
 
-- `TrendStrategyWithGates`: main strategy (MA crossover + configurable gate pipeline from YAML).
-  Supports SMA or EMA via `ma_kind` param in config.
-- Baselines: `BuyAndHoldStrategy`, `TrendStrategy` (simple MA crossover), `MeanReversionStrategy`.
-
-## Composable Gates
-
-`TrendStrategyWithGates` applies a gate pipeline on top of a base trend signal.
-
-### Gate Reference
-
-| Gate | Category | Purpose |
-|------|----------|---------|
-| `ema_sep` | Entry filter | Require EMA separation > ATR × k (avoid chop) |
-| `nochop` | Entry filter | Require N closes above EMA in lookback (sustained trend) |
-| `htf_confirm` | Entry filter | Require HTF SMA fast > slow |
-| `corr` | Entry filter + sizing | Correlation stability filter + confirm sizing (XAG/EUR) |
-| `time_filter` | Time filter | Force flat around calendar events (FOMC, CPI, …) and in blocked months |
-| `ema_strength_sizing` | Sizing | Size up when HTF EMA separation is strong |
-| `seasonality_cap` | Sizing | Cap position size by calendar month |
-| `churn` | Churn control | Entry debounce + re-entry cooldown |
-| `shock_exit` | Exit | Force-flat on large adverse bar moves |
-| `mid_loss_limiter` | Exit | Exit losers in toxic mid-duration band |
-| `no_recovery_exit` | Exit | Exit if no new equity high within N bars |
-| `profit_milestone` | Exit | Partial exit at profit milestones |
-| `rolling_max_exit` | Exit | Exit below rolling max threshold |
-
-### Registering new gates:
-- Add a new gate class under `src/quantlab/strategies/gates/` and register it:
-
-```python
-from quantlab.strategies.gates.registry import register_gate
-
-@register_gate("my_gate")
-class MyGate:
-    def __init__(self, **params): ...
-    @property
-    def name(self) -> str: ...
-    def __call__(self, positions, prices, context=None): ...
-```
-
-- Then reference it from YAML:
-
-```yaml
-pipeline:
-  - gate: my_gate
-    params: {}
-```
-
+- **Best Trend** (`TrendStrategyWithGates`): a moving-average crossover passed through the config's gate pipeline. [GATES.md](GATES.md) describes the signal, each gate and how to add one.
+- **Baselines**: buy & hold, simple trend (MA 20/100), mean reversion (z-score).
 
 ## Configuration
 
-Canonical config (tracked):
-- `src/quantlab/configs/trend_based/current.yaml`
+`src/quantlab/configs/trend_based/current.yaml` is the canonical config. The explorer and `quantlab-rnd` both read it and reject unknown keys.
 
-Gate pipeline config:
-- `current.yaml` uses `pipeline:`, a list of `{gate, params}` entries.
-- Gate is ON if it appears in `pipeline:`.
-- Gate order is the list order.
+- `pipeline:` the gates, applied in list order ([GATES.md](GATES.md)).
+- `costs:` IC Markets Raw Spread for XAUUSD: commission $7 per lot round turn, spread $0.08/oz, overnight swap on longs at fed funds + 1.10% a year (`swap.enabled: false` turns it off). A decision fills at the mid price at the next bar's close, with no extra slippage.
+- `periods.warmup_days: 21` warms up the indicators before each period; trading starts at the period start.
 
-Costs (`costs:`):
-- `fee_per_lot` and `spread_per_lot` are charged per lot per side; fills are at mid, so the spread cost is half the spread.
-- `swap` charges overnight swap on long positions at each 17:00 New York rollover (three nights on Wednesday): the fed funds rate from `data/rates/fed_funds.csv` plus `long_over_fed_funds`, % a year. Turn it off with `enabled: false` (or leave the block out).
-- Fills: a decision made at a bar's close (using data up to that close) fills at the mid price at the next bar's close, 5 minutes later, and is held from there. Gates add no delay of their own. Spread and commission are the only execution costs: the spread is a fixed average (no widening around news or the rollover) and there is no extra slippage.
-- Time filter windows are no-exposure windows: the exit fills at the close of the bar before the window, and the position may come back at the window's last bar.
-- The canonical config (`current.yaml`) has the IC Markets Raw Spread costs for XAUUSD, with spread and swap on: commission $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10% a year.
-- The webapp shows these costs on its start page and in each report's header. The simple trend and mean-reversion baselines pay them too; buy & hold runs without costs, so it (and the "vs B&H" column) stands for gold's price.
-
-Indicator warm-up:
-- `periods.warmup_days` loads that many extra days before each period, so indicators start warmed up. Trading and metrics still start at the period start (0 = cold start).
-- If the data doesn't reach back that far, the run warns and uses the warm-up that exists.
-
-### Config validation (Pydantic)
-To avoid silent misconfig (typos / wrong param names), Quantlab validates the canonical config schema (including *fully typed* gate params).
-The WebUI runner and `quantlab.rnd` CLI validate configs on load and will fail fast on unknown keys.
-
-Validate a YAML file directly:
-```bash
-python -m quantlab.configs.schema src/quantlab/configs/trend_based/current.yaml
-```
+Check a config: `python -m quantlab.configs.schema <file.yaml>`
 
 ## Reports
 
-**Canonical performance snapshot:** `TRADING_INSIGHTS.md`
-**Best strategy documentation:** `reports/trend_based/BEST_TREND_STRATEGY.md`
+Generate reports in the explorer: pick a strategy and a report, then **Run Backtest**. Each run overwrites that strategy's files in `reports/` (not tracked by git):
 
-### HTML generation code
-- `src/quantlab/reporting/generate_equity_report.py` (multi-period single-file equity/performance HTML)
-- `src/quantlab/reporting/generate_robustness_report.py` (robustness surface; currently yearly breakdown table, will expand)
-- `src/quantlab/reporting/generate_trades_report.py` (multi-period single-file trade breakdown HTML)
-
-### Outputs
 ```
 reports/
-├── baselines/           # Simple strategy reports (overwritten)
-│   ├── buy_and_hold.html
-│   ├── trend.html
-│   └── mean_reversion.html
-├── trend_based/         # Best trend variants (overwritten)
-│   ├── best_trend.html
-│   ├── BEST_TREND_STRATEGY.md
-│   └── decisions/       # Decision bundles (artifacts we keep)
-│       └── YYYY-MM-DD_<slug>/
-│           ├── DECISION.md
-│           ├── best.yaml
-│           ├── results.csv
-│           ├── top_k.csv        # sweep only
-│           ├── notes.json
-│           └── raw/
+├── baselines/
+│   ├── buy_and_hold.html              Performance
+│   ├── buy_and_hold_trades.html       Trade breakdown
+│   ├── buy_and_hold_robustness.html   Robustness
+│   ├── trend*.html                    (same three)
+│   └── mean_reversion*.html           (same three)
+└── trend_based/
+    ├── best_trend.html
+    ├── best_trend_trades.html
+    └── best_trend_robustness.html
 ```
 
-## Development
+- **Performance**: the tuning periods and holdouts, with an equity chart each. Its run also writes the trade breakdown.
+- **Robustness**: one row per year.
+- Every report shows the costs it ran with. Holdouts are shown but left out of the header totals.
+- Buy & hold runs without costs, so it (and "vs B&H") is gold's price; the other baselines pay the same costs as Best Trend.
 
-- **API Key:** `FRED_API_KEY` for economic calendar
-- **Design:** Strategy classes with composable gates, single backtest engine
+## Development
 
 ### Checks
 
@@ -260,5 +183,5 @@ Notes:
 Python 3.12+. Dependencies are declared in `pyproject.toml` (extras: `dev` for pytest, `fast` for numba).
 
 ## Repo history
-- **February 2026:** GPT-5.2 + OpenClaw
-- **November 2026:** Opus 5.5 + Claude Code
+- **February 2026:** GPT-5.2 + OpenClaw (its research is in `archive/2026-02/`)
+- **November 2026:** Opus 5.5 + Claude Code (see [JOURNAL.md](JOURNAL.md))
