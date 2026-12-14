@@ -251,6 +251,11 @@ def run_config_periods(
     for p in prepared:
         load_start = p.load_start or p.start
         mask = load_time_filter_mask(pd.DatetimeIndex(p.prices.index), load_start, p.end, cfg=cfg)
+        if mask is not None:
+            # The mask says when no position may be held (bars stamped by close time). A
+            # decision at bar t fills at bar t+lag and is held from bar t+lag+1, so the
+            # decision has to go flat lag+1 bars before a blocked bar.
+            mask = mask.shift(-(bt_config.lag + 1), fill_value=True).astype(bool)
         strategy = TrendStrategyWithGates.from_config(cfg, allow_mask=mask)
         result = strategy.run_backtest(
             p.prices,

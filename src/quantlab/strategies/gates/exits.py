@@ -301,6 +301,9 @@ class ShockExitGate:
 
     Implements shock exit (abs return or sigma-based) and optional cooldown.
 
+    Timing: a shock is the return of bar t, known at bar t's close, so the position is
+    zeroed from bar t; the engine fills that at the next bar's close (its one-bar lag).
+
     Note: segment TTL was removed from the canonical strategy code (unused in the
     promoted config). If we want TTL back later, re-introduce it as a separate
     gate/module so it can be tested/ablationed cleanly.
@@ -342,8 +345,6 @@ class ShockExitGate:
             if self.shock_exit_sigma_k > 0.0 and self.shock_exit_sigma_window > 1:
                 sig = r.rolling(self.shock_exit_sigma_window, min_periods=self.shock_exit_sigma_window).std()
                 shock = shock | (r.abs() >= (self.shock_exit_sigma_k * sig))
-
-            shock = shock.shift(1).fillna(False)
 
             if bool(shock.any()):
                 gate_on = pos > 0.0

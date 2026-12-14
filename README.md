@@ -176,7 +176,8 @@ Gate pipeline config:
 Costs (`costs:`):
 - `fee_per_lot` and `spread_per_lot` are charged per lot per side; fills are at mid, so the spread cost is half the spread.
 - `swap` charges overnight swap on long positions at each 17:00 New York rollover (three nights on Wednesday): the fed funds rate from `data/rates/fed_funds.csv` plus `long_over_fed_funds`, % a year. Turn it off with `enabled: false` (or leave the block out).
-- Fills: trades execute at the mid price at the close of the 5-minute bar after the signal. Spread and commission are the only execution costs: the spread is a fixed average (no widening around news or the rollover) and there is no extra slippage.
+- Fills: a decision made at a bar's close (using data up to that close) fills at the mid price at the next bar's close, 5 minutes later, and is held from there. Gates add no delay of their own. Spread and commission are the only execution costs: the spread is a fixed average (no widening around news or the rollover) and there is no extra slippage.
+- Time filter windows are no-exposure windows: the exit fills at the close of the bar before the window, and the position may come back at the window's last bar.
 - The canonical config (`current.yaml`) has the IC Markets Raw Spread costs for XAUUSD, with spread and swap on: commission $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10% a year.
 - The webapp shows these costs on its start page and in each report's header. The simple trend and mean-reversion baselines pay them too; buy & hold runs without costs, so it (and the "vs B&H" column) stands for gold's price.
 
