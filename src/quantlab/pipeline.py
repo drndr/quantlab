@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from .data.loaders import load_dukascopy_ohlc
@@ -184,6 +185,40 @@ def load_time_filter_mask(
     return allow.astype(bool)
 
 
+def decision_allow_mask(
+    index: pd.DatetimeIndex,
+    start: dt.date,
+    end: dt.date,
+    *,
+    cfg: dict,
+    lag: int,
+) -> pd.Series | None:
+    """Which bars may decide to hold a position under the time filter (False = must be flat).
+
+    A decision at bar t fills at bar t+lag's close and is held until bar t+lag+1 closes. It is
+    allowed only if no blocked time falls inside that holding interval, measured in clock time:
+    a weekend or holiday between the two bars counts, and after the last bar the market is
+    assumed to continue. None when the config has no time_filter.
+    """
+    if not (cfg.get("time_filter") or {}):
+        return None
+    if len(index) < 2:
+        return load_time_filter_mask(index, start, end, cfg=cfg)
+
+    step = pd.Timedelta(int(pd.Series(np.diff(index.asi8)).mode().iloc[0]), "ns")  # bar size
+    closes = index.append(pd.DatetimeIndex(index[-1] + step * np.arange(1, lag + 2)))  # plus assumed bars after the data
+    grid = pd.date_range(closes[0] - step, closes[-1], freq=step)  # clock time, closed hours included
+    blocked = ~load_time_filter_mask(grid, start, end, cfg=cfg).to_numpy()
+    blocked_upto = np.concatenate([[0], np.cumsum(blocked)])  # [i] = blocked grid bars among grid[:i]
+
+    def count(t: pd.DatetimeIndex) -> np.ndarray:  # blocked grid bars closing at or before t
+        return blocked_upto[grid.searchsorted(t, side="right")]
+
+    n = len(index)
+    held_from, held_to = closes[lag : lag + n], closes[lag + 1 : lag + 1 + n]
+    return pd.Series(count(held_to) - count(held_from) == 0, index=index)
+
+
 # ---------------------------------------------------------------------------
 # Run
 # ---------------------------------------------------------------------------
@@ -250,12 +285,7 @@ def run_config_periods(
     out: dict[str, pd.DataFrame] = {}
     for p in prepared:
         load_start = p.load_start or p.start
-        mask = load_time_filter_mask(pd.DatetimeIndex(p.prices.index), load_start, p.end, cfg=cfg)
-        if mask is not None:
-            # The mask says when no position may be held (bars stamped by close time). A
-            # decision at bar t fills at bar t+lag and is held from bar t+lag+1, so the
-            # decision has to go flat lag+1 bars before a blocked bar.
-            mask = mask.shift(-(bt_config.lag + 1), fill_value=True).astype(bool)
+        mask = decision_allow_mask(pd.DatetimeIndex(p.prices.index), load_start, p.end, cfg=cfg, lag=bt_config.lag)
         strategy = TrendStrategyWithGates.from_config(cfg, allow_mask=mask)
         result = strategy.run_backtest(
             p.prices,

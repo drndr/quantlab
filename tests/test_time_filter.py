@@ -47,9 +47,11 @@ def test_only_configured_event_types_are_blocked(tmp_path: Path) -> None:
 
 
 def test_months_block_without_events(tmp_path: Path) -> None:
-    idx = pd.date_range("2026-05-31", periods=4, freq="1D", tz="UTC")
-    m = _mask(None, tmp_path / "unused.csv", idx, dt.date(2026, 5, 31), dt.date(2026, 6, 3), months={"block": [6]})
-    assert m.tolist() == [True, False, False, False]
+    # Bars are stamped at their close: the 1 June 00:00 bar is May's last 5 minutes, 1 July 00:00 is June's.
+    idx = pd.DatetimeIndex(["2026-05-31 23:55", "2026-06-01 00:00", "2026-06-01 00:05", "2026-06-30 23:55",
+                            "2026-07-01 00:00", "2026-07-01 00:05"], tz="UTC")
+    m = _mask(None, tmp_path / "unused.csv", idx, dt.date(2026, 5, 31), dt.date(2026, 7, 1), months={"block": [6]})
+    assert m.tolist() == [True, True, False, False, False, True]
 
 
 def test_no_time_filter_means_no_mask(tmp_path: Path) -> None:

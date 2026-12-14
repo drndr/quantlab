@@ -118,7 +118,9 @@ def build_allow_mask_from_months(
 
     Notes
     -----
-    - Uses the timestamp index month in UTC (or whatever tz is already on the index).
+    - Bars are stamped at their close, so a bar belongs to the month its span ends in:
+      the bar stamped 1 July 00:00 covers the last minutes of June.
+    - Uses UTC (or whatever tz is already on the index).
     - This is intended as a blunt seasonal *force-flat* filter.
     """
     idx = pd.DatetimeIndex(index)
@@ -129,7 +131,7 @@ def build_allow_mask_from_months(
     if not months:
         return pd.Series(True, index=idx)
 
-    allow = ~pd.Index(idx.month).isin(months)
+    allow = ~pd.Index((idx - pd.Timedelta(1, "ns")).month).isin(months)
     return pd.Series(allow, index=idx).astype(bool)
 
 

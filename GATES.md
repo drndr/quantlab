@@ -75,7 +75,10 @@ previous bar, one bar more than the timing rule. Not covered by the golden test.
   event in `data/econ_calendar/events.csv` (New York time, daylight saving handled).
 - `months: {block: [6]}` → flat for whole months.
 
-No position is held during a blocked bar: the exit fills at the close of the bar before the window.
+No position is held at any time inside a blocked window, measured in clock time: the exit fills at
+the close of the bar before the window, a position is never carried over a weekend or holiday into
+it, and near the end of the data the window is assumed to continue. Bars belong to the time span
+they close, so a month block covers exactly that month.
 The run fails if a configured event isn't in the calendar or the calendar doesn't cover the period.
 **Canonical:** FOMC 2h before / 0.5h after; June blocked.
 **Known issue:** unscheduled events (2019-10-11, the 2020 emergency actions) also get the "before"

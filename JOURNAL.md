@@ -7,13 +7,13 @@ Max drawdown is in brackets.
 
 ## Current baseline
 
-`current.yaml` as of `768c834`:
+`current.yaml`, after the time-filter boundary fix:
 
 | Period | Return | Max drawdown | Sharpe |
 |---|---|---|---|
-| 2020–22 | +38.28% | −17.18% | 0.59 |
-| 2023–25 | +354.43% | −15.23% | 2.12 |
-| **Total** | **392.71%** | | |
+| 2020–22 | +38.58% | −17.13% | 0.60 |
+| 2023–25 | +354.78% | −14.97% | 2.13 |
+| **Total** | **393.36%** | | |
 
 ## Current holdouts
 
@@ -40,6 +40,26 @@ Not used for tuning; last run 2026-12-14 at the user's request (the explorer sho
 Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 21 days.
 
 ---
+
+## 2026-12-14 · Time-filter boundaries: weekends, data end, month edges
+
+A second review found that the timing fix counted "two bars ahead" in rows: across a weekend the next
+row is two days later, so the strategy bought 2 oz at Friday 30 June 2023's last bar and carried it
+over the weekend into July (−$3.45). A backtest ending inside June could also enter on its last bar.
+Now a decision is allowed only if no blocked time falls in the interval it would hold, in clock time;
+after the data ends, a blocked window is assumed to continue. Month blocks now follow each bar's time
+span (the bar stamped 1 July 00:00 is June's last five minutes).
+
+| | Before | After |
+|---|---|---|
+| 2020–22 | +38.28% (−17.18%) | +38.58% (−17.13%) |
+| 2023–25 | +354.43% (−15.23%) | +354.78% (−14.97%) |
+| Total | 392.71% | 393.36% |
+
+- Check: no held interval touches blocked clock time in either period.
+- Golden: only `time_filter_months` changed, on two bars (the month edge and the data end).
+- Holdouts rerun (user asked): unchanged, 2019 −6.46%, 2026 +153.49%. Neither has the boundary
+  case (30 June 2019 was a Sunday; 30 June 2026 a Tuesday).
 
 ## 2026-12-14 · Docs: README, GATES, JOURNAL, AGENTS; February research archived · `46bcc82`
 
