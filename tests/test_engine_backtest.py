@@ -10,6 +10,7 @@ def test_backtest_numba_matches_python():
     idx = pd.date_range("2026-01-01", periods=2000, freq="5min")
     prices = pd.Series(100.0 + np.cumsum(rng.normal(0, 0.05, size=len(idx))), index=idx)
     pos = pd.Series(rng.choice([0.0, 1.0, 2.0], size=len(idx)), index=idx)
+    swap = pd.Series(np.where(np.arange(len(idx)) % 288 == 0, 0.3, 0.0), index=idx)
 
     bt_py = backtest_positions_account_margin(
         prices=prices,
@@ -18,6 +19,7 @@ def test_backtest_numba_matches_python():
         fee_per_lot=3.5,
         spread_per_lot=7.0,
         use_numba=False,
+        swap_per_unit=swap,
     )
     bt_nb = backtest_positions_account_margin(
         prices=prices,
@@ -26,9 +28,10 @@ def test_backtest_numba_matches_python():
         fee_per_lot=3.5,
         spread_per_lot=7.0,
         use_numba=True,
+        swap_per_unit=swap,
     )
 
-    cols = ["equity", "pnl", "costs", "contract_units"]
+    cols = ["equity", "pnl", "costs", "contract_units", "swap"]
     diff = (bt_py[cols] - bt_nb[cols]).abs().to_numpy().max()
     assert diff == 0.0
 

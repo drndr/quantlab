@@ -69,9 +69,17 @@ class Periods(_ForbidExtra):
     warmup_days: int = Field(default=0, ge=0)
 
 
+class Swap(_ForbidExtra):
+    """Overnight swap on long positions (engine/swap.py)."""
+
+    enabled: bool = True
+    long_over_fed_funds: float  # % a year over the fed funds rate
+
+
 class Costs(_ForbidExtra):
     fee_per_lot: float = 0.0
     spread_per_lot: float = 0.0
+    swap: Swap | None = None  # no block, or enabled: false = no swap
 
 
 class Trend(_ForbidExtra):

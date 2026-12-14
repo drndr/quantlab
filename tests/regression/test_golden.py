@@ -90,6 +90,7 @@ CASES: dict[str, Case] = {
     # engine
     "margin_check": _case(SIZING, leverage=5.0, differs_from="ema_strength_sizing"),
     "warmup": _case(periods={"warmup_days": 5}),
+    "swap": _case(costs={"fee_per_lot": 3.5, "spread_per_lot": 3.5, "swap": {"enabled": True, "long_over_fed_funds": 1.10}}),
     # gates together, in order
     "combined": _case(EMA_SEP, _gate("time_filter"), SIZING, CHURN, _gate("shock_exit", shock_exit_abs_ret=0.002),
                       time_filter={"events": FOMC}, differs_from="ema_sep"),

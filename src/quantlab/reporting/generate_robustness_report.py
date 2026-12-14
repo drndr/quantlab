@@ -12,7 +12,7 @@ from ..engine.metrics import (
 )
 from ..engine.trades import build_trade_ledger, trade_summary
 
-from .report_common import PeriodRow, safe_float, fmt_ts
+from .report_common import PeriodRow, safe_float, fmt_ts, COSTS_CSS, costs_html
 
 
 def report_robustness(
@@ -25,6 +25,7 @@ def report_robustness(
     equity_col: str = "equity",
     baseline_periods: dict[str, pd.DataFrame] | None = None,
     score_exclude: list[str] | set[str] | None = None,
+    costs: list[tuple[str, str, str]] | None = None,
     table_title: str = "Yearly breakdown",
 ) -> Path:
     """Single-file HTML report for multiple periods (TABLE ONLY).
@@ -337,7 +338,7 @@ def report_robustness(
     td.period {{ font-weight: 600; }}
 
     .footer {{ margin-top: 10px; }}
-  </style>
+{COSTS_CSS}  </style>
 </head>
 <body>
   <div class='page'>
@@ -351,6 +352,7 @@ def report_robustness(
         <div class='pill'>Worst MaxDD: <b>{pct(worst_dd)}</b></div>
       </div>
       <div class='sub'>{holdout_note}</div>
+      {costs_html(costs) if costs else ''}
     </div>
 
     <div class='section'>

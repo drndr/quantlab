@@ -1,6 +1,7 @@
 """HTML templates for the web UI."""
 
 from ..periods import holdout_names
+from ..reporting.report_common import COSTS_CSS
 from .config import get_strategies
 from .runner import report_exists, report_mtime
 
@@ -15,18 +16,23 @@ def render_index() -> str:
     
     existing_reports = _render_existing_reports(strategies)
     
-    # Embed costs for UI display
+    # Costs, in words, from the config the runs use
+    import html
     import yaml
-    import json
     from pathlib import Path
 
+    from ..configs.schema import validate_config_dict
+    from ..pipeline import backtest_config, cost_lines
+    from ..reporting.report_common import costs_html
+
     cfg_path = Path(__file__).resolve().parents[1] / "configs" / "trend_based" / "current.yaml"
-    costs = {}
+    cfg = {}
     try:
-        cfg = yaml.safe_load(cfg_path.read_text()) or {}
-        costs = cfg.get("costs", {}) or {}
-    except Exception:
-        costs = {}
+        cfg = validate_config_dict(yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {})
+        config = backtest_config(cfg)
+        costs_block = costs_html(cost_lines(config))
+    except Exception as e:
+        costs_block = f"<div class='note'>{html.escape(f'Costs: could not read {cfg_path.name} ({e})')}</div>"
 
     # Holdout note (e.g. 2026 excluded from rnd scoring)
     score_exclude = []
@@ -46,7 +52,8 @@ def render_index() -> str:
     return HTML_TEMPLATE.format(
         strategy_options=strategy_options,
         existing_reports=existing_reports,
-        costs_json=json.dumps(costs),
+        costs_block=costs_block,
+        costs_css=COSTS_CSS,
         holdout_note=holdout_note,
     )
 
@@ -265,6 +272,7 @@ HTML_TEMPLATE = """<!doctype html>
       text-decoration: none;
     }}
     .strategy-item a:hover {{ text-decoration: underline; }}
+{costs_css}
   </style>
 </head>
 <body>
@@ -291,7 +299,7 @@ HTML_TEMPLATE = """<!doctype html>
 
           <!-- record_executions checkbox removed (trade report is always generated) -->
 
-          <div class="note" id="costs-note"></div>
+          {costs_block}
           <div class="note" id="holdout-note">{holdout_note}</div>
 
           <button type="submit" id="run-btn">Run Backtest</button>
@@ -313,14 +321,6 @@ HTML_TEMPLATE = """<!doctype html>
   </div>
 
   <script>
-    // Show current costs from config (embedded server-side at render time)
-    const COSTS = {costs_json};
-    const costsNote = document.getElementById('costs-note');
-    if (COSTS && (COSTS.fee_per_lot || COSTS.spread_per_lot)) {{
-      costsNote.textContent = `Costs: fee_per_lot=${{COSTS.fee_per_lot || 0}}, spread_per_lot=${{COSTS.spread_per_lot || 0}}`;
-    }} else {{
-      costsNote.textContent = 'Costs: fee_per_lot=0, spread_per_lot=0';
-    }}
 
     document.getElementById('backtest-form').addEventListener('submit', async function(e) {{
       e.preventDefault();

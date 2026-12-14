@@ -42,12 +42,14 @@ class BacktestResult:
 class BacktestConfig:
     """Configuration for backtest execution.
 
-    Costs are modeled as absolute per-lot costs:
-    - fee_per_lot + spread_per_lot
+    Costs:
+    - fee_per_lot + spread_per_lot: per lot per side (fills are at mid, so the spread
+      cost is half the spread).
+    - swap_long_over_fed_funds: overnight swap on long positions, % a year over the fed
+      funds rate (engine/swap.py). None = no swap.
 
-    For IC Markets Raw Spread (XAUUSD):
-        fee_per_lot: 3.50      # $7 RT commission = $3.50/side
-        spread_per_lot: 7.00   # $0.07/oz × 100 oz = $7/side
+    IC Markets Raw Spread, XAUUSD (Nov 2026): fee 3.50 ($7 round turn), spread 4.00
+    ($0.08 average spread x 100 oz / 2), swap 1.10 (long swap -$48.97 per lot per night).
     """
 
     initial_capital: float = 1000.0
@@ -62,6 +64,7 @@ class BacktestConfig:
     # Absolute costs per lot per side (recommended)
     fee_per_lot: float = 0.0       # $ per lot commission (per side)
     spread_per_lot: float = 0.0    # $ per lot spread cost (per side, since fills at mid)
+    swap_long_over_fed_funds: float | None = None  # % a year over fed funds; None = no swap
 
     # (legacy bps costs removed)
 
@@ -202,6 +205,14 @@ class StrategyBase:
             # Indicators were warmed up on the bars before `evaluate_from`;
             # trade and measure only from there.
             prices = prices[prices.index >= evaluate_from]
+        swap = None
+        if config.swap_long_over_fed_funds is not None:
+            from ..engine.swap import load_fed_funds, long_swap_per_oz
+            from ..paths import FED_FUNDS
+
+            swap = long_swap_per_oz(
+                prices.dropna(), over_fed_funds=config.swap_long_over_fed_funds, rates=load_fed_funds(FED_FUNDS)
+            )
         # Run backtest engine
         df = backtest_positions_account_margin(
             prices=prices,
@@ -215,6 +226,7 @@ class StrategyBase:
             lag=config.lag,
             max_size=config.max_size,
             margin_policy=config.margin_policy,
+            swap_per_unit=swap,
         )
 
         # Compute metrics (canonical helpers live in quantlab.engine.metrics)

@@ -15,6 +15,7 @@ DATA = WORKSPACE / "data"
 REPORTS = WORKSPACE / "reports"
 
 EVENT_CALENDAR = DATA / "econ_calendar" / "events.csv"  # time_filter events (New York time)
+FED_FUNDS = DATA / "rates" / "fed_funds.csv"  # daily fed funds rate, for overnight swap
 
 DATA_ROOTS = {
     "5m_ohlc": DATA / "dukascopy_5m_ohlc",

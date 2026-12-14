@@ -9,9 +9,10 @@ build/
 .claude/
 
 # data: datasets are not tracked (rebuild them with quantlab-download);
-# only the small econ_calendar inputs are.
+# only the small econ_calendar and rates inputs are.
 /data/*
 !/data/econ_calendar/
+!/data/rates/
 
 # reports (generated / bulky)
 reports/**/*.html

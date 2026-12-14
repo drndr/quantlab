@@ -8,8 +8,31 @@ Policy: keep this module *small* and dependency-light.
 """
 
 from dataclasses import dataclass
+from html import escape
 
 import pandas as pd
+
+# Styles for costs_html(); pages define --border and --muted.
+COSTS_CSS = """
+    .costs { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
+    .costs-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+    .costs-row { display: grid; grid-template-columns: 120px max-content 1fr; gap: 12px; align-items: baseline; padding: 2px 0; }
+    .costs-label, .costs-detail, .costs-foot { color: var(--muted); }
+    .costs-detail { font-size: 12px; }
+    .costs-foot { font-size: 12px; margin-top: 6px; }
+    @media (max-width: 520px) { .costs-row { grid-template-columns: 1fr; gap: 0; padding: 4px 0; } }
+"""
+
+
+def costs_html(lines: list[tuple[str, str, str]], *, title: str = "Costs", foot: str = "") -> str:
+    """A small table of what a run is charged: label, value in bold, detail."""
+    rows = "".join(
+        f"<div class='costs-row'><span class='costs-label'>{escape(label)}</span>"
+        f"<b>{escape(value)}</b><span class='costs-detail'>{escape(detail)}</span></div>"
+        for label, value, detail in lines
+    )
+    foot_html = f"<div class='costs-foot'>{escape(foot)}</div>" if foot else ""
+    return f"<div class='costs'><div class='costs-title'>{escape(title)}</div>{rows}{foot_html}</div>"
 
 
 @dataclass(frozen=True)

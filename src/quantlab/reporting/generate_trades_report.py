@@ -24,6 +24,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np
 import pandas as pd
 
+from .report_common import COSTS_CSS, costs_html
 from ..engine.trades import build_trade_ledger, duration_bin, agg_trade_table, trade_summary
 
 
@@ -74,6 +75,7 @@ def report_periods_trades_html(
     equity_col: str = "equity",
     costs_col: str = "costs",
     score_exclude: list[str] | set[str] | None = None,
+    costs: list[tuple[str, str, str]] | None = None,
 ) -> Path:
     """Single-file HTML report with trade breakdown per period + TOTAL."""
     out_path = Path(out_path)
@@ -308,7 +310,7 @@ def report_periods_trades_html(
     .chart img {{ width:100%; height:auto; border:1px solid var(--border); border-radius:12px; background: var(--card2); display:block; }}
 
     .section {{ margin:14px 0; }}
-  </style>
+{COSTS_CSS}  </style>
 </head>
 <body>
   <div class='page'>
@@ -316,6 +318,7 @@ def report_periods_trades_html(
       <h1>{title}</h1>
       <div class='sub'>Per-trade breakdown across periods + per-period top winners/losers.</div>
       <div class='sub'>{holdout_note}</div>
+      {costs_html(costs) if costs else ''}
       <div class='summary-strip'>
         <div class='pill'># Trades: <b>{n_trades:,}</b></div>
         <div class='pill'>Win rate: <b>{win_rate*100:,.2f}%</b></div>

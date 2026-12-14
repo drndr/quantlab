@@ -12,7 +12,7 @@ import yaml
 from .config import CONFIG_PATH, StrategyInfo, get_strategies
 from ..configs.schema import validate_config_dict
 from ..periods import build_periods, holdout_names
-from ..pipeline import load_period_data, run_config_periods
+from ..pipeline import backtest_config, cost_lines, load_period_data, run_config_periods
 from ..strategies import (
     BuyAndHoldStrategy,
     MeanReversionStrategy,
@@ -65,21 +65,18 @@ def run_backtest(
 
         periods = build_periods(cfg)
 
-        costs = cfg.get("costs", {}) or {}
-        config = BacktestConfig(
-            fee_per_lot=float(costs.get("fee_per_lot", 0.0) or 0.0),
-            spread_per_lot=float(costs.get("spread_per_lot", 0.0) or 0.0),
-            record_executions=bool(record_executions),
-        )
-        
+        # The config's costs (commission, spread, overnight swap) for every strategy that
+        # trades; buy & hold runs without costs (see _buy_and_hold_config).
+        config = backtest_config(cfg, record_executions=bool(record_executions))
+
         # Run based on strategy type
         if info.strategy_type == "buy_and_hold":
             results = _run_buy_and_hold(periods, config)
-        
+
         elif info.strategy_type == "trend":
             params = info.params or {}
             results = _run_trend_baseline(periods, config, **params)
-        
+
         elif info.strategy_type == "mean_reversion":
             results = _run_mean_reversion(periods, config)
         
@@ -99,7 +96,13 @@ def run_backtest(
             # Buy & Hold baseline over the same periods (for excess return vs baseline).
             baseline_results = _run_buy_and_hold(periods, config)
 
-        final_title = _generate_report(results, info, report_path, cfg=cfg, baseline_results=baseline_results, variant=variant)
+        if info.strategy_type == "buy_and_hold":
+            costs = [("None", "gold's price", "no commission, spread or overnight swap")]
+        else:
+            costs = cost_lines(config)
+        final_title = _generate_report(
+            results, info, report_path, cfg=cfg, baseline_results=baseline_results, variant=variant, costs=costs
+        )
 
         # Also generate trade breakdown report (convenience for debugging / diagnosis)
         #
@@ -121,6 +124,7 @@ def run_backtest(
                         out_path=trades_path,
                         title=base_title + " — trade breakdown",
                         score_exclude=score_exclude,
+                        costs=costs,
                     )
                 except Exception:
                     # Don't fail the whole UI run if trade report fails.
@@ -135,8 +139,10 @@ def run_backtest(
 
 
 def _buy_and_hold_config(prices: pd.Series, config: BacktestConfig) -> BacktestConfig:
-    """Engine config for the buy-and-hold baseline: ~100% of capital in gold, unlevered.
+    """Engine config for the buy-and-hold baseline: ~100% of capital in gold, unlevered, no costs.
 
+    - No commission, spread or overnight swap: the baseline stands for gold's price
+      (also as the "vs B&H" yardstick in the strategy reports).
     - lot_per_size makes position_size=1 worth ~initial_capital at the first close.
     - leverage=None turns off the margin check. The baseline is a yardstick, not an
       account. With a 1x check, any uptick before the (lagged) entry bar makes the
@@ -145,7 +151,14 @@ def _buy_and_hold_config(prices: pd.Series, config: BacktestConfig) -> BacktestC
     """
     px0 = float(prices.iloc[0]) if len(prices) else 1.0
     lot_per_size = float(config.initial_capital) / max(1e-12, px0 * float(config.contract_size_per_lot))
-    return dataclasses.replace(config, leverage=None, lot_per_size=lot_per_size)
+    return dataclasses.replace(
+        config,
+        leverage=None,
+        lot_per_size=lot_per_size,
+        fee_per_lot=0.0,
+        spread_per_lot=0.0,
+        swap_long_over_fed_funds=None,
+    )
 
 
 def _run_buy_and_hold(
@@ -221,6 +234,7 @@ def _generate_report(
     cfg: dict | None = None,
     baseline_results: dict[str, pd.DataFrame] | None = None,
     variant: str | None = None,
+    costs: list[tuple[str, str, str]] | None = None,
 ) -> str:
     """Generate HTML report.
 
@@ -246,6 +260,7 @@ def _generate_report(
         title=title,
         initial_capital=initial_capital,
         score_exclude=score_exclude,
+        costs=costs,
     )
 
     return title

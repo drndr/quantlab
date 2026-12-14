@@ -192,11 +192,29 @@ def load_time_filter_mask(
 def backtest_config(cfg: dict, *, record_executions: bool = False) -> BacktestConfig:
     """Engine settings from a config (costs); everything else uses BacktestConfig defaults."""
     costs = cfg.get("costs", {}) or {}
+    swap = costs.get("swap") or {}
+    swap_on = bool(swap) and bool(swap.get("enabled", True))
     return BacktestConfig(
         fee_per_lot=float(costs.get("fee_per_lot", 0.0) or 0.0),
         spread_per_lot=float(costs.get("spread_per_lot", 0.0) or 0.0),
+        swap_long_over_fed_funds=float(swap["long_over_fed_funds"]) if swap_on else None,
         record_executions=bool(record_executions),
     )
+
+
+def cost_lines(config: BacktestConfig) -> list[tuple[str, str, str]]:
+    """What a run is charged, as (label, value, detail) rows for the webapp and the reports."""
+    spread = 2 * config.spread_per_lot / float(config.contract_size_per_lot)
+    swap = config.swap_long_over_fed_funds
+    return [
+        ("Commission", f"${2 * config.fee_per_lot:.2f} per lot", f"round turn (${config.fee_per_lot:.2f} per side)"),
+        ("Spread", f"${spread:.2f}/oz", "fills at mid: half the spread per side, no extra slippage"),
+        (
+            ("Overnight swap", "off", "")
+            if swap is None
+            else ("Overnight swap", f"fed funds + {swap:.2f}%/yr", "on longs at 17:00 New York, Wednesday ×3")
+        ),
+    ]
 
 
 def run_config_periods(

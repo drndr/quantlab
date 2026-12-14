@@ -100,6 +100,7 @@ python -m quantlab.data.validate
 ```
 
 The time filter's event calendar (`data/econ_calendar/events.csv`, e.g. FOMC statements) is maintained by hand; see `data/econ_calendar/README.md`.
+The fed funds rate for overnight swap (`data/rates/fed_funds.csv`) comes from FRED; see `data/rates/README.md`.
 
 **Data formats** (folders under `data/`):
 | Folder | Columns |
@@ -171,6 +172,13 @@ Gate pipeline config:
 - `current.yaml` uses `pipeline:`, a list of `{gate, params}` entries.
 - Gate is ON if it appears in `pipeline:`.
 - Gate order is the list order.
+
+Costs (`costs:`):
+- `fee_per_lot` and `spread_per_lot` are charged per lot per side; fills are at mid, so the spread cost is half the spread.
+- `swap` charges overnight swap on long positions at each 17:00 New York rollover (three nights on Wednesday): the fed funds rate from `data/rates/fed_funds.csv` plus `long_over_fed_funds`, % a year. Turn it off with `enabled: false` (or leave the block out).
+- Fills: trades execute at the mid price at the close of the 5-minute bar after the signal. Spread and commission are the only execution costs: the spread is a fixed average (no widening around news or the rollover) and there is no extra slippage.
+- The canonical config (`current.yaml`) has the IC Markets Raw Spread costs for XAUUSD, with spread and swap on: commission $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10% a year.
+- The webapp shows these costs on its start page and in each report's header. The simple trend and mean-reversion baselines pay them too; buy & hold runs without costs, so it (and the "vs B&H" column) stands for gold's price.
 
 Indicator warm-up:
 - `periods.warmup_days` loads that many extra days before each period, so indicators start warmed up. Trading and metrics still start at the period start (0 = cold start).

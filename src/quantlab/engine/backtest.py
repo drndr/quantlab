@@ -59,8 +59,9 @@ def _bt_loop_python(
     fee_per_lot: float,
     spread_per_lot: float,
     margin_policy: str,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Reference loop (pure python). Returns (equity, pnl, costs, contract_units).
+    swap_per_unit: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Reference loop (pure python). Returns (equity, pnl, costs, contract_units, swap).
 
     KEEP IN SYNC WITH _bt_loop_numba BELOW.
     The numba version uses adapted params (no None, bool for margin_policy) but
@@ -77,6 +78,7 @@ def _bt_loop_python(
     pnl_arr = np.empty(n, dtype=np.float64)
     costs_arr = np.empty(n, dtype=np.float64)
     units_arr = np.empty(n, dtype=np.float64)
+    swap_arr = np.empty(n, dtype=np.float64)
 
     prev_price = float(px[0])
     prev_units = 0.0
@@ -103,7 +105,8 @@ def _bt_loop_python(
         costs = abs(d_lots) * cost_per_lot
 
         d_price = price - prev_price
-        pnl = prev_units * d_price - costs
+        swap = prev_units * float(swap_per_unit[t])  # held through a rollover just before this bar
+        pnl = prev_units * d_price - costs - swap
 
         eq = eq + pnl
 
@@ -111,12 +114,13 @@ def _bt_loop_python(
         pnl_arr[t] = pnl
         costs_arr[t] = costs
         units_arr[t] = desired_units
+        swap_arr[t] = swap
 
         prev_price = price
         prev_units = desired_units
         prev_lots = desired_lots
 
-    return eq_arr, pnl_arr, costs_arr, units_arr
+    return eq_arr, pnl_arr, costs_arr, units_arr, swap_arr
 
 
 if _HAVE_NUMBA:
@@ -131,8 +135,9 @@ if _HAVE_NUMBA:
         fee_per_lot,
         spread_per_lot,
         margin_policy_skip_entry,
+        swap_per_unit,
     ):
-        """Numba-accelerated loop. Returns (equity, pnl, costs, contract_units).
+        """Numba-accelerated loop. Returns (equity, pnl, costs, contract_units, swap).
 
         KEEP IN SYNC WITH _bt_loop_python ABOVE.
         Param differences for numba compatibility:
@@ -150,6 +155,7 @@ if _HAVE_NUMBA:
         pnl_arr = np.empty(n, dtype=np.float64)
         costs_arr = np.empty(n, dtype=np.float64)
         units_arr = np.empty(n, dtype=np.float64)
+        swap_arr = np.empty(n, dtype=np.float64)
 
         eq = initial_capital
 
@@ -180,7 +186,8 @@ if _HAVE_NUMBA:
             costs = abs(d_lots) * cost_per_lot
 
             d_price = price - prev_price
-            pnl = prev_units * d_price - costs
+            swap = prev_units * swap_per_unit[t]
+            pnl = prev_units * d_price - costs - swap
 
             eq = eq + pnl
 
@@ -188,12 +195,13 @@ if _HAVE_NUMBA:
             pnl_arr[t] = pnl
             costs_arr[t] = costs
             units_arr[t] = desired_units
+            swap_arr[t] = swap
 
             prev_price = price
             prev_units = desired_units
             prev_lots = desired_lots
 
-        return eq_arr, pnl_arr, costs_arr, units_arr
+        return eq_arr, pnl_arr, costs_arr, units_arr, swap_arr
 
 
 def backtest_positions_account_margin(
@@ -210,6 +218,7 @@ def backtest_positions_account_margin(
     max_size: float | None = 2.0,
     margin_policy: str = "skip_entry",  # skip_entry | allow_negative
     use_numba: bool | None = None,
+    swap_per_unit: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Backtest a 1D strategy using a simple *account + margin* model.
 
@@ -224,6 +233,11 @@ def backtest_positions_account_margin(
     -----
     Absolute per-lot (simple + realistic):
         costs = abs(d_lots) * (fee_per_lot + spread_per_lot)
+
+    Swap
+    ----
+    swap_per_unit: USD per contract unit (oz) held long through a rollover, on the first bar
+    after it (engine/swap.py). Charged as contract_units_prev * swap_per_unit. Long only.
 
     Margin
     ------
@@ -268,13 +282,20 @@ def backtest_positions_account_margin(
     units_arr_target = contract_units_target.to_numpy(dtype=np.float64)
     lots_arr_target = lots.to_numpy(dtype=np.float64)
 
+    if swap_per_unit is None:
+        swap_in = np.zeros(len(px), dtype=np.float64)
+    else:
+        swap_in = swap_per_unit.reindex(px.index).fillna(0.0).to_numpy(dtype=np.float64)
+        if (pos_disc < 0).any():
+            raise ValueError("swap is modelled for long positions only")
+
     if use_numba is None:
         use_numba = _HAVE_NUMBA
 
     if use_numba and _HAVE_NUMBA:
         # Numba doesn't accept None; use -1.0 sentinel to disable leverage.
         lev = -1.0 if leverage is None else float(leverage)
-        eq_arr, pnl_arr, costs_arr, units_arr = _bt_loop_numba(
+        eq_arr, pnl_arr, costs_arr, units_arr, swap_arr = _bt_loop_numba(
             px_arr,
             units_arr_target,
             lots_arr_target,
@@ -283,9 +304,10 @@ def backtest_positions_account_margin(
             float(fee_per_lot),
             float(spread_per_lot),
             margin_policy == "skip_entry",
+            swap_in,
         )
     else:
-        eq_arr, pnl_arr, costs_arr, units_arr = _bt_loop_python(
+        eq_arr, pnl_arr, costs_arr, units_arr, swap_arr = _bt_loop_python(
             px_arr,
             units_arr_target,
             lots_arr_target,
@@ -294,6 +316,7 @@ def backtest_positions_account_margin(
             fee_per_lot=float(fee_per_lot),
             spread_per_lot=float(spread_per_lot),
             margin_policy=margin_policy,
+            swap_per_unit=swap_in,
         )
 
     eq_s = pd.Series(eq_arr, index=px.index, name="equity")
@@ -311,6 +334,7 @@ def backtest_positions_account_margin(
             "contract_units": contract_units_s.astype(float),
             "pnl": pnl_s.astype(float),
             "costs": costs_s.astype(float),
+            "swap": pd.Series(swap_arr, index=px.index, dtype=float),
             "returns_net": ret.astype(float),
             "equity": eq_s.astype(float),
         }

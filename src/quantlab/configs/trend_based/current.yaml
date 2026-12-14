@@ -28,9 +28,12 @@ periods:
       name: '2026'
       start: '2026-01-01'
       end: today
-costs:
-  fee_per_lot: 3.5
-  spread_per_lot: 3.5
+costs:  # IC Markets Raw Spread, XAUUSD (checked Nov 2026)
+  fee_per_lot: 3.5  # $7 per lot round turn
+  spread_per_lot: 4.0  # $0.08 average spread x 100 oz, half per side (fills at mid)
+  swap:  # overnight swap on longs at the 17:00 New York rollover (3 nights on Wednesday)
+    enabled: true
+    long_over_fed_funds: 1.10  # long swap -$48.97/lot/night = fed funds 3.88% + 1.10% a year
 trend:
   fast: 30
   slow: 110
