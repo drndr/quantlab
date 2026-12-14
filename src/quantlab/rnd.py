@@ -427,9 +427,11 @@ SWEEP_KEYS = {"base", "mode", "kind", "grid", "n_candidates", "seed", "dd_cap_pe
 def _sample_combos(grid: dict[str, list[Any]], n: int, *, seed: int) -> list[tuple[Any, ...]]:
     """`n` distinct random combinations of the grid's values (all of them if there are fewer).
 
-    The same grid, n and seed give the same combinations.
+    The same grid, n and seed give the same combinations, in the order of sorted(grid): the
+    keys' order in the sweep file doesn't matter, so a sample replays from the JSON output
+    (which sorts keys).
     """
-    keys = list(grid)
+    keys = sorted(grid)
     total = math.prod(len(grid[k]) for k in keys)
     combos = []
     for flat in random.Random(seed).sample(range(total), min(n, total)):
@@ -467,7 +469,7 @@ def cmd_sweep(args: argparse.Namespace) -> int:
     not_lists = [k for k, v in grid.items() if not (isinstance(v, list) and v)]
     if not_lists:
         raise ValueError(f"Grid values must be non-empty lists: {not_lists}")
-    keys = list(grid)
+    keys = sorted(grid)  # as in _sample_combos: candidates don't depend on the file's key order
 
     kind = str(sweep.get("kind") or "grid").strip().lower()
     seed = None

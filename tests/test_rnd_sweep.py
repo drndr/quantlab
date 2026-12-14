@@ -72,7 +72,8 @@ def _run(cfg: dict, tmp_path: Path, capsys: pytest.CaptureFixture) -> dict:
 def _sweep(tmp_path: Path, capsys: pytest.CaptureFixture, *, with_holdout: tuple[str, ...] = (), **sweep: object) -> dict:
     cfg_path, sweep_path = tmp_path / "cfg.yaml", tmp_path / "sweep.yaml"
     cfg_path.write_text(yaml.safe_dump(CFG), encoding="utf-8")
-    sweep_path.write_text(yaml.safe_dump({"base": str(cfg_path), **sweep}), encoding="utf-8")
+    # sort_keys=False: the file keeps the grid's keys in the order written here.
+    sweep_path.write_text(yaml.safe_dump({"base": str(cfg_path), **sweep}, sort_keys=False), encoding="utf-8")
     rnd.main(["sweep", "--sweep", str(sweep_path), *(["--with-holdout", *with_holdout] if with_holdout else [])])
     return _strict_json(capsys.readouterr().out)
 
@@ -124,6 +125,25 @@ def test_sample_sweep_records_and_repeats_its_seed(tmp_path: Path, capsys) -> No
     one, two = _sweep(tmp_path, capsys, **sweep), _sweep(tmp_path, capsys, **sweep)
     assert one["seed"] == 7 and one["candidates"] == 2
     assert one["topk"] == two["topk"]
+
+
+def test_samples_ignore_the_order_of_the_grid_keys() -> None:
+    grid = {"b": ["x", "y", "z"], "a": [1, 2, 3, 4, 5]}
+    sample = rnd._sample_combos(grid, 6, seed=3)
+    assert sample == rnd._sample_combos(dict(sorted(grid.items())), 6, seed=3)
+    assert all(isinstance(a, int) and isinstance(b, str) for a, b in sample)  # in sorted key order: a, b
+
+
+def test_a_sample_replays_from_its_json_output(tmp_path: Path, capsys) -> None:
+    # The grid is written slow-before-fast; the JSON output lists it sorted. Same seed, same candidates.
+    grid = {"trend.slow": [30, 40, 50, 60], "trend.fast": [4, 6, 8]}
+    one = _sweep(tmp_path, capsys, grid=grid, kind="sample", n_candidates=5, seed=7, top_k=5)
+    assert list(one["grid"]) == ["trend.fast", "trend.slow"]
+    replay = _sweep(
+        tmp_path, capsys, grid=one["grid"], kind=one["sweep_kind"], n_candidates=one["candidates"],
+        seed=one["seed"], top_k=5,
+    )
+    assert replay["topk"] == one["topk"]
 
 
 def test_unknown_sweep_keys_raise(tmp_path: Path, capsys) -> None:

@@ -41,7 +41,25 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ---
 
-## 2026-12-14 · quantlab-rnd: each sweep candidate gets its own data; holdouts protected by date
+## 2026-12-14 · No-lookahead test for every gate; sweep samples replay from their JSON
+
+- **Truncation test** ([tests/test_gate_truncation.py](tests/test_gate_truncation.py)): each gate's
+  positions on data cut off at bar T must equal the full-data positions up to T. Cuts at every bar
+  where the positions change, plus every 17 bars; five days of synthetic data with a weekend. One
+  case per registered gate (a new gate fails the test until it has one), plus the gates combined in
+  the canonical order. A check on real data confirms 5m and 15m bars are both stamped at their close,
+  which the 15m gates rely on.
+- Result: every current gate passes. Ten kinds of planted lookahead (next-bar shift, centred window,
+  backward fill, whole-segment max; in 9 gates and the base signal) are all caught. A peek that keeps a
+  trade alive (whole-segment max) shows only between position changes, hence the regular cuts.
+- Not covered: the time filter's allow mask is taken as known in advance (calendar), so the
+  unscheduled-event lookahead from the open list is not tested here.
+- **Sweep samples** used the sweep file's key order, but the JSON output sorts keys, so a sample
+  replayed from its output could draw other candidates (found by an external review). Keys are now
+  sorted for sampling and for candidates.
+- `./check.sh` unit tests: about 1 minute (the truncation test is about 50 s of it).
+
+## 2026-12-14 · quantlab-rnd: each sweep candidate gets its own data; holdouts protected by date · `a0a2206`
 
 Fixes from the reviews' open list. Results unchanged: `run` gives the same numbers as before (393.36%).
 

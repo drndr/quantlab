@@ -7,6 +7,9 @@ series and returns a changed one: it can block entries, force the position flat,
 - **Position size:** 0 = flat, 1 = 0.01 lot (1 oz), 2 = 0.02 lot. Long only; the engine caps size at 2.
 - **Timing:** a gate decides at a bar's close, using data up to that close. The engine fills the
   decision at the next bar's close (5 minutes later). Gates add no delay of their own.
+- **No lookahead, tested:** [tests/test_gate_truncation.py](tests/test_gate_truncation.py) computes
+  each gate's positions on data cut off at many bars and checks they match the full-data positions
+  up to the cut. A new gate needs a case there (the test fails until it has one).
 - **15-minute data:** gates marked *15m* compute on 15-minute bars (stamped at their close) and apply
   the last finished 15-minute value to each 5-minute bar.
 - **Order matters:** e.g. sizing after the filters, the shock exit last.

@@ -17,6 +17,7 @@ intentional**; don't switch to %-of-equity sizing.
 ## Code rules
 - Timing: a decision at a bar's close fills at the next bar's close. Gates add no delay of their own
   and use no data after the bar's close.
+  A new gate needs a case in `tests/test_gate_truncation.py`, which checks the second part.
 - Costs come from the config (`costs:`): commission, spread, overnight swap. Don't hard-code them.
 - Run `./check.sh` before committing. Update the golden file (`python tests/regression/test_golden.py --update`)
   only for an intended behaviour change, and say which one in the commit message.
