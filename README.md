@@ -133,33 +133,26 @@ Output records the commit, config and data fingerprints, so a number can be trac
 
 Results and decisions go into [JOURNAL.md](JOURNAL.md).
 
-## Data Management
+## Data
 
-Datasets live in `data/` at the repo root and are not tracked by git; rebuild them with the downloader.
+`data/` is not tracked except `econ_calendar/` and `rates/`; rebuild the rest with the downloader:
 
 ```bash
-# Download specific period (1m candles -> 1m + 5m/15m OHLC, what the backtests read)
-quantlab-download --symbols XAUUSD --start 2020-01-01 --end 2020-12-31
-
-# Download recent data from ticks instead (1s + 5m/15m; 24 requests per day vs 2)
-quantlab-download --source ticks --symbols XAUUSD XAGUSD EURUSD --days 7
-
-# Validate integrity
-python -m quantlab.data.validate
+quantlab-download --symbols XAUUSD --start 2020-01-01 --end 2020-12-31   # a period
+quantlab-download --symbols XAUUSD --days 3                               # catch up (to yesterday)
+python -m quantlab.data.validate                                           # check for missing days
 ```
 
-The time filter's event calendar (`data/econ_calendar/events.csv`, e.g. FOMC statements) is maintained by hand; see `data/econ_calendar/README.md`.
-The fed funds rate for overnight swap (`data/rates/fed_funds.csv`) comes from FRED; see `data/rates/README.md`.
+| Folder | Contents |
+|---|---|
+| `dukascopy_5m_ohlc/`, `dukascopy_15m_ohlc/` | What the backtests read: open, high, low, close of the mid price; one file per symbol and day; each bar stamped at its close |
+| `dukascopy_1m/` | The 1-minute bars those are built from |
+| `dukascopy_raw/` | Download cache |
+| `econ_calendar/`, `rates/` | The FOMC calendar (kept by hand) and the fed funds rate (from FRED); see their READMEs |
 
-**Data formats** (folders under `data/`):
-| Folder | Columns |
-|--------|---------|
-| `dukascopy_1s` | ts, bid, ask, mid, spread |
-| `dukascopy_1m` | ts, open, high, low, close, bid_close, ask_close, spread_close |
-| `dukascopy_5m` | ts, bid, ask, mid, spread |
-| `dukascopy_5m_ohlc` | ts, open, high, low, close |
-| `dukascopy_15m` | ts, bid, ask, mid, spread |
-| `dukascopy_15m_ohlc` | ts, open, high, low, close |
+`--source ticks` downloads tick data instead: 24 requests per day instead of 2, but it reaches today.
+It also writes `dukascopy_1s/` and 5m/15m quote snapshots (`dukascopy_5m/`, `dukascopy_15m/`: bid, ask,
+mid, spread), which the backtests don't read.
 
 ## Strategies
 
