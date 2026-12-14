@@ -45,17 +45,21 @@ def build_periods(cfg: dict[str, Any] | None) -> list[tuple[str, dt.date, dt.dat
 
     Notes:
     - three_block requires cfg['periods']['three_block'] with p1/p2/p3.
-    - Includes the holdout blocks; a period that overlaps one raises.
+    - Includes the holdout blocks. A scored period that overlaps a holdout's dates (a
+      holdout block or a score_exclude period) raises.
     - Order: by date; three_block puts the holdouts last (2020-2022, 2023-2025, 2019, 2026).
     """
-    periods, holdout = _mode_periods(cfg), _holdout_blocks(cfg)
+    periods, never_scored = _mode_periods(cfg), set(holdout_names(cfg))
+    periods = periods + _holdout_blocks(cfg)
+    hidden = [p for p in periods if p[0] in never_scored]
     for name, start, end in periods:
-        for h_name, h_start, h_end in holdout:
+        if name in never_scored:
+            continue
+        for h_name, h_start, h_end in hidden:
             if start <= h_end and h_start <= end:
                 raise ValueError(f"period {name} ({start}..{end}) overlaps the holdout {h_name} ({h_start}..{h_end})")
-    periods = sorted(periods + holdout, key=lambda p: p[1])
+    periods.sort(key=lambda p: p[1])
     if (cfg or {}).get("periods", {}).get("mode", "three_block") == "three_block":
-        never_scored = set(holdout_names(cfg))
         periods.sort(key=lambda p: p[0] in never_scored)
     return periods
 

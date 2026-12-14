@@ -52,3 +52,11 @@ def test_a_period_may_not_overlap_a_holdout_block() -> None:
     cfg["periods"]["three_block"]["p1"]["start"] = "2019-12-31"
     with pytest.raises(ValueError, match="overlaps the holdout 2019"):
         build_periods(cfg)
+
+
+def test_a_period_may_not_overlap_a_score_exclude_period() -> None:
+    # Holdouts are protected by their dates too: 2026 can't be scored by stretching 2023-2025.
+    cfg = copy.deepcopy(CFG)
+    cfg["periods"]["three_block"]["p2"]["end"] = "2026-03-31"
+    with pytest.raises(ValueError, match="overlaps the holdout 2026"):
+        build_periods(cfg)

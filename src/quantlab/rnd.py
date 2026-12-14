@@ -1,11 +1,22 @@
+"""quantlab-rnd: score a config, or sweep a grid of variations of it, on the tuning periods.
+
+Output is JSON by default (strict: no NaN) with the details a result depends on: commit,
+config fingerprint, data fingerprint and last bar.
+"""
+
 from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import math
+import random
+import subprocess
 import sys
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -14,11 +25,19 @@ import pandas as pd
 import yaml
 
 from .engine.metrics import sharpe, sharpe_bootstrap
-
+from .paths import WORKSPACE
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
 from .periods import build_periods, holdout_names
-from .pipeline import Period, PreparedPeriod, backtest_config, prepare_periods, run_config_periods
+from .pipeline import (
+    DataSpec,
+    Period,
+    PreparedPeriod,
+    backtest_config,
+    data_spec,
+    prepare_periods,
+    run_config_periods,
+)
 
 
 def _tuning_periods(cfg: dict[str, Any], *, with_holdout: list[str]) -> list[Period]:
@@ -35,6 +54,12 @@ def _tuning_periods(cfg: dict[str, Any], *, with_holdout: list[str]) -> list[Per
     return [p for p in build_periods(cfg) if p[0] not in holdout or p[0] in with_holdout]
 
 
+def _closed_holdouts(cfg: dict[str, Any], *, with_holdout: list[str]) -> list[Period]:
+    """The config's holdout periods (name, start, end), except those opened with --with-holdout."""
+    closed = set(holdout_names(cfg)) - set(with_holdout)
+    return [p for p in build_periods(cfg) if p[0] in closed]
+
+
 @dataclass(frozen=True)
 class CandidateScore:
     ok: bool
@@ -43,6 +68,13 @@ class CandidateScore:
     avg_sharpe: float
     # If constraint violated, how far over the cap (positive number)
     maxdd_violation: float
+
+
+def _rank_key(score: CandidateScore) -> tuple[bool, float, float, float]:
+    """Sweep order, best first: within the drawdown cap, then the smallest overshoot of it,
+    then the highest total return, then the highest average Sharpe (none last)."""
+    avg_sharpe = score.avg_sharpe if math.isfinite(score.avg_sharpe) else -math.inf
+    return (not score.ok, score.maxdd_violation, -score.sum_pnl, -avg_sharpe)
 
 
 def _set_in(cfg: dict[str, Any], dotted_key: str, value: Any) -> None:
@@ -260,35 +292,100 @@ def _positive_number(value: Any) -> float:
     return x
 
 
+def _load_config(path: str | Path, mode: str = "") -> dict[str, Any]:
+    """Read and validate a config; `mode` (three_block|yearly) overrides periods.mode."""
+    from .configs.schema import validate_config_dict
+
+    cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if mode in {"three_block", "yearly"}:
+        cfg = {**cfg, "periods": {**(cfg.get("periods") or {}), "mode": mode}}
+    return validate_config_dict(cfg)
+
+
+# ---------------------------------------------------------------------------
+# Output
+# ---------------------------------------------------------------------------
+
+
+def _git_commit() -> tuple[str | None, bool | None]:
+    """The checkout's commit, and whether src/ or data/ differ from it (None, None outside git)."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=WORKSPACE, capture_output=True, text=True, check=True).stdout.strip()
+
+    try:
+        return git("rev-parse", "--short=7", "HEAD"), bool(git("status", "--porcelain", "--", "src", "data"))
+    except (OSError, subprocess.CalledProcessError):
+        return None, None
+
+
+def _run_details(cfg: dict[str, Any], prepared_sets: Iterable[list[PreparedPeriod]]) -> dict[str, Any]:
+    """What a result depends on: the code (commit), the config and the data it ran on."""
+    commit, dirty = _git_commit()
+    config = json.dumps(cfg, sort_keys=True, default=str).encode()
+    data = hashlib.sha256()
+    last_bar = None
+    for prepared in prepared_sets:
+        for p in prepared:
+            for obj in (p.prices, *(v for v in p.context.values() if v is not None)):
+                data.update(pd.util.hash_pandas_object(obj).to_numpy().tobytes())
+            last_bar = p.prices.index[-1] if last_bar is None else max(last_bar, p.prices.index[-1])
+    return {
+        "commit": commit,
+        "dirty": dirty,
+        "config_sha256": hashlib.sha256(config).hexdigest()[:12],
+        "data_sha256": data.hexdigest()[:12],
+        "data_end": None if last_bar is None else last_bar.isoformat(),
+    }
+
+
+def _details_line(run: dict[str, Any]) -> str:
+    commit = run["commit"] or "unknown"
+    if run["dirty"]:
+        commit += " (uncommitted changes)"
+    return f"commit {commit} | config {run['config_sha256']} | data {run['data_sha256']}, to {run['data_end']}"
+
+
+def _strict(obj: Any) -> Any:
+    """A copy that strict JSON accepts: NaN and infinities become null, numpy scalars plain."""
+    if isinstance(obj, dict):
+        return {str(k): _strict(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_strict(v) for v in obj]
+    if isinstance(obj, np.generic):
+        obj = obj.item()
+    if isinstance(obj, float) and not math.isfinite(obj):
+        return None
+    return obj
+
+
 def _emit(args: argparse.Namespace, *, payload: dict[str, Any], text: str) -> None:
-    fmt = (getattr(args, "format", "json") or "json").strip().lower()
-    if fmt == "text":
+    if args.format == "text":
         print(text)
-        return
-    if fmt != "json":
-        raise ValueError(f"Unknown --format {fmt!r}")
-    print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        print(json.dumps(_strict(payload), indent=2, sort_keys=True, allow_nan=False))
+
+
+def _logger(args: argparse.Namespace) -> Callable[[str], None]:
+    """Progress messages: on stdout with --format text, else on stderr (stdout stays JSON)."""
+    stream = sys.stdout if args.format == "text" else sys.stderr
+    return lambda msg: print(msg, file=stream, flush=True)
+
+
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    cfg = yaml.safe_load(Path(args.config).read_text()) or {}
-
-    if args.mode in {"three_block", "yearly"}:
-        cfg = dict(cfg)
-        p = dict(cfg.get("periods", {}) or {})
-        p["mode"] = args.mode
-        cfg["periods"] = p
-
-    from .configs.schema import validate_config_dict
-
-    cfg = validate_config_dict(cfg)
-
+    cfg = _load_config(args.config, args.mode)
     prepared = prepare_periods(cfg, _tuning_periods(cfg, with_holdout=args.with_holdout))
 
     score_exclude = holdout_names(cfg)
     score, results_df = _run_and_score(
         cfg, prepared, initial_capital=args.initial_capital, dd_cap_percent=float(args.dd_cap)
     )
+    run = _run_details(cfg, [prepared])
 
     text = (
         results_df.to_string(index=False)
@@ -298,6 +395,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     not_run = [name for name in score_exclude if name not in args.with_holdout]
     if not_run:
         text += f"\nHoldout not run: {not_run} (--with-holdout NAME for the final check)"
+    text += "\n" + _details_line(run)
 
     payload = {
         "kind": "run",
@@ -315,6 +413,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         "periods": results_df.to_dict(orient="records"),
         "score_exclude": list(score_exclude),
         "with_holdout": list(args.with_holdout),
+        "run": run,
     }
 
     _emit(args, payload=payload, text=text)
@@ -322,99 +421,76 @@ def cmd_run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _better(a: CandidateScore | None, b: CandidateScore) -> bool:
-    if a is None:
-        return True
-    # Feasible beats infeasible
-    if a.ok != b.ok:
-        return b.ok
-    # If both infeasible: smaller violation wins
-    if not b.ok:
-        if b.maxdd_violation != a.maxdd_violation:
-            return b.maxdd_violation < a.maxdd_violation
-    # Maximize PnL
-    if b.sum_pnl != a.sum_pnl:
-        return b.sum_pnl > a.sum_pnl
-    # Tiebreak: higher avg sharpe
-    return b.avg_sharpe > a.avg_sharpe
+SWEEP_KEYS = {"base", "mode", "kind", "grid", "n_candidates", "seed", "dd_cap_percent", "top_k", "initial_capital"}
+
+
+def _sample_combos(grid: dict[str, list[Any]], n: int, *, seed: int) -> list[tuple[Any, ...]]:
+    """`n` distinct random combinations of the grid's values (all of them if there are fewer).
+
+    The same grid, n and seed give the same combinations.
+    """
+    keys = list(grid)
+    total = math.prod(len(grid[k]) for k in keys)
+    combos = []
+    for flat in random.Random(seed).sample(range(total), min(n, total)):
+        combo = []
+        for k in reversed(keys):  # flat index -> one index per key (the last key varies fastest)
+            flat, i = divmod(flat, len(grid[k]))
+            combo.append(grid[k][i])
+        combos.append(tuple(reversed(combo)))
+    return combos
 
 
 def cmd_sweep(args: argparse.Namespace) -> int:
-    sweep = yaml.safe_load(Path(args.sweep).read_text()) or {}
-
-    base_path = sweep.get("base")
-    if not base_path:
-        raise ValueError("sweeps.yaml must include 'base' pointing to a config yaml")
-
-    base_cfg = yaml.safe_load(Path(base_path).read_text()) or {}
-
-    mode = sweep.get("mode", "")
-    if mode in {"three_block", "yearly"}:
-        base_cfg = dict(base_cfg)
-        p = dict(base_cfg.get("periods", {}) or {})
-        p["mode"] = mode
-        base_cfg["periods"] = p
+    from pydantic import ValidationError
 
     from .configs.schema import validate_config_dict
 
-    base_cfg = validate_config_dict(base_cfg)
+    log = _logger(args)
+    sweep = yaml.safe_load(Path(args.sweep).read_text(encoding="utf-8")) or {}
+    unknown = sorted(set(sweep) - SWEEP_KEYS)
+    if unknown:
+        raise ValueError(f"Unknown sweep keys {unknown} (allowed: {sorted(SWEEP_KEYS)})")
+
+    base_path = sweep.get("base")
+    if not base_path:
+        raise ValueError("The sweep file must include 'base' pointing to a config yaml")
+    base_cfg = _load_config(base_path, sweep.get("mode", ""))
 
     dd_cap = float(sweep.get("dd_cap_percent", args.dd_cap))
     top_k = int(sweep.get("top_k", 10))
     initial_capital = _positive_number(sweep.get("initial_capital", 1000.0))
 
-    kind = (sweep.get("kind") or "grid").strip().lower()
+    grid: dict[str, list[Any]] = sweep.get("grid") or {}
+    if not grid:
+        raise ValueError("The sweep's grid is empty")
+    not_lists = [k for k, v in grid.items() if not (isinstance(v, list) and v)]
+    if not_lists:
+        raise ValueError(f"Grid values must be non-empty lists: {not_lists}")
+    keys = list(grid)
 
-    grid: dict[str, list[Any]] = sweep.get("grid", {}) or {}
-    keys = list(grid.keys())
-    if not keys:
-        raise ValueError("sweeps.yaml grid is empty")
-
-    # Build candidate combos
-    combos: list[tuple[Any, ...]]
+    kind = str(sweep.get("kind") or "grid").strip().lower()
+    seed = None
     if kind == "grid":
-        from itertools import product
-
-        values_lists = [grid[k] for k in keys]
-        combos = list(product(*values_lists))
+        combos = list(product(*(grid[k] for k in keys)))
     elif kind in {"sample", "random"}:
         n = int(sweep.get("n_candidates", 0) or 0)
         if n <= 0:
             raise ValueError("For kind=sample, set n_candidates > 0")
-
-        import random
-
-        seen: set[tuple[Any, ...]] = set()
-        combos = []
-        attempts = 0
-        max_attempts = max(10_000, n * 50)
-        while len(combos) < n and attempts < max_attempts:
-            attempts += 1
-            combo = tuple(random.choice(grid[k]) for k in keys)
-            if combo in seen:
-                continue
-            seen.add(combo)
-            combos.append(combo)
-
+        seed = int(sweep.get("seed", 0))
+        combos = _sample_combos(grid, n, seed=seed)
         if len(combos) < n:
-            print(f"WARN: only generated {len(combos)}/{n} unique combos (grid may be too small)")
+            log(f"The grid has only {len(combos)} combinations; running all of them")
     else:
         raise ValueError(f"Unknown sweep kind: {kind!r} (use grid|sample)")
 
-    rows = []
-    best_cfg = None
-    best_score: CandidateScore | None = None
-    best_results_df: pd.DataFrame | None = None
-
-    log = (print if (getattr(args, "format", "json") or "json").strip().lower() == "text" else (lambda *a, **k: print(*a, **k, file=sys.stderr)))
-
-    log("Preparing period data (cached for sweep)...", flush=True)
-    prepared = prepare_periods(base_cfg, _tuning_periods(base_cfg, with_holdout=args.with_holdout))
-    log(f"Prepared {len(prepared)} periods. Starting {len(combos)} candidates...", flush=True)
-
-    from pydantic import ValidationError
-
+    # Candidates may change the periods but never run holdout dates (unless opened).
+    closed = _closed_holdouts(base_cfg, with_holdout=args.with_holdout)
+    # Each candidate gets the data its own config reads; candidates that read the same share it.
+    cache: dict[DataSpec, list[PreparedPeriod]] = {}
+    results: list[tuple[CandidateScore, dict[str, Any]]] = []
     skipped_invalid = 0
+    log(f"Running {len(combos)} candidates...")
 
     for idx, combo in enumerate(combos, 1):
         cfg = copy.deepcopy(base_cfg)
@@ -428,52 +504,63 @@ def cmd_sweep(args: argparse.Namespace) -> int:
             skipped_invalid += 1
             continue
 
-        score, results_df = _run_and_score(
-            cfg, prepared, initial_capital=initial_capital, dd_cap_percent=dd_cap
-        )
+        periods = _tuning_periods(cfg, with_holdout=args.with_holdout)
+        for name, start, end in periods:
+            for h_name, h_start, h_end in closed:
+                if start <= h_end and h_start <= end:
+                    raise ValueError(
+                        f"Candidate {idx} would run {name} ({start}..{end}), inside the holdout {h_name} "
+                        f"({h_start}..{h_end}); a sweep can't move the holdouts"
+                    )
+        spec = data_spec(cfg, periods)
+        if spec not in cache:
+            log(f"Loading data: {len(periods)} periods, {spec.warmup_days} days of warm-up...")
+            cache[spec] = prepare_periods(cfg, periods)
 
-        row = {"i": idx}
-        for k, v in zip(keys, combo, strict=True):
-            row[k] = v
-        row.update(
-            {
-                "ok": score.ok,
-                "sum_pnl": score.sum_pnl,
-                "worst_maxdd": score.worst_maxdd,
-                "avg_sharpe": score.avg_sharpe,
-                "maxdd_violation": score.maxdd_violation,
-            }
+        score, _ = _run_and_score(cfg, cache[spec], initial_capital=initial_capital, dd_cap_percent=dd_cap)
+        results.append(
+            (
+                score,
+                {
+                    "i": idx,
+                    **dict(zip(keys, combo, strict=True)),
+                    "ok": score.ok,
+                    "sum_pnl": score.sum_pnl,
+                    "worst_maxdd": score.worst_maxdd,
+                    "avg_sharpe": score.avg_sharpe,
+                    "maxdd_violation": score.maxdd_violation,
+                },
+            )
         )
-        rows.append(row)
-
-        if _better(best_score, score):
-            best_score = score
-            best_cfg = cfg
-            best_results_df = results_df
 
         if args.progress and (idx % int(args.progress) == 0):
-            log(f"{idx}/{len(combos)} done...", flush=True)
+            log(f"{idx}/{len(combos)} done...")
 
     if skipped_invalid:
-        log(f"Skipped {skipped_invalid} invalid candidates (schema validation)", flush=True)
+        log(f"Skipped {skipped_invalid} invalid candidates (schema validation)")
 
-    df = pd.DataFrame(rows)
-    df = df.sort_values(by=["ok", "maxdd_violation", "sum_pnl"], ascending=[False, True, False])
+    results.sort(key=lambda r: _rank_key(r[0]))  # stable: ties keep the candidate order
+    topk = [row for _, row in results[:top_k]]
+    run = _run_details(base_cfg, cache.values())
 
-    topk_df = df.head(top_k).copy()
-
-    text = topk_df.to_string(index=False)
+    text = pd.DataFrame(topk).to_string(index=False) + "\n\n" + _details_line(run)
     payload = {
         "kind": "sweep",
         "sweep_path": str(args.sweep),
         "base": str(base_path),
         "mode": (base_cfg.get("periods", {}) or {}).get("mode"),
+        "sweep_kind": kind,
+        "grid": grid,
+        "seed": seed,
+        "candidates": len(combos),
+        "skipped_invalid": skipped_invalid,
         "dd_cap_percent": float(dd_cap),
         "initial_capital": initial_capital,
         "top_k": int(top_k),
-        "topk": topk_df.to_dict(orient="records"),
+        "topk": topk,
         "score_exclude": holdout_names(base_cfg),
         "with_holdout": list(args.with_holdout),
+        "run": run,
     }
 
     _emit(args, payload=payload, text=text)
@@ -485,6 +572,21 @@ WITH_HOLDOUT_HELP = (
     "Also run these holdout periods, by name (e.g. 2026; still not scored). "
     "Only for the final check of a frozen candidate."
 )
+
+SWEEP_HELP = """\
+Sweep file (YAML):
+  base: src/quantlab/configs/trend_based/current.yaml
+  grid:                       # dotted config keys -> values to try
+    trend.fast: [20, 30]
+    pipeline.0.params.sep_k: [0.05, 0.07]
+  kind: grid                  # grid (every combination) or sample (n_candidates of them)
+  n_candidates: 50            # sample only
+  seed: 0                     # sample only (default 0): same seed, same candidates
+  dd_cap_percent: 20          # optional; default --dd-cap
+  top_k: 10                   # optional
+  initial_capital: 1000       # optional
+  mode: three_block           # optional; three_block or yearly
+Ranking: within the drawdown cap first, then total return, then average Sharpe."""
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -507,8 +609,13 @@ def main(argv: list[str] | None = None) -> int:
     ap_run.add_argument("--with-holdout", nargs="+", default=[], metavar="NAME", help=WITH_HOLDOUT_HELP)
     ap_run.set_defaults(func=cmd_run)
 
-    ap_sw = sub.add_parser("sweep", help="Run a grid sweep from sweeps.yaml")
-    ap_sw.add_argument("--sweep", required=True, help="Path to sweeps.yaml")
+    ap_sw = sub.add_parser(
+        "sweep",
+        help="Run a grid or random sweep from a sweep file",
+        epilog=SWEEP_HELP,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    ap_sw.add_argument("--sweep", required=True, help="Path to the sweep file (YAML)")
     ap_sw.add_argument("--dd-cap", type=float, default=20.0, help="Default MaxDD cap if not set in YAML")
     ap_sw.add_argument(
         "--format",

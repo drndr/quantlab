@@ -125,9 +125,11 @@ quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml
 # Holdouts (2019: periods.holdout, 2026: periods.score_exclude) are not run while tuning; the WebUI shows them.
 # Add --with-holdout NAME (e.g. --with-holdout 2026) only for the final check of a frozen candidate.
 
-# (Optional) Sweeps
-# Sweeps are driven by `quantlab-rnd sweep` and dotted-path keys (see `--help`).
+# Sweeps: a base config plus a grid of dotted keys (file format: quantlab-rnd sweep --help)
+quantlab-rnd sweep --sweep my_sweep.yaml
 ```
+
+Output records the commit, config and data fingerprints, so a number can be traced back to what produced it.
 
 Results and decisions go into [JOURNAL.md](JOURNAL.md).
 

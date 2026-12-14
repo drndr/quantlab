@@ -99,6 +99,37 @@ class PreparedPeriod:
     load_start: dt.date | None = None  # earlier than `start` when warming up indicators
 
 
+@dataclass(frozen=True)
+class DataSpec:
+    """Everything `prepare_periods` reads from a config: equal specs load the same data.
+
+    Sweeps key their cache on it, so a candidate that changes the periods, warm-up,
+    symbols or the gates' data needs gets its own data.
+    """
+
+    periods: tuple[Period, ...]
+    warmup_days: int
+    symbol: str
+    need_htf: bool
+    need_corr: bool
+    corr_symbol: str
+    corr2_symbol: str
+
+
+def data_spec(cfg: dict, periods: list[Period] | None = None, *, warmup_days: int | None = None) -> DataSpec:
+    """The data a run of `cfg` over `periods` needs (defaults as in `prepare_periods`)."""
+    if warmup_days is None:
+        warmup_days = int((cfg.get("periods", {}) or {}).get("warmup_days", 0) or 0)
+    return DataSpec(
+        periods=tuple(build_periods(cfg) if periods is None else periods),
+        warmup_days=int(warmup_days),
+        symbol=cfg.get("symbol", "XAUUSD"),
+        **data_needs(cfg),
+        corr_symbol=cfg.get("corr_symbol", "XAGUSD"),
+        corr2_symbol=cfg.get("corr2_symbol", "EURUSD"),
+    )
+
+
 def prepare_periods(
     cfg: dict,
     periods: list[Period] | None = None,
@@ -109,23 +140,22 @@ def prepare_periods(
 
     `periods` defaults to the config's own periods (`build_periods(cfg)`).
     `warmup_days` defaults to the config's `periods.warmup_days` (0 = cold start).
+    Reads the config only through `data_spec`.
     """
-    periods = build_periods(cfg) if periods is None else periods
-    if warmup_days is None:
-        warmup_days = int((cfg.get("periods", {}) or {}).get("warmup_days", 0) or 0)
-    symbol = cfg.get("symbol", "XAUUSD")
-    needs = data_needs(cfg)
+    spec = data_spec(cfg, periods, warmup_days=warmup_days)
+    warmup_days, symbol = spec.warmup_days, spec.symbol
 
     out: list[PreparedPeriod] = []
-    for name, start, end in periods:
+    for name, start, end in spec.periods:
         load_start = start - dt.timedelta(days=warmup_days)
         data = load_period_data(
             symbol,
             load_start,
             end,
-            **needs,
-            corr_symbol=cfg.get("corr_symbol", "XAGUSD"),
-            corr2_symbol=cfg.get("corr2_symbol", "EURUSD"),
+            need_htf=spec.need_htf,
+            need_corr=spec.need_corr,
+            corr_symbol=spec.corr_symbol,
+            corr2_symbol=spec.corr2_symbol,
         )
         # Guard: the data may not reach back far enough (e.g. the dataset starts on the
         # first period's start). Run with whatever warm-up exists, and say so.

@@ -41,7 +41,30 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ---
 
-## 2026-12-14 · Time-filter boundaries: weekends, data end, month edges
+## 2026-12-14 · quantlab-rnd: each sweep candidate gets its own data; holdouts protected by date
+
+Fixes from the reviews' open list. Results unchanged: `run` gives the same numbers as before (393.36%).
+
+- **Sweeps** loaded data once, for the base config, so a candidate that changed the warm-up, periods
+  or symbols still ran on the base data. Now each candidate gets the data its own config reads (shared
+  when equal). Check: sweeping `periods.warmup_days: [0, 21]` gives 392.12% and 393.36% (before, both
+  candidates ran on the 21-day data).
+- **Holdouts** are protected by date as well as name: a scored period may not overlap a holdout's
+  dates, and a sweep candidate may not unhide, rename or move one.
+- One ranking (within the drawdown cap, smallest overshoot, total return, then average Sharpe);
+  the second, unused "best" tracking is gone.
+- Random sweeps (`kind: sample`) take a `seed` (default 0), recorded in the output; unknown keys in
+  a sweep file raise.
+- JSON output is strict (NaN → null) and has a `run` block: commit (and whether `src/` or `data/`
+  differ from it), config fingerprint, data fingerprint, last bar.
+- Rerun the check: a sweep file with `base: src/quantlab/configs/trend_based/current.yaml` and
+  `grid: {periods.warmup_days: [0, 21]}`, then `quantlab-rnd sweep --sweep <file>`.
+
+Still open: unscheduled events get a "before" window (lookahead); reports use requested, not executed,
+positions; the config's `roots` is ignored; missing data days pass silently; Sharpe is annualised
+with 252 days (~310 daily values a year); unused exit gates and `corr` use the previous bar.
+
+## 2026-12-14 · Time-filter boundaries: weekends, data end, month edges · `13d1d0e`
 
 A second review found that the timing fix counted "two bars ahead" in rows: across a weekend the next
 row is two days later, so the strategy bought 2 oz at Friday 30 June 2023's last bar and carried it

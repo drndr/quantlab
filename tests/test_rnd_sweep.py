@@ -1,0 +1,155 @@
+"""quantlab-rnd sweeps: each candidate's own data, holdouts kept closed, seeded samples, strict JSON
+with run details. Needs no market data (synthetic prices)."""
+
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import json
+from itertools import product
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+import quantlab.rnd as rnd
+from quantlab.pipeline import DataSpec, PreparedPeriod, data_spec
+
+CFG = {
+    "periods": {
+        "mode": "three_block",
+        "score_exclude": ["C"],
+        "three_block": {
+            "p1": {"name": "A", "start": "2024-01-01", "end": "2024-01-31"},
+            "p2": {"name": "B", "start": "2024-02-01", "end": "2024-02-29"},
+            "p3": {"name": "C", "start": "2024-03-01", "end": "2024-03-31"},
+        },
+    },
+    "costs": {"fee_per_lot": 3.5, "spread_per_lot": 4.0},
+    "trend": {"fast": 10, "slow": 30, "ma_kind": "ema"},
+    "pipeline": [{"gate": "time_filter", "params": {}}],  # no time_filter block: does nothing
+}
+
+
+def _prices(start: dt.date, level: float) -> pd.Series:
+    """Five days of waves from `start`."""
+    idx = pd.date_range(pd.Timestamp(start, tz="UTC"), periods=12 * 24 * 5, freq="5min")
+    t = np.arange(len(idx))
+    return pd.Series(level + 0.01 * t + 15.0 * np.sin(t / 60.0) + 4.0 * np.sin(t / 7.0), index=idx)
+
+
+@pytest.fixture(autouse=True)
+def loads(monkeypatch: pytest.MonkeyPatch) -> list[DataSpec]:
+    """Stand-in for the data loader: different prices for each warm-up; records every load."""
+    calls: list[DataSpec] = []
+
+    def prepare(cfg: dict, periods: list | None = None, **_: object) -> list[PreparedPeriod]:
+        spec = data_spec(cfg, periods)
+        calls.append(spec)
+        level = 2000.0 + 100.0 * spec.warmup_days
+        return [PreparedPeriod(name=n, start=s, end=e, prices=_prices(s, level), context={}) for n, s, e in spec.periods]
+
+    monkeypatch.setattr(rnd, "prepare_periods", prepare)
+    return calls
+
+
+def _strict_json(text: str) -> dict:
+    def reject(constant: str) -> None:
+        raise AssertionError(f"not strict JSON: {constant}")
+
+    return json.loads(text, parse_constant=reject)
+
+
+def _run(cfg: dict, tmp_path: Path, capsys: pytest.CaptureFixture) -> dict:
+    path = tmp_path / "run.yaml"
+    path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    rnd.main(["run", "--config", str(path)])
+    return _strict_json(capsys.readouterr().out)
+
+
+def _sweep(tmp_path: Path, capsys: pytest.CaptureFixture, *, with_holdout: tuple[str, ...] = (), **sweep: object) -> dict:
+    cfg_path, sweep_path = tmp_path / "cfg.yaml", tmp_path / "sweep.yaml"
+    cfg_path.write_text(yaml.safe_dump(CFG), encoding="utf-8")
+    sweep_path.write_text(yaml.safe_dump({"base": str(cfg_path), **sweep}), encoding="utf-8")
+    rnd.main(["sweep", "--sweep", str(sweep_path), *(["--with-holdout", *with_holdout] if with_holdout else [])])
+    return _strict_json(capsys.readouterr().out)
+
+
+def test_each_candidate_runs_on_its_own_data(loads: list[DataSpec], tmp_path: Path, capsys) -> None:
+    out = _sweep(tmp_path, capsys, grid={"periods.warmup_days": [0, 5], "trend.slow": [30, 40]})
+    assert [s.warmup_days for s in loads] == [0, 5]  # one load per warm-up, shared by both trend.slow values
+    assert len(out["topk"]) == 4
+    for row in out["topk"]:  # each candidate scores exactly as a plain run of its config
+        cfg = copy.deepcopy(CFG)
+        cfg["periods"]["warmup_days"], cfg["trend"]["slow"] = row["periods.warmup_days"], row["trend.slow"]
+        assert row["sum_pnl"] == _run(cfg, tmp_path, capsys)["score"]["sum_pnl"]
+
+
+@pytest.mark.parametrize(
+    "grid",
+    [
+        {"periods.score_exclude": [[]]},  # unhide C
+        {"periods.three_block.p3.name": ["D"]},  # rename C
+        {"periods.three_block.p2.end": ["2024-03-15"]},  # stretch B into C
+    ],
+    ids=["unhide", "rename", "stretch"],
+)
+def test_a_sweep_cant_move_the_holdouts(grid: dict, loads: list[DataSpec], tmp_path: Path, capsys) -> None:
+    with pytest.raises(ValueError, match="holdout C"):
+        _sweep(tmp_path, capsys, grid=grid)
+    assert loads == []  # nothing was loaded or run
+
+
+def test_an_opened_holdout_runs_unscored(tmp_path: Path, capsys) -> None:
+    out = _sweep(tmp_path, capsys, grid={"trend.slow": [30]}, with_holdout=("C",))
+    full = _run(CFG, tmp_path, capsys)  # A and B only
+    assert out["topk"][0]["sum_pnl"] == full["score"]["sum_pnl"]
+    assert out["with_holdout"] == ["C"]
+
+
+def test_samples_follow_the_seed() -> None:
+    grid = {"a": list(range(10)), "b": list(range(10))}
+    one = rnd._sample_combos(grid, 5, seed=1)
+    assert one == rnd._sample_combos(grid, 5, seed=1)
+    assert one != rnd._sample_combos(grid, 5, seed=2)
+    assert len(set(one)) == 5 and set(one) <= set(product(grid["a"], grid["b"]))
+    small = {"a": [1, 2], "b": ["x", "y"]}
+    assert sorted(rnd._sample_combos(small, 99, seed=0)) == sorted(product([1, 2], ["x", "y"]))  # fewer: all
+
+
+def test_sample_sweep_records_and_repeats_its_seed(tmp_path: Path, capsys) -> None:
+    sweep = {"grid": {"trend.slow": [30, 40, 50, 60]}, "kind": "sample", "n_candidates": 2, "seed": 7}
+    one, two = _sweep(tmp_path, capsys, **sweep), _sweep(tmp_path, capsys, **sweep)
+    assert one["seed"] == 7 and one["candidates"] == 2
+    assert one["topk"] == two["topk"]
+
+
+def test_unknown_sweep_keys_raise(tmp_path: Path, capsys) -> None:
+    with pytest.raises(ValueError, match="Unknown sweep keys"):
+        _sweep(tmp_path, capsys, grid={"trend.slow": [30]}, kind="sample", n_candidates=1, seeds=3)
+
+
+def test_output_is_strict_json_with_run_details(tmp_path: Path, capsys) -> None:
+    out = _run(CFG, tmp_path, capsys)
+    assert out["periods"][-1]["period"] == "TOTAL" and out["periods"][-1]["sharpe_ci_lo"] is None  # was NaN
+
+    run = out["run"]
+    assert set(run) == {"commit", "dirty", "config_sha256", "data_sha256", "data_end"}
+    assert run["commit"] is None or len(run["commit"]) == 7
+    assert run["data_end"] == _prices(dt.date(2024, 2, 1), 2000.0).index[-1].isoformat()  # last bar of B
+    assert _run(CFG, tmp_path, capsys)["run"] == run  # same code, config and data: same details
+
+    slower = copy.deepcopy(CFG)
+    slower["trend"]["slow"] = 40
+    changed = _run(slower, tmp_path, capsys)["run"]
+    assert changed["config_sha256"] != run["config_sha256"] and changed["data_sha256"] == run["data_sha256"]
+
+    warm = copy.deepcopy(CFG)
+    warm["periods"]["warmup_days"] = 5
+    assert _run(warm, tmp_path, capsys)["run"]["data_sha256"] != run["data_sha256"]
+
+    sweep = _sweep(tmp_path, capsys, grid={"trend.slow": [30, 40]})
+    assert sweep["run"]["config_sha256"] == run["config_sha256"]  # the base config
+    assert sweep["run"]["data_sha256"] == run["data_sha256"]

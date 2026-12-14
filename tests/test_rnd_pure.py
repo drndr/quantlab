@@ -23,16 +23,28 @@ def test_set_in_supports_list_indices() -> None:
     assert isinstance(cfg["pipeline"], list)
 
 
-def test_better_feasible_beats_infeasible() -> None:
-    a = rnd.CandidateScore(ok=False, sum_pnl=999, worst_maxdd=-50, avg_sharpe=10, maxdd_violation=30)
-    b = rnd.CandidateScore(ok=True, sum_pnl=-1, worst_maxdd=-1, avg_sharpe=-1, maxdd_violation=0)
-    assert rnd._better(a, b) is True
+def _score(ok: bool, pnl: float, sharpe: float = 1.0, violation: float = 0.0) -> rnd.CandidateScore:
+    return rnd.CandidateScore(ok=ok, sum_pnl=pnl, worst_maxdd=-10, avg_sharpe=sharpe, maxdd_violation=violation)
 
 
-def test_better_infeasible_smaller_violation_wins() -> None:
-    a = rnd.CandidateScore(ok=False, sum_pnl=10, worst_maxdd=-30, avg_sharpe=1, maxdd_violation=10)
-    b = rnd.CandidateScore(ok=False, sum_pnl=999, worst_maxdd=-25, avg_sharpe=0, maxdd_violation=5)
-    assert rnd._better(a, b) is True
+def _best_first(*scores: rnd.CandidateScore) -> list[rnd.CandidateScore]:
+    return sorted(scores, key=rnd._rank_key)
+
+
+def test_rank_feasible_beats_infeasible() -> None:
+    feasible, over_cap = _score(True, -1, sharpe=-1), _score(False, 999, sharpe=10, violation=30)
+    assert _best_first(over_cap, feasible) == [feasible, over_cap]
+
+
+def test_rank_infeasible_smaller_violation_wins() -> None:
+    near, far = _score(False, 10, violation=5), _score(False, 999, violation=10)
+    assert _best_first(far, near) == [near, far]
+
+
+def test_rank_return_then_sharpe() -> None:
+    low, high, high_sharper = _score(True, 10, sharpe=3), _score(True, 20, sharpe=1), _score(True, 20, sharpe=2)
+    no_sharpe = _score(True, 20, sharpe=float("nan"))
+    assert _best_first(low, no_sharpe, high, high_sharper) == [high_sharper, high, no_sharpe, low]
 
 
 def test_score_candidate_basic() -> None:
