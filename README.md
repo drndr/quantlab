@@ -10,6 +10,53 @@ It includes a WebUI runner for HTML reports and an agent-friendly `quantlab.rnd`
 - **Config-as-truth** — YAML configs define the full pipeline; no hidden logic in code
 - **Agent-friendly CLI** — `quantlab.rnd` outputs JSON, designed for automated R&D loops
 
+How a run flows:
+
+```mermaid
+%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 6, "bottom": 14}}}}%%
+flowchart TB
+    CLI["<b>Research CLI</b><br/>quantlab-rnd · rnd.py"]
+    UI["<b>Explorer</b><br/>quantlab-ui · webui/"]
+    CFG["<b>Config</b><br/>configs/current.yaml"]
+    MD["<b>Market data</b><br/>data/ · prices · rates"]
+    EV["<b>Event calendar</b><br/>data/econ_calendar/"]
+
+    P["<b>Pipeline</b> · pipeline.py<br/>periods · warm-up<br/>time filter"]
+
+    subgraph CORE["Simulation core"]
+        S["<b>Strategy + gates</b><br/>strategies/ · GATES.md"]
+        E["<b>Backtest engine</b><br/>fills · costs · swap · margin"]
+        S -- positions --> E
+    end
+
+    SC["<b>Scores</b> · JSON<br/>from the research CLI"]
+    R["<b>HTML reports</b><br/>from the explorer"]
+    J["<b>JOURNAL.md</b><br/>results · decisions"]
+
+    CLI & UI & CFG & MD & EV --> P
+    P --> S
+    E --> SC & R
+    SC & R -. recorded in .-> J
+
+    classDef base fill:transparent,stroke-width:2px
+    classDef iface stroke:#3b82f6
+    classDef input stroke:#94a3b8
+    classDef orch stroke:#8b5cf6
+    classDef core stroke:#22c55e
+    classDef out stroke:#eab308
+    classDef doc stroke:#14b8a6
+    class CLI,UI,CFG,MD,EV,P,S,E,SC,R,J base
+    class CLI,UI iface
+    class CFG,MD,EV input
+    class P orch
+    class S,E core
+    class SC,R out
+    class J doc
+    style CORE fill:transparent,stroke:#22c55e,stroke-width:1px,stroke-dasharray:6 4
+```
+
+`tests/` check the simulation core: unit tests plus a golden regression that compares positions and equity bar by bar.
+
 Docs: [GATES.md](GATES.md) (what each gate does) · [JOURNAL.md](JOURNAL.md) (research log: results, decisions, holdout use) · [AGENTS.md](AGENTS.md) (rules for agents working here).
 
 ## File Structure
