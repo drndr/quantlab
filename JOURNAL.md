@@ -41,7 +41,39 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ---
 
-## 2026-12-14 · No-lookahead test for every gate; sweep samples replay from their JSON
+## 2026-12-14 · Gate ablation: each gate of current.yaml left out in turn
+
+Code `bab2232`, data fingerprint `70519237b93a`. Each row is `current.yaml` with one change, run like
+`quantlab-rnd run`; "Δ" is the change in total against the baseline.
+
+| Variant | 2020–22 | 2023–25 | Total | Δ | Trades |
+|---|---|---|---|---|---|
+| Baseline | +38.58% (−17.13%) | +354.78% (−14.97%) | 393.36% | | 461 / 477 |
+| − `ema_sep` | +19.62% (−20.63%) | +324.38% (−20.47%) | 344.00% | −49.36 | 674 / 684 |
+| − `nochop` | +35.76% (−29.64%) | +338.00% (−19.66%) | 373.75% | −19.61 | 658 / 669 |
+| − `time_filter` | +28.03% (−19.84%) | +331.44% (−24.56%) | 359.47% | −33.89 | 492 / 510 |
+| − FOMC windows only | +39.38% (−17.69%) | +351.24% (−15.81%) | 390.62% | −2.74 | 460 / 473 |
+| − June block only | +27.24% (−19.28%) | +336.56% (−23.73%) | 363.80% | −29.56 | 493 / 514 |
+| − `ema_strength_sizing` (size 1) | +20.22% (−9.61%) | +176.90% (−9.14%) | 197.12% | −196.24 | 461 / 477 |
+| − `shock_exit` | +47.74% (−16.49%) | +345.04% (−17.11%) | 392.78% | −0.58 | 461 / 477 |
+| Base signal only (size 1) | −11.46% (−46.36%) | +163.00% (−37.43%) | 151.54% | −241.82 | 1180 / 1113 |
+| Sizing gate → always 2 oz | +40.43% (−15.64%) | +353.81% (−14.68%) | 394.24% | +0.88 | 461 / 477 |
+
+- **Earn their place:** `ema_sep`, `nochop` and the June block. Without any one of them the worst
+  drawdown breaks the 20% cap; their main job is cutting drawdown (at size 1, the filters take the
+  base signal from −46% to −10%).
+- **`ema_strength_sizing` is leverage, not selection:** with `ema_sep` on, almost every trade is
+  already "strong" (average size 1.92 / 1.96). Always 2 oz gives the same result (394.24%, drawdown
+  −15.64%); Sharpe is unchanged at size 1 (2.13 in 2023–25).
+- **About zero:** FOMC windows (−2.7) and `shock_exit` (−0.6). Both move results between periods
+  rather than adding: without `shock_exit`, 2020–22 is better (+47.74%) and 2023–25 worse with a
+  deeper drawdown.
+- **June block:** June loses in 5 of 6 years without it (2020 −$56, 2021 −$22, 2022 −$36,
+  2023 −$112, 2024 −$69, 2025 +$3). But June was picked as the worst month from these same years,
+  so some of that consistency is selection. The holdouts' Junes (2019, 2026) are the real test.
+- Decision: none yet.
+
+## 2026-12-14 · No-lookahead test for every gate; sweep samples replay from their JSON · `bab2232`
 
 - **Truncation test** ([tests/test_gate_truncation.py](tests/test_gate_truncation.py)): each gate's
   positions on data cut off at bar T must equal the full-data positions up to T. Cuts at every bar
