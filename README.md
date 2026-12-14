@@ -6,6 +6,7 @@ It includes a WebUI runner for HTML reports and an agent-friendly `quantlab.rnd`
 ## Architecture
 
 - **Single backtest engine** — `engine/backtest.py` handles all position accounting, margin, and PnL computation
+- **One run path** — `pipeline.py` runs each period the same way for the CLI, the explorer and the tests, so their numbers can't disagree
 - **Composable gates** — Strategy behavior is assembled from small, testable gate classes
 - **Config-as-truth** — YAML configs define the full pipeline; no hidden logic in code
 - **Agent-friendly CLI** — `quantlab.rnd` outputs JSON, designed for automated R&D loops
@@ -21,7 +22,7 @@ flowchart TB
     MD["<b>Market data</b><br/>data/ · prices · rates"]
     EV["<b>Event calendar</b><br/>data/econ_calendar/"]
 
-    P["<b>Pipeline</b> · pipeline.py<br/>periods · warm-up<br/>time filter"]
+    P["<b>Run pipeline</b> · pipeline.py<br/>periods · bars + warm-up<br/>time-filter mask · costs"]
 
     subgraph CORE["Simulation core"]
         S["<b>Strategy + gates</b><br/>strategies/ · GATES.md"]
@@ -153,11 +154,6 @@ python -m quantlab.data.validate                                           # che
 `--source ticks` downloads tick data instead: 24 requests per day instead of 2, but it reaches today.
 It also writes `dukascopy_1s/` and 5m/15m quote snapshots (`dukascopy_5m/`, `dukascopy_15m/`: bid, ask,
 mid, spread), which the backtests don't read.
-
-## Strategies
-
-- **Best Trend** (`TrendStrategyWithGates`): a moving-average crossover passed through the config's gate pipeline. [GATES.md](GATES.md) describes the signal, each gate and how to add one.
-- **Baselines**: buy & hold, simple trend (MA 20/100), mean reversion (z-score).
 
 ## Configuration
 
