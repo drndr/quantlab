@@ -7,11 +7,11 @@ intentional**; don't switch to %-of-equity sizing.
 ## Research protocol
 - Tune and decide on **2020–22 and 2023–25 only** (2023–25 weighs more).
 - **Holdouts: 2019 and 2026.** `quantlab-rnd` skips them; don't run them (`--with-holdout NAME`) or
-  quote their results unless the user asks. Every time one is opened, add a line to the holdout log
-  in [JOURNAL.md](JOURNAL.md). The explorer (the webapp) always shows them.
+  quote their results unless the user asks. When one is run, update "Current holdouts" in
+  [JOURNAL.md](JOURNAL.md) and say so in that day's entry. The explorer (the webapp) always shows them.
 - Every experiment or decision gets a [JOURNAL.md](JOURNAL.md) entry: date, what changed, periods,
-  numbers, decision, commit, and the command to rerun it. Update "Current baseline" when the
-  canonical config's results change.
+  numbers, decision, commit, and the command to rerun it. When the canonical config or its results
+  change, update "Current baseline" and "Configuration" at the top.
 - [GATES.md](GATES.md) describes each gate; keep it current when a gate or the config changes.
 
 ## Code rules

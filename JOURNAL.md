@@ -15,35 +15,33 @@ Max drawdown is in brackets.
 | 2023–25 | +354.43% | −15.23% | 2.12 |
 | **Total** | **392.71%** | | |
 
-## Holdout log
+## Current holdouts
 
-Every time a holdout's results were looked at. The explorer shows both holdouts in every report.
+Not used for tuning; last run 2026-12-14 at the user's request (the explorer shows them in every report).
 
-| Date | Holdout | Result | Context |
+| Holdout | Return | Max drawdown | Sharpe |
 |---|---|---|---|
-| 2026-12-14 | 2019, 2026 | 2019 −6.46% (−22.23%); 2026 +153.49% (−18.27%), data to 13 Dec | User asked, after the timing fix. Previous code: −4.05% / +158.81% |
-| 2026-11-25 | 2019 | −1.34% (−20.51%); gold +18.4% | First opening, user asked |
-| 2026-11-24 | 2026 | +180.91% | Explaining a mismatch between two explorer reports |
-| 2026-11-21 | 2026 | 26 Feb–20 Nov: +56.2%, gold −31.5% | Forward test of February's frozen config |
-| Feb 2026 | 2026 | 1 Jan–25 Feb was used in February's selection | See archive |
+| 2019 | −6.46% | −22.23% | −0.34 |
+| 2026 (to 13 Dec) | +153.49% | −18.27% | 1.72 |
 
-## Open items
+## Configuration
 
-- **Sweeps reuse the base config's prepared data**: sweeping warm-up, periods or symbols gives wrong results.
-- **Holdouts are protected by name, not by date**: a tuning period could be stretched into 2026.
-- **Unscheduled events get a "before" window** (2019-10-11, the 2020 emergency actions): lookahead.
-- **Reports use requested, not executed, positions** when the margin check blocks an entry.
-- Small: NaN in the JSON output; random sweeps have no seed; the config's `roots` is ignored;
-  missing data days pass silently; Sharpe is annualised with 252 days but there are ~310 daily
-  values a year (understates it by ~10%).
-- Unused exit gates and `corr` use the previous bar (one bar more than the timing rule); the exits
-  measure from the signal price, not the fill price.
-- Ideas: one-gate-at-a-time check on 2020–25; buy & hold at matched exposure; cost and delay stress
-  tests; dependence on 2025 (62% of 2020–25 profit).
+`current.yaml`, gates in pipeline order ([GATES.md](GATES.md)):
+
+| Gate | Parameters |
+|---|---|
+| base signal | EMA 30 / 110 |
+| `ema_sep` | 15m EMA 50 / 300, ATR 20, sep_k 0.07 |
+| `nochop` | 15m EMA 20, ≥ 25 of 40 closes above it |
+| `time_filter` | FOMC: flat 2h before to 0.5h after; June blocked |
+| `ema_strength_sizing` | 15m EMA 40 / 300, ATR 20, strong_k 0.2 → size 1 or 2 |
+| `shock_exit` | exit on a 5m bar move ≥ 0.7% |
+
+Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 21 days.
 
 ---
 
-## 2026-12-14 · Docs: README, GATES, JOURNAL, AGENTS; February research archived
+## 2026-12-14 · Docs: README, GATES, JOURNAL, AGENTS; February research archived · `46bcc82`
 
 One journal replaces February's decision bundles and TRADING_INSIGHTS.md. `quantlab-rnd --decision-slug`
 removed. February's material moved as is to `archive/2026-02/`. Entries below back-filled from notes.
@@ -65,6 +63,19 @@ next bar's close, and no position is held during a blocked bar.
 - After the fix: without `shock_exit` 392.13% (2023–25 drawdown −17.38%); without `time_filter`
   359.47% (2023–25 drawdown −24.56%, over the 20% cap).
 - Decision: keep the fix. Golden: shock, time-filter and combined cases updated.
+
+Still open from the review:
+- **Sweeps reuse the base config's prepared data**: sweeping warm-up, periods or symbols gives wrong results.
+- **Holdouts are protected by name, not by date**: a tuning period could be stretched into 2026.
+- **Unscheduled events get a "before" window** (2019-10-11, the 2020 emergency actions): lookahead.
+- **Reports use requested, not executed, positions** when the margin check blocks an entry.
+- Small: NaN in the JSON output; random sweeps have no seed; the config's `roots` is ignored;
+  missing data days pass silently; Sharpe is annualised with 252 days but there are ~310 daily
+  values a year (understates it by ~10%).
+- Unused exit gates and `corr` use the previous bar (one bar more than the timing rule); the exits
+  measure from the signal price, not the fill price.
+- Ideas: one-gate-at-a-time check on 2020–25; buy & hold at matched exposure; cost and delay stress
+  tests; dependence on 2025 (62% of 2020–25 profit).
 
 ## 2026-11-26 · Real costs: IC Markets spread and overnight swap · `6233108`
 
@@ -88,7 +99,7 @@ the engine (daily fed funds from FRED + 1.10%), spread $0.07 → $0.08.
 
 All of 2019 downloaded (no December 2018, so 2019 runs without warm-up). 2019 became a holdout block,
 its nine FOMC statements were added to the calendar, and `--with-holdout` now takes holdout names.
-First opening: see the holdout log.
+First opening (user asked): −1.34% (−20.51%) while gold rose 18.4%.
 
 ## 2026-11-24 · 2019 data gives 2020 its warm-up
 
@@ -122,7 +133,8 @@ take-profit. Decision: keep both directions; don't fit an "up only" rule to 11 e
 ## 2026-11-21 · Revival and research protocol · `f2d6bf6`, `7434200`
 
 Reproduced February's documented results on candle data (2020–22 +50.32% vs +50.23%; 2023–25
-+387.37% vs +387.33%). Protocol: tune on 2020–22 and 2023–25 (2023–25 weighs more); 2026 is the
++387.37% vs +387.33%). Forward test of February's frozen config on 2026 (26 Feb–20 Nov): +56.2%,
+while gold fell 31.5%. Protocol: tune on 2020–22 and 2023–25 (2023–25 weighs more); 2026 is the
 holdout; 21-day indicator warm-up. Audit of February: 2026 was used in selection, its sensitivity
 sweeps were degenerate, and its FOMC calendar was incomplete.
 
@@ -130,4 +142,4 @@ sweeps were degenerate, and its FOMC calendar was incomplete.
 
 `archive/2026-02/`: TRADING_INSIGHTS.md, the BEST_* strategy write-ups, 38 decision bundles and three
 reference configs. Their numbers predate the cost, calendar and timing fixes, and the reference configs
-use a format the code no longer reads.
+use a format the code no longer reads. 1 Jan–25 Feb 2026 was used in February's selection.
