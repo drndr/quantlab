@@ -9,6 +9,7 @@ official source states it; the filter converts to UTC (daylight saving included)
 | `date` | Release date (New York) |
 | `time_et` | Release time (New York), `HH:MM` |
 | `event` | Event code used in the config, e.g. `FOMC` |
+| `scheduled` | `yes` if the release time was announced beforehand, `no` for a surprise (e.g. an emergency rate cut): the filter then only reacts after it |
 | `note` | Optional (e.g. why an unscheduled event happened) |
 
 The filter refuses to run (rather than silently filtering nothing) if a configured event code is

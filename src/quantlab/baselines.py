@@ -1,14 +1,15 @@
 """The three simple baselines the explorer runs next to the strategy.
 
-    buy_and_hold    gold's price: about 100% of capital in gold from the period's first bar,
-                    no leverage, no costs (see `buy_and_hold_config`)
+    buy_and_hold    gold's price: about 100% of capital in gold for the whole period (bought at the
+                    second bar's close, like any decision made on the first), no leverage, no costs
+                    (see `buy_and_hold_config`)
     ma_crossover    long 1 oz while EMA 30 > EMA 110 on 5m closes: the base signal of
                     trend_based_gates_v1 without its gates, so it shows what the gates add
     mean_reversion  long 1 oz when the 5m close is one standard deviation below its 50-bar
                     mean (z <= -1), flat once it is back at the mean (z >= 0)
 
-Each runs over a config's periods, with its warm-up and costs, through pipeline.py (the same
-path as the strategy); the config's gates and time filter are not used.
+Each runs over a config's periods, with its warm-up and costs (buy & hold: no costs), through
+pipeline.py (the same path as the strategy); the config's gates and time filter are not used.
 """
 
 from __future__ import annotations

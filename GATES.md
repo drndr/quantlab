@@ -72,7 +72,7 @@ previous bar, one bar more than the timing rule. Not covered by the golden test.
 ## Time filter
 
 ### `time_filter`
-**Purpose:** avoid holding through scheduled market shocks and a weak season.
+**Purpose:** avoid holding through market shocks and a weak season.
 **How:** settings live in the config's top-level `time_filter:` block (the gate has no params):
 - `events: {FOMC: {pre_hours, post_hours}}` → flat from `pre_hours` before to `post_hours` after each
   event in `data/econ_calendar/events.csv` (New York time, daylight saving handled).
@@ -84,8 +84,9 @@ it, and near the end of the data the window is assumed to continue. Bars belong 
 they close, so a month block covers exactly that month.
 The run fails if a configured event isn't in the calendar or the calendar doesn't cover the period.
 **Canonical:** FOMC 2h before / 0.5h after; June blocked.
-**Known issue:** unscheduled events (2019-10-11, the 2020 emergency actions) also get the "before"
-window, which assumes knowing they were coming.
+**Unscheduled events** (`scheduled` = no in the calendar: 2019-10-11, the 2020 emergency actions) have no
+"before" window, and only decisions made after the release react to them. A position held when one hits
+is closed at the next decision and stays out until `post_hours` have passed.
 
 ## Sizing
 

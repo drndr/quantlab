@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
 import pandas as pd
 
-from quantlab.engine.trades import build_trade_ledger
+from quantlab.engine.trades import build_trade_ledger, duration_bin
 from quantlab.reporting.generate_trades_report import report_periods_trades_html
 
 
@@ -87,3 +88,38 @@ def test_report_periods_trades_html_smoke(tmp_path: Path) -> None:
     assert "Toy" in html
     # Basic sanity that it rendered some table markup.
     assert "<table" in html
+
+
+def test_ledger_side_with_and_without_a_timezone() -> None:
+    bt = _toy_bt_two_trades()
+    assert build_trade_ledger(bt)["side"].tolist() == ["long", "short"]
+    assert build_trade_ledger(bt.tz_localize("UTC"))["side"].tolist() == ["long", "short"]  # like the real data
+
+
+def test_costs_total_includes_the_overnight_swap() -> None:
+    bt = _toy_bt_two_trades()
+    bt["swap"] = 0.0
+    bt.iloc[3, bt.columns.get_loc("swap")] = 0.5  # while the first trade is held
+    bt.iloc[8, bt.columns.get_loc("swap")] = 0.25  # on the second trade's exit bar
+    assert build_trade_ledger(bt)["costs_total"].round(9).tolist() == [0.7, 0.45]
+
+
+def test_month_and_duration_tables_leave_out_the_holdout(tmp_path: Path) -> None:
+    tuning = _toy_bt_two_trades()  # January, trades of 3 and 2 bars
+    long_trade = pd.DataFrame(
+        {"position": [0.0] + [1.0] * 400 + [0.0], "returns_net": 0.0, "equity": 1000.0, "costs": 0.0},
+        index=pd.date_range("2026-03-02", periods=402, freq="5min"),
+    )
+    periods = {"2025": tuning, "2026": long_trade}
+    bins = {n: str(duration_bin(build_trade_ledger(bt)["bars"])[0]) for n, bt in periods.items()}
+    assert bins["2025"] != bins["2026"]
+
+    def cells(exclude: list[str]) -> str:
+        return report_periods_trades_html(
+            periods=periods, out_path=tmp_path / "t.html", score_exclude=exclude
+        ).read_text(encoding="utf-8")
+
+    for holdout_cell in ("<td>Mar</td>", f"<td>{html.escape(bins['2026'])}</td>"):
+        assert holdout_cell in cells([])
+        assert holdout_cell not in cells(["2026"])
+    assert "<td>Jan</td>" in cells(["2026"]) and "<td>2026</td>" in cells(["2026"])  # its own row stays

@@ -23,7 +23,7 @@ from .data.loaders import load_dukascopy_ohlc
 from .paths import DATA_ROOTS, EVENT_CALENDAR
 from .periods import build_periods
 from .strategies import BacktestConfig, StrategyBase, TrendStrategyWithGates
-from .time_filter import build_allow_mask_from_events, build_allow_mask_from_months, load_calendar_events
+from .time_filter import EventWindow, build_allow_mask_from_events, build_allow_mask_from_months, load_calendar_events
 
 Period = tuple[str, dt.date, dt.date]
 
@@ -193,6 +193,19 @@ def prepare_periods(
 # ---------------------------------------------------------------------------
 
 
+def time_filter_events(cfg: dict, start: dt.date, end: dt.date, calendar: Path = EVENT_CALENDAR) -> list[EventWindow]:
+    """The windows of the config's `time_filter.events` in start..end.
+
+    A calendar that is missing or doesn't cover start..end for a configured event
+    raises (see load_calendar_events) instead of silently filtering nothing.
+    """
+    windows = {
+        code: (float(w.get("pre_hours", 0.0)), float(w.get("post_hours", 0.0)))
+        for code, w in ((cfg.get("time_filter") or {}).get("events") or {}).items()
+    }
+    return load_calendar_events(calendar, windows=windows, start=start, end=end) if windows else []
+
+
 def load_time_filter_mask(
     index: pd.DatetimeIndex,
     start: dt.date,
@@ -201,11 +214,10 @@ def load_time_filter_mask(
     cfg: dict,
     calendar: Path = EVENT_CALENDAR,
 ) -> pd.Series | None:
-    """Allow-mask for `time_filter` (False = force flat): blocked months + event windows.
+    """Allow-mask for the part of `time_filter` known in advance (False = blocked): months and scheduled events.
 
     None when the config has no time_filter (the time_filter gate is then a no-op).
-    A calendar that is missing or doesn't cover start..end for a configured event
-    raises (see load_calendar_events) instead of silently filtering nothing.
+    Unscheduled events depend on when the decision is made: see `decision_allow_mask`.
     """
     tf = cfg.get("time_filter") or {}
     if not tf:
@@ -213,12 +225,8 @@ def load_time_filter_mask(
 
     allow = build_allow_mask_from_months(index, block=(tf.get("months") or {}).get("block") or [])
 
-    windows = {
-        code: (float(w.get("pre_hours", 0.0)), float(w.get("post_hours", 0.0)))
-        for code, w in (tf.get("events") or {}).items()
-    }
-    if windows:
-        events = load_calendar_events(calendar, windows=windows, start=start, end=end)
+    events = [e for e in time_filter_events(cfg, start, end, calendar) if e.scheduled]
+    if events:
         allow = allow & build_allow_mask_from_events(index, events=events)
 
     return allow.astype(bool)
@@ -231,6 +239,7 @@ def decision_allow_mask(
     *,
     cfg: dict,
     lag: int,
+    calendar: Path = EVENT_CALENDAR,
 ) -> pd.Series | None:
     """Which bars may decide to hold a position under the time filter (False = must be flat).
 
@@ -238,24 +247,34 @@ def decision_allow_mask(
     allowed only if no blocked time falls inside that holding interval, measured in clock time:
     a weekend or holiday between the two bars counts, and after the last bar the market is
     assumed to continue. None when the config has no time_filter.
+
+    An unscheduled event (an emergency rate cut) only blocks decisions made after it.
+
+    The holding interval is read from the bars' own times, as if market hours were known in
+    advance: true for weekends and holidays, not for an outage in the data.
     """
     if not (cfg.get("time_filter") or {}):
         return None
     if len(index) < 2:
-        return load_time_filter_mask(index, start, end, cfg=cfg)
+        return load_time_filter_mask(index, start, end, cfg=cfg, calendar=calendar)
 
-    step = pd.Timedelta(int(pd.Series(np.diff(index.asi8)).mode().iloc[0]), "ns")  # bar size
-    closes = index.append(pd.DatetimeIndex(index[-1] + step * np.arange(1, lag + 2)))  # plus assumed bars after the data
+    t = pd.DatetimeIndex(index).as_unit("ns")  # whatever unit the data's timestamps are stored in
+    step = pd.Timedelta(int(pd.Series(np.diff(t.asi8)).mode().iloc[0]), "ns")  # bar size
+    closes = t.append(pd.DatetimeIndex(t[-1] + step * np.arange(1, lag + 2)))  # plus assumed bars after the data
     grid = pd.date_range(closes[0] - step, closes[-1], freq=step)  # clock time, closed hours included
-    blocked = ~load_time_filter_mask(grid, start, end, cfg=cfg).to_numpy()
+    blocked = ~load_time_filter_mask(grid, start, end, cfg=cfg, calendar=calendar).to_numpy()
     blocked_upto = np.concatenate([[0], np.cumsum(blocked)])  # [i] = blocked grid bars among grid[:i]
 
     def count(t: pd.DatetimeIndex) -> np.ndarray:  # blocked grid bars closing at or before t
         return blocked_upto[grid.searchsorted(t, side="right")]
 
-    n = len(index)
+    n = len(t)
     held_from, held_to = closes[lag : lag + n], closes[lag + 1 : lag + 1 + n]
-    return pd.Series(count(held_to) - count(held_from) == 0, index=index)
+    allow = count(held_to) - count(held_from) == 0
+    for e in time_filter_events(cfg, start, end, calendar):
+        if not e.scheduled:
+            allow &= ~((t > e.ts) & (held_from < e.ts + e.post))
+    return pd.Series(allow, index=index)
 
 
 # ---------------------------------------------------------------------------

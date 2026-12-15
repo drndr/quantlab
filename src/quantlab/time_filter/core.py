@@ -26,11 +26,15 @@ class SessionWindow:
 
 @dataclass(frozen=True)
 class EventWindow:
-    """A single event timestamp with a blocking window around it."""
+    """A single event timestamp with a blocking window around it.
+
+    An unscheduled event (scheduled=False) was news at `ts`: nothing may be blocked for it before.
+    """
 
     ts: pd.Timestamp
     pre: dt.timedelta
     post: dt.timedelta
+    scheduled: bool = True
 
 
 def _parse_hhmm(s: str) -> tuple[int, int]:
@@ -175,9 +179,10 @@ def load_calendar_events(
     start: dt.date,
     end: dt.date,
 ) -> list[EventWindow]:
-    """Event windows for `start..end` from the calendar CSV (date, time_et, event; New York time).
+    """Event windows for `start..end` from the calendar CSV (date, time_et, event, scheduled; New York time).
 
     windows: event code -> (hours before, hours after). Only these codes are used.
+    Unscheduled events (scheduled = no) get no "before" window.
 
     Fails loudly instead of silently filtering nothing: raises if the file is missing,
     a configured code isn't in it, or the calendar doesn't cover the period for a code.
@@ -186,14 +191,18 @@ def load_calendar_events(
     if not csv_path.exists():
         raise FileNotFoundError(f"Event calendar not found: {csv_path}")
 
-    df = pd.read_csv(csv_path, usecols=["date", "time_et", "event"], dtype=str)
+    df = pd.read_csv(csv_path, usecols=["date", "time_et", "event", "scheduled"], dtype=str)
+    bad = df.loc[~df["scheduled"].isin(["yes", "no"]), "date"].tolist()
+    if bad:
+        raise ValueError(f"{csv_path.name}: `scheduled` must be yes or no (rows dated {bad[:5]})")
     df["ts_utc"] = [new_york_to_utc(d, t) for d, t in zip(df["date"], df["time_et"])]
 
     lo = pd.Timestamp(start, tz="UTC")
     hi = pd.Timestamp(end, tz="UTC") + pd.Timedelta(days=1)
     events: list[EventWindow] = []
     for code, (pre_hours, post_hours) in windows.items():
-        ts = df.loc[df["event"] == code, "ts_utc"]
+        rows = df[df["event"] == code]
+        ts = rows["ts_utc"]
         if ts.empty:
             raise ValueError(f"No {code!r} events in {csv_path.name} (codes there: {sorted(df['event'].unique())})")
         if ts.min() - CALENDAR_COVERAGE_SLACK > lo or ts.max() + CALENDAR_COVERAGE_SLACK < hi:
@@ -202,7 +211,9 @@ def load_calendar_events(
                 f"which doesn't cover {start}..{end}"
             )
         pre, post = dt.timedelta(hours=pre_hours), dt.timedelta(hours=post_hours)
-        events += [EventWindow(ts=t, pre=pre, post=post) for t in ts if lo - post <= t < hi + pre]
+        for t, scheduled in zip(ts, rows["scheduled"] == "yes"):
+            if lo - post <= t < hi + pre:
+                events.append(EventWindow(ts=t, pre=pre if scheduled else dt.timedelta(0), post=post, scheduled=scheduled))
     return events
 
 

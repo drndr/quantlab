@@ -381,6 +381,8 @@ def build_trade_ledger(
       trade_id, entry_time, exit_time, bars, side,
       entry_equity, exit_equity, pnl_net, trade_return,
       costs_total, win, open
+
+    costs_total is everything the trade was charged: commission, spread and overnight swap.
     """
     if bt is None or len(bt) == 0:
         return pd.DataFrame(
@@ -414,14 +416,16 @@ def build_trade_ledger(
 
     # Side at entry
     pos = bt[pos_col].fillna(0.0).astype(float)
-    entry_pos = pos.reindex(pd.to_datetime(trades["entry_time"]).values).to_numpy(dtype=float)
-    side = np.where(entry_pos > 0, "long", np.where(entry_pos < 0, "short", "flat"))
+    entry_pos = pos.loc[pd.DatetimeIndex(trades["entry_time"])].to_numpy(dtype=float)  # keeps the timezone
+    side = np.where(entry_pos > 0, "long", "short")
 
     # Costs per trade
     if costs_col in bt.columns:
         trade_id, _, in_window = trade_windows(pos)
         costs = bt[costs_col].fillna(0.0).astype(float)
-        # Entry costs land on the entry bar, exit costs on the first flat bar.
+        if "swap" in bt.columns:
+            costs = costs + bt["swap"].fillna(0.0).astype(float)
+        # Entry costs land on the entry bar, exit costs (and a last night's swap) on the first flat bar.
         costs_total = costs[in_window].groupby(trade_id[in_window]).sum()
         trades["costs_total"] = trades["trade_id"].map(costs_total).fillna(0.0).astype(float)
     else:

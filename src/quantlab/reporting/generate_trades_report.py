@@ -145,20 +145,24 @@ def report_periods_trades_html(
 
     holdout_note = ""
     if exclude:
-        holdout_note = f"Holdout excluded from header stats: {sorted(exclude)}"
+        holdout_note = (
+            f"Holdouts {sorted(exclude)} are shown by period only: "
+            "left out of the header, the histogram and the month and duration tables"
+        )
 
-    # TOTAL breakdowns
+    # Breakdowns: every period has its row; month and duration pool trades, so scored only
+    # (a holdout must not steer a choice such as which month to block).
     by_period = _agg(all_trades, "period")
     # Same period order as the rest of the report.
     by_period["period"] = pd.Categorical(by_period["period"], categories=list(periods), ordered=True)
     by_period = by_period.sort_values("period").reset_index(drop=True)
-    by_month = _agg(all_trades, "entry_month_of_year")
+    by_month = _agg(scored_trades, "entry_month_of_year")
     # Force calendar order (Jan..Dec) instead of sorting by sum_pnl.
     month_order = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
     by_month["entry_month_of_year"] = pd.Categorical(by_month["entry_month_of_year"], categories=month_order, ordered=True)
     by_month = by_month.sort_values("entry_month_of_year").reset_index(drop=True)
 
-    by_duration = _agg(all_trades, "duration_bin")
+    by_duration = _agg(scored_trades, "duration_bin")
 
     def _pct(x) -> str:
         try:

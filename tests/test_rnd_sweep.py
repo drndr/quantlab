@@ -103,6 +103,18 @@ def test_a_sweep_cant_move_the_holdouts(grid: dict, loads: list[DataSpec], tmp_p
     assert loads == []  # nothing was loaded or run
 
 
+def test_opening_a_holdout_doesnt_let_a_candidate_score_its_dates(loads: list[DataSpec], tmp_path: Path, capsys) -> None:
+    # C is opened and moved to April, and B stretched over C's March dates.
+    grid = {
+        "periods.three_block.p2.end": ["2024-03-31"],
+        "periods.three_block.p3.start": ["2024-04-01"],
+        "periods.three_block.p3.end": ["2024-04-30"],
+    }
+    with pytest.raises(ValueError, match="would run B .* inside the holdout C"):
+        _sweep(tmp_path, capsys, grid=grid, with_holdout=("C",))
+    assert loads == []
+
+
 def test_an_opened_holdout_runs_unscored(tmp_path: Path, capsys) -> None:
     out = _sweep(tmp_path, capsys, grid={"trend.slow": [30]}, with_holdout=("C",))
     full = _run(CFG, tmp_path, capsys)  # A and B only
@@ -156,7 +168,7 @@ def test_output_is_strict_json_with_run_details(tmp_path: Path, capsys) -> None:
     assert out["periods"][-1]["period"] == "TOTAL" and out["periods"][-1]["sharpe_ci_lo"] is None  # was NaN
 
     run = out["run"]
-    assert set(run) == {"commit", "dirty", "config_sha256", "data_sha256", "data_end"}
+    assert set(run) == {"commit", "dirty", "config_sha256", "data_sha256", "data_end", "calendar_rates_sha256"}
     assert run["commit"] is None or len(run["commit"]) == 7
     assert run["data_end"] == _prices(dt.date(2024, 2, 1), 2000.0).index[-1].isoformat()  # last bar of B
     assert _run(CFG, tmp_path, capsys)["run"] == run  # same code, config and data: same details
@@ -173,3 +185,19 @@ def test_output_is_strict_json_with_run_details(tmp_path: Path, capsys) -> None:
     sweep = _sweep(tmp_path, capsys, grid={"trend.slow": [30, 40]})
     assert sweep["run"]["config_sha256"] == run["config_sha256"]  # the base config
     assert sweep["run"]["data_sha256"] == run["data_sha256"]
+
+
+def test_run_details_follow_the_calendar_and_the_rates(tmp_path: Path, capsys, monkeypatch) -> None:
+    calendar, rates = tmp_path / "events.csv", tmp_path / "fed_funds.csv"
+    monkeypatch.setattr(rnd, "EVENT_CALENDAR", calendar)
+    monkeypatch.setattr(rnd, "FED_FUNDS", rates)
+
+    def details(event_time: str = "14:00", rate: str = "5.33", later: str = "") -> dict:
+        calendar.write_text(f"date,time_et,event,scheduled,note\n2024-01-31,{event_time},FOMC,yes,\n", encoding="utf-8")
+        rates.write_text(f"observation_date,DFF\n2024-01-31,{rate}\n{later}", encoding="utf-8")
+        return _run(CFG, tmp_path, capsys)["run"]
+
+    base = details()
+    changed = {k for other in (details(event_time="10:00"), details(rate="5.50")) for k in base if other[k] != base[k]}
+    assert changed == {"calendar_rates_sha256"}
+    assert details(later="2026-01-02,3.64\n") == base  # rows after the last bar can't change the run

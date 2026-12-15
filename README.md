@@ -135,7 +135,7 @@ quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml --baseli
 quantlab-rnd sweep --sweep my_sweep.yaml
 ```
 
-Output records the commit, config and data fingerprints, so a number can be traced back to what produced it.
+Output records the commit and the fingerprints of the config, the price data and the calendar and rates, so a number can be traced back to what produced it.
 
 Results and decisions go into [JOURNAL.md](JOURNAL.md).
 
@@ -190,17 +190,17 @@ reports/
     └── current*.html                      (same three)
 ```
 
-The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'s periods, warm-up and costs:
+The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'s periods and warm-up:
 
 | Baseline | Rule | Size | Costs |
 |---|---|---|---|
-| Buy & hold | in from each period's first bar | ~100% of capital, no leverage | none: it's gold's price |
+| Buy & hold | bought at each period's second bar (one bar after the first close, like every trade) and held | ~100% of capital, no leverage | none: it's gold's price |
 | MA crossover | long while EMA 30 > EMA 110 (5m): the strategy's signal without its gates | 1 oz | the config's |
 | Mean reversion | long when the 5m close is 1 standard deviation below its 50-bar mean, flat back at the mean | 1 oz | the config's |
 
 - **Performance**: the tuning periods and holdouts, with an equity chart each. Its run also writes the trade breakdown.
 - **Robustness**: one row per year.
-- Every report shows the costs it ran with. Holdouts are shown but left out of the header totals.
+- Every report shows the costs it ran with. Holdouts are shown by period, and left out of the header totals and the pooled month and duration tables.
 - The strategy reports compare with buy & hold ("vs B&H"), which is gold's price.
 
 ## Development

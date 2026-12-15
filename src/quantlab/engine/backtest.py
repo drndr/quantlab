@@ -245,8 +245,11 @@ def backtest_positions_account_margin(
       required_margin = abs(contract_units * price) / leverage
 
     On entry (flat -> nonzero) if required_margin > equity:
-      - skip_entry: remain flat (contract_units=0)
+      - skip_entry: remain flat
       - allow_negative: allow (equity can go negative)
+
+    The returned position, lots and contract_units are what was held: 0 on the bars where
+    the margin check blocked the entry.
 
     Notes
     -----
@@ -324,13 +327,16 @@ def backtest_positions_account_margin(
     costs_s = pd.Series(costs_arr, index=px.index, name="costs")
     contract_units_s = pd.Series(units_arr, index=px.index, name="contract_units")
 
+    # A blocked entry holds nothing: without this it would count as a trade and as exposure.
+    held = units_arr != 0.0
+
     eq_prev = eq_s.shift(1)
     ret = (pnl_s / eq_prev.replace(0.0, np.nan)).fillna(0.0)
 
     return pd.DataFrame(
         {
-            "position": pos_disc,
-            "lots": lots.astype(float),
+            "position": pos_disc.where(held, 0.0),
+            "lots": lots.where(held, 0.0).astype(float),
             "contract_units": contract_units_s.astype(float),
             "pnl": pnl_s.astype(float),
             "costs": costs_s.astype(float),

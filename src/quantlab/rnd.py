@@ -1,7 +1,7 @@
 """quantlab-rnd: score a config, or sweep a grid of variations of it, on the tuning periods.
 
 Output is JSON by default (strict: no NaN) with the details a result depends on: commit,
-config fingerprint, data fingerprint and last bar.
+config fingerprint, price data fingerprint and last bar, calendar and rates fingerprint.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import pandas as pd
 import yaml
 
 from .engine.metrics import sharpe, sharpe_bootstrap
-from .paths import WORKSPACE
+from .paths import EVENT_CALENDAR, FED_FUNDS, WORKSPACE
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
 from .baselines import BASELINES, baseline_strategy, run_baseline
@@ -55,10 +55,22 @@ def _tuning_periods(cfg: dict[str, Any], *, with_holdout: list[str]) -> list[Per
     return [p for p in build_periods(cfg) if p[0] not in holdout or p[0] in with_holdout]
 
 
-def _closed_holdouts(cfg: dict[str, Any], *, with_holdout: list[str]) -> list[Period]:
-    """The config's holdout periods (name, start, end), except those opened with --with-holdout."""
-    closed = set(holdout_names(cfg)) - set(with_holdout)
-    return [p for p in build_periods(cfg) if p[0] in closed]
+def _check_holdouts_unmoved(
+    periods: list[Period], *, unscored: list[str], holdouts: list[Period], with_holdout: list[str]
+) -> None:
+    """Raise if a sweep candidate's `periods` run the base config's holdout dates.
+
+    Opening a holdout (--with-holdout) shows its result and nothing more: its dates may run only in
+    a period the candidate doesn't score (`unscored`). Closed holdout dates may not run at all.
+    """
+    for name, start, end in periods:
+        for h_name, h_start, h_end in holdouts:
+            shown_only = h_name in with_holdout and name in unscored
+            if start <= h_end and h_start <= end and not shown_only:
+                raise ValueError(
+                    f"A candidate would run {name} ({start}..{end}), inside the holdout {h_name} "
+                    f"({h_start}..{h_end}); a sweep can't move the holdouts"
+                )
 
 
 @dataclass(frozen=True)
@@ -324,8 +336,17 @@ def _git_commit() -> tuple[str | None, bool | None]:
         return None, None
 
 
+def _calendar_and_rates_sha256(last_bar: pd.Timestamp) -> str:
+    """Fingerprint of the event calendar and fed funds rows dated up to `last_bar` (later rows can't matter)."""
+    out = hashlib.sha256()
+    for path in (EVENT_CALENDAR, FED_FUNDS):  # both start each row with its date
+        rows = path.read_text(encoding="utf-8").splitlines()[1:]
+        out.update("\n".join([path.name, *(r for r in rows if r[:10] <= f"{last_bar:%Y-%m-%d}")]).encode())
+    return out.hexdigest()[:12]
+
+
 def _run_details(cfg: dict[str, Any], prepared_sets: Iterable[list[PreparedPeriod]]) -> dict[str, Any]:
-    """What a result depends on: the code (commit), the config and the data it ran on."""
+    """What a result depends on: the code (commit), the config, the price data, the calendar and the rates."""
     commit, dirty = _git_commit()
     config = json.dumps(cfg, sort_keys=True, default=str).encode()
     data = hashlib.sha256()
@@ -341,6 +362,7 @@ def _run_details(cfg: dict[str, Any], prepared_sets: Iterable[list[PreparedPerio
         "config_sha256": hashlib.sha256(config).hexdigest()[:12],
         "data_sha256": data.hexdigest()[:12],
         "data_end": None if last_bar is None else last_bar.isoformat(),
+        "calendar_rates_sha256": None if last_bar is None else _calendar_and_rates_sha256(last_bar),
     }
 
 
@@ -348,7 +370,10 @@ def _details_line(run: dict[str, Any]) -> str:
     commit = run["commit"] or "unknown"
     if run["dirty"]:
         commit += " (uncommitted changes)"
-    return f"commit {commit} | config {run['config_sha256']} | data {run['data_sha256']}, to {run['data_end']}"
+    return (
+        f"commit {commit} | config {run['config_sha256']} | data {run['data_sha256']}, to {run['data_end']}"
+        f" | calendar+rates {run['calendar_rates_sha256']}"
+    )
 
 
 def _strict(obj: Any) -> Any:
@@ -392,9 +417,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         cfg, prepared, initial_capital=args.initial_capital, dd_cap_percent=float(args.dd_cap), baseline=args.baseline
     )
     run = _run_details(cfg, [prepared])
+    baseline_costs = "no costs" if args.baseline == "buy_and_hold" else "with its costs"
 
     text = (
-        (f"Baseline {args.baseline}, on the config's periods and costs\n\n" if args.baseline else "")
+        (f"Baseline {args.baseline}, on the config's periods, {baseline_costs}\n\n" if args.baseline else "")
         + results_df.to_string(index=False)
         + "\n\n"
         + f"OK={score.ok}  sum_pnl={score.sum_pnl:.2f}%  worst_maxdd={score.worst_maxdd:.2f}%  avg_sharpe={score.avg_sharpe:.2f}"
@@ -494,8 +520,8 @@ def cmd_sweep(args: argparse.Namespace) -> int:
     else:
         raise ValueError(f"Unknown sweep kind: {kind!r} (use grid|sample)")
 
-    # Candidates may change the periods but never run holdout dates (unless opened).
-    closed = _closed_holdouts(base_cfg, with_holdout=args.with_holdout)
+    # Candidates may change the periods, but the base config's holdout dates stay out of every score.
+    holdouts = [p for p in build_periods(base_cfg) if p[0] in holdout_names(base_cfg)]
     # Each candidate gets the data its own config reads; candidates that read the same share it.
     cache: dict[DataSpec, list[PreparedPeriod]] = {}
     results: list[tuple[CandidateScore, dict[str, Any]]] = []
@@ -515,13 +541,9 @@ def cmd_sweep(args: argparse.Namespace) -> int:
             continue
 
         periods = _tuning_periods(cfg, with_holdout=args.with_holdout)
-        for name, start, end in periods:
-            for h_name, h_start, h_end in closed:
-                if start <= h_end and h_start <= end:
-                    raise ValueError(
-                        f"Candidate {idx} would run {name} ({start}..{end}), inside the holdout {h_name} "
-                        f"({h_start}..{h_end}); a sweep can't move the holdouts"
-                    )
+        _check_holdouts_unmoved(
+            periods, unscored=holdout_names(cfg), holdouts=holdouts, with_holdout=args.with_holdout
+        )
         spec = data_spec(cfg, periods)
         if spec not in cache:
             log(f"Loading data: {len(periods)} periods, {spec.warmup_days} days of warm-up...")
@@ -608,7 +630,7 @@ def main(argv: list[str] | None = None) -> int:
     ap_run.add_argument(
         "--baseline",
         choices=sorted(BASELINES),
-        help="Run this baseline (baselines.py) instead of the config's strategy, on the config's periods and costs",
+        help="Run this baseline (baselines.py) instead of the config's strategy, on the config's periods and costs (buy_and_hold: no costs)",
     )
     ap_run.add_argument("--mode", default="", help="Override periods.mode (three_block|yearly)")
     ap_run.add_argument("--dd-cap", type=float, default=20.0, help="MaxDD cap in percent (default 20)")

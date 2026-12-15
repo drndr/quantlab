@@ -27,6 +27,9 @@ Not used for tuning; last run 2026-12-14 at the user's request (the explorer sho
 | 2019 | −6.46% | −22.23% | −0.34 |
 | 2026 (to 13 Dec) | +153.49% | −18.27% | 1.72 |
 
+Not rerun since the 2026-12-15 review fixes: 2019 contains an unscheduled event (11 October), so its
+numbers may move slightly.
+
 ## Configuration
 
 `current.yaml` (= `trend_based_gates_v1`), gates in pipeline order ([GATES.md](GATES.md)):
@@ -44,7 +47,41 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ---
 
-## 2026-12-15 · Three baselines through the pipeline; current.yaml stamped as trend_based_gates_v1
+## 2026-12-15 · Fixes from an external review
+
+Claims checked on the tuning periods before fixing. **v1 is unchanged: 393.36%** (+38.58% / +354.78%),
+same config and data fingerprints.
+
+- **Holdouts leaked into the trades report:** its month and duration tables pooled holdout trades with
+  tuning trades. They now use scored trades only; a holdout has only its own row and drilldown. Reports
+  written before this still show the pooled tables until they are run again.
+- **Trade ledger:** `side` said "flat" for every trade (the lookup dropped the timezone); now long for
+  all 461 / 477. `costs_total` now includes the overnight swap ($43.70 / $267.32 for v1).
+- **Unscheduled events** (2019-10-11 and the three 2020 emergency actions; new `scheduled` column in
+  `events.csv`) have no "before" window, and only decisions made after the release react to them. No
+  effect in 2020–22: removing the three events altogether changes no position.
+- **Blocked entries:** when the margin check blocks an entry, the engine's `position` and `lots` are now 0,
+  so it no longer counts as a trade or as exposure. v1 has none on the tuning periods. Golden: only
+  `margin_check`'s position changed (181 bars, 2 → 0); its equity is the same.
+- **Time filter:** the bar size was read as if timestamps were always in nanoseconds. With microseconds
+  (the default in newer pandas; our data files are in nanoseconds) the last decisions before a window
+  were allowed.
+- **Run details** add `calendar_rates_sha256`: the calendar and fed funds rows up to the last bar. It is
+  separate, so the data fingerprints recorded so far stay valid. Now `ab886828771b`.
+- **Sweeps:** opening a holdout no longer lets a candidate that moves the periods score its dates.
+- **Explorer:** a failed trade breakdown is reported, and the previous one is deleted.
+- Wording: buy & hold has no costs and is bought one bar after the first close, like every trade; the
+  mean reversion line in the entry below said it lost in both periods.
+- Not changed: the time filter takes market hours from the bars' own times, so an unexpected data
+  outage could affect the decision before it. On the tuning periods this matters for 6 decisions, all
+  next to ordinary weekends, which are known in advance.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v1.yaml`.
+
+Still open: the config's `roots` is ignored; missing data days pass silently; Sharpe is annualised with
+252 days; unused exit gates and `corr` use the previous bar. Next research: cost stress, the `ema_sep`
+and `nochop` parameter neighbourhood, constant 2 oz.
+
+## 2026-12-15 · Three baselines through the pipeline; current.yaml stamped as trend_based_gates_v1 · `e94aafd`
 
 - **Stamp:** `configs/research/trend_based_gates_v1.yaml` is `current.yaml` at `6696c6a`, with its
   results in a header comment. Stamps are never edited (a change is v2);
@@ -72,7 +109,7 @@ Tuning periods (data fingerprint `e4c4f319e765`: XAUUSD 5m only, which is all th
 
 - The gates turn the MA crossover's −46% drawdown into −17% and more than double the return; v1 beats
   buy & hold in both periods, on Sharpe as well (buy & hold is unlevered, v1 holds 1–2 oz).
-- Mean reversion on 5m loses in both periods once it pays costs.
+- Mean reversion on 5m loses in 2020–22 and about breaks even in 2023–25 (+2.42%), after costs.
 - Rerun: `quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml --baseline NAME`
   (`buy_and_hold`, `ma_crossover`, `mean_reversion`).
 - v1 is the fixed reference for later changes, such as the open ablation questions (constant 2 oz,

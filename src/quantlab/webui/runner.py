@@ -69,7 +69,7 @@ def run_backtest(
         )
 
         # The performance run also writes the trade breakdown (robustness runs stay table-only).
-        trades_path = None
+        trades_line = ""
         if variant is None:
             trades_path = get_report_path(strategy_id, variant=None, kind="trades")
             try:
@@ -80,12 +80,13 @@ def run_backtest(
                     score_exclude=holdout_names(cfg),
                     costs=costs,
                 )
-            except Exception:
-                # Don't fail the whole UI run if the trade report fails.
-                trades_path = None
+                trades_line = f"\nGenerated: {trades_path}"
+            except Exception as e:
+                # The performance report stands, but don't leave the previous run's trades next to it.
+                trades_path.unlink(missing_ok=True)
+                trades_line = f"\nTrade breakdown FAILED (no report written): {type(e).__name__}: {e}"
 
-        output = f"Generated: {report_path}" + (f"\nGenerated: {trades_path}" if trades_path is not None else "")
-        return True, output, report_path
+        return True, f"Generated: {report_path}{trades_line}", report_path
 
     except Exception as e:
         import traceback
