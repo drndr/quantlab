@@ -28,6 +28,7 @@ from .engine.metrics import sharpe, sharpe_bootstrap
 from .paths import WORKSPACE
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
+from .baselines import BASELINES, baseline_strategy, run_baseline
 from .periods import build_periods, holdout_names
 from .pipeline import (
     DataSpec,
@@ -273,10 +274,14 @@ def _run_and_score(
     *,
     initial_capital: float,
     dd_cap_percent: float,
+    baseline: str | None = None,
 ) -> tuple[CandidateScore, pd.DataFrame]:
-    """Simulate `cfg` and score it, both on the same starting balance."""
+    """Simulate `cfg` (or a baseline on its periods and costs) and score it, both on the same starting balance."""
     bt_config = replace(backtest_config(cfg), initial_capital=initial_capital)
-    period_dfs = run_config_periods(cfg, prepared=prepared, bt_config=bt_config)
+    if baseline:
+        period_dfs = run_baseline(baseline, cfg, prepared=prepared, bt_config=bt_config)
+    else:
+        period_dfs = run_config_periods(cfg, prepared=prepared, bt_config=bt_config)
     return _score_candidate(
         period_dfs,
         dd_cap_percent=dd_cap_percent,
@@ -379,16 +384,18 @@ def _logger(args: argparse.Namespace) -> Callable[[str], None]:
 
 def cmd_run(args: argparse.Namespace) -> int:
     cfg = _load_config(args.config, args.mode)
-    prepared = prepare_periods(cfg, _tuning_periods(cfg, with_holdout=args.with_holdout))
+    strategy = baseline_strategy(args.baseline) if args.baseline else None
+    prepared = prepare_periods(cfg, _tuning_periods(cfg, with_holdout=args.with_holdout), strategy=strategy)
 
     score_exclude = holdout_names(cfg)
     score, results_df = _run_and_score(
-        cfg, prepared, initial_capital=args.initial_capital, dd_cap_percent=float(args.dd_cap)
+        cfg, prepared, initial_capital=args.initial_capital, dd_cap_percent=float(args.dd_cap), baseline=args.baseline
     )
     run = _run_details(cfg, [prepared])
 
     text = (
-        results_df.to_string(index=False)
+        (f"Baseline {args.baseline}, on the config's periods and costs\n\n" if args.baseline else "")
+        + results_df.to_string(index=False)
         + "\n\n"
         + f"OK={score.ok}  sum_pnl={score.sum_pnl:.2f}%  worst_maxdd={score.worst_maxdd:.2f}%  avg_sharpe={score.avg_sharpe:.2f}"
     )
@@ -400,6 +407,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     payload = {
         "kind": "run",
         "config_path": str(args.config),
+        "baseline": args.baseline,
         "mode": (cfg.get("periods", {}) or {}).get("mode"),
         "dd_cap_percent": float(args.dd_cap),
         "initial_capital": float(args.initial_capital),
@@ -592,11 +600,16 @@ Ranking: within the drawdown cap first, then total return, then average Sharpe."
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="quantlab.rnd", description="Low-token R&D runner for best_trend")
+    ap = argparse.ArgumentParser(prog="quantlab.rnd", description="Low-token R&D runner: run or sweep a strategy config")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    ap_run = sub.add_parser("run", help="Run best_trend once and print summary")
+    ap_run = sub.add_parser("run", help="Run a config once and print summary")
     ap_run.add_argument("--config", required=True, help="Path to YAML config")
+    ap_run.add_argument(
+        "--baseline",
+        choices=sorted(BASELINES),
+        help="Run this baseline (baselines.py) instead of the config's strategy, on the config's periods and costs",
+    )
     ap_run.add_argument("--mode", default="", help="Override periods.mode (three_block|yearly)")
     ap_run.add_argument("--dd-cap", type=float, default=20.0, help="MaxDD cap in percent (default 20)")
     ap_run.add_argument(

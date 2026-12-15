@@ -1,0 +1,46 @@
+"""Configs in configs/research/ are stamps: never edited once committed, each pinned by its hash.
+
+A changed strategy goes in a new file (trend_based_gates_v2.yaml) with a new line in STAMPS.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import yaml
+
+from quantlab.baselines import BASELINES
+from quantlab.configs.schema import validate_config_dict
+from quantlab.paths import REPORTS
+from quantlab.webui.config import RESEARCH, get_strategies
+from quantlab.webui.runner import get_report_path
+
+STAMPS = {
+    "trend_based_gates_v1.yaml": "b7f88a015dbd1a2b478b1c17c711d8b17104e938ffd00c8283bea11f08fba5d2",
+}
+
+
+def _sha256(path: Path) -> str:
+    # read_text turns CRLF into LF, so a Windows checkout hashes the same as the repo.
+    return hashlib.sha256(path.read_text(encoding="utf-8").encode()).hexdigest()
+
+
+def test_every_research_config_is_pinned_and_unchanged() -> None:
+    assert {p.name: _sha256(p) for p in RESEARCH.glob("*.yaml")} == STAMPS
+
+
+def test_research_configs_are_valid_configs() -> None:
+    for name in STAMPS:
+        validate_config_dict(yaml.safe_load((RESEARCH / name).read_text(encoding="utf-8")))
+
+
+def test_the_explorer_lists_baselines_then_research_then_current() -> None:
+    entries = get_strategies()
+    stamps = [Path(name).stem for name in sorted(STAMPS)]
+    assert list(entries) == [*BASELINES, *stamps, "current"]
+
+    assert get_report_path("ma_crossover") == REPORTS / "baselines" / "ma_crossover.html"
+    assert get_report_path("trend_based_gates_v1", kind="trades") == REPORTS / "research" / "trend_based_gates_v1_trades.html"
+    assert get_report_path("current", variant="robustness") == REPORTS / "trend_based" / "current_robustness.html"
+    assert entries["trend_based_gates_v1"].config_path == RESEARCH / "trend_based_gates_v1.yaml"

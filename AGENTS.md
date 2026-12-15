@@ -11,7 +11,10 @@ intentional**; don't switch to %-of-equity sizing.
   [JOURNAL.md](JOURNAL.md) and say so in that day's entry. The explorer (the webapp) always shows them.
 - Every experiment or decision gets a [JOURNAL.md](JOURNAL.md) entry: date, what changed, periods,
   numbers, decision, commit, and the command to rerun it. When the canonical config or its results
-  change, update "Current baseline" and "Configuration" at the top.
+  change, update "Current results" and "Configuration" at the top.
+- `configs/trend_based/current.yaml` is the working config. `configs/research/` holds stamped versions
+  (`trend_based_gates_v1.yaml`, ...): never edit one; stamp a new version when the user asks, with its
+  hash in `tests/test_research_configs.py` and a journal entry.
 - [GATES.md](GATES.md) describes each gate; keep it current when a gate or the config changes.
 
 ## Code rules

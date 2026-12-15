@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from quantlab.strategies import BacktestConfig, BuyAndHoldStrategy
-from quantlab.webui.runner import _buy_and_hold_config
+from quantlab.baselines import buy_and_hold_config
 
 
 def test_baseline_enters_immediately_in_a_rally() -> None:
@@ -15,7 +15,7 @@ def test_baseline_enters_immediately_in_a_rally() -> None:
     idx = pd.date_range("2026-01-01", periods=50, freq="5min", tz="UTC")
     prices = pd.Series(np.linspace(2000.0, 2100.0, len(idx)), index=idx)
 
-    cfg = _buy_and_hold_config(prices, BacktestConfig(fee_per_lot=3.5, spread_per_lot=3.5))
+    cfg = buy_and_hold_config(prices, BacktestConfig(fee_per_lot=3.5, spread_per_lot=3.5))
     df = BuyAndHoldStrategy().run_backtest(prices, config=cfg).df
 
     held = df["contract_units"] != 0

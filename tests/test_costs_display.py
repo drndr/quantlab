@@ -41,8 +41,8 @@ def test_start_page_shows_the_configured_costs() -> None:
 
 
 def test_buy_and_hold_is_gold_price_without_costs() -> None:
-    from quantlab.webui.runner import _buy_and_hold_config
+    from quantlab.baselines import buy_and_hold_config
 
-    bh = _buy_and_hold_config(pd.Series([2000.0, 2010.0]), IC)
+    bh = buy_and_hold_config(pd.Series([2000.0, 2010.0]), IC)
     assert (bh.fee_per_lot, bh.spread_per_lot, bh.swap_long_over_fed_funds) == (0.0, 0.0, None)
     assert bh.leverage is None and bh.lot_per_size == pytest.approx(1000.0 / (2000.0 * 100.0))

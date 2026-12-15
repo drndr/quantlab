@@ -84,11 +84,13 @@ Docs: [GATES.md](GATES.md) (what each gate does) · [JOURNAL.md](JOURNAL.md) (re
 │   │   └── validate.py          # CLI: check integrity
 │   ├── configs/
 │   │   ├── schema.py            # Pydantic validation for canonical config
-│   │   └── trend_based/
-│   │       └── current.yaml     # Canonical config
+│   │   ├── trend_based/
+│   │   │   └── current.yaml     # Canonical config (the working copy)
+│   │   └── research/            # Stamped versions, never edited (trend_based_gates_v1.yaml)
 │   ├── reporting/               # Report generation (HTML)
 │   ├── webui/                   # Browser interface
 │   ├── rnd.py                   # Low-token CLI runner (agent-friendly)
+│   ├── baselines.py             # Buy & hold, MA crossover, mean reversion
 │   ├── pipeline.py              # Shared run pipeline: data -> time filter -> strategy -> engine
 │   └── periods.py / paths.py    # Period building, repo + data paths
 ├── data/                        # Datasets (not tracked) + econ_calendar and rates inputs (tracked)
@@ -122,6 +124,9 @@ quantlab-ui --port 8080      # then open http://localhost:8080
 
 # Single scoring run (canonical config)
 quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml
+
+# A baseline on that config's periods and costs (buy_and_hold | ma_crossover | mean_reversion)
+quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml --baseline ma_crossover
 
 # Holdouts (2019: periods.holdout, 2026: periods.score_exclude) are not run while tuning; the WebUI shows them.
 # Add --with-holdout NAME (e.g. --with-holdout 2026) only for the final check of a frozen candidate.
@@ -157,7 +162,9 @@ mid, spread), which the backtests don't read.
 
 ## Configuration
 
-`src/quantlab/configs/trend_based/current.yaml` is the canonical config. The explorer and `quantlab-rnd` both read it and reject unknown keys.
+`src/quantlab/configs/trend_based/current.yaml` is the canonical config, the one research changes. The explorer and `quantlab-rnd` both read it and reject unknown keys.
+`configs/research/` holds stamped versions (`trend_based_gates_v1.yaml`): a copy of `current.yaml` with its results in a header.
+A stamp is never edited; a changed strategy becomes the next version, and `tests/test_research_configs.py` pins each file's hash.
 
 - `pipeline:` the gates, applied in list order ([GATES.md](GATES.md)).
 - `costs:` IC Markets Raw Spread for XAUUSD: commission $7 per lot round turn, spread $0.08/oz, overnight swap on longs at fed funds + 1.10% a year (`swap.enabled: false` turns it off). A decision fills at the mid price at the next bar's close, with no extra slippage.
@@ -167,26 +174,34 @@ Check a config: `python -m quantlab.configs.schema <file.yaml>`
 
 ## Reports
 
-Generate reports in the explorer: pick a strategy and a report, then **Run Backtest**. Each run overwrites that strategy's files in `reports/` (not tracked by git):
+Generate reports in the explorer: pick an entry and a report, then **Run Backtest**. Each run overwrites that entry's files in `reports/` (not tracked by git):
 
 ```
 reports/
 ├── baselines/
-│   ├── buy_and_hold.html              Performance
-│   ├── buy_and_hold_trades.html       Trade breakdown
-│   ├── buy_and_hold_robustness.html   Robustness
-│   ├── trend*.html                    (same three)
-│   └── mean_reversion*.html           (same three)
+│   ├── buy_and_hold.html                  Performance
+│   ├── buy_and_hold_trades.html           Trade breakdown
+│   ├── buy_and_hold_robustness.html       Robustness
+│   ├── ma_crossover*.html                 (same three)
+│   └── mean_reversion*.html               (same three)
+├── research/
+│   └── trend_based_gates_v1*.html         (same three, one set per stamped config)
 └── trend_based/
-    ├── best_trend.html
-    ├── best_trend_trades.html
-    └── best_trend_robustness.html
+    └── current*.html                      (same three)
 ```
+
+The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'s periods, warm-up and costs:
+
+| Baseline | Rule | Size | Costs |
+|---|---|---|---|
+| Buy & hold | in from each period's first bar | ~100% of capital, no leverage | none: it's gold's price |
+| MA crossover | long while EMA 30 > EMA 110 (5m): the strategy's signal without its gates | 1 oz | the config's |
+| Mean reversion | long when the 5m close is 1 standard deviation below its 50-bar mean, flat back at the mean | 1 oz | the config's |
 
 - **Performance**: the tuning periods and holdouts, with an equity chart each. Its run also writes the trade breakdown.
 - **Robustness**: one row per year.
 - Every report shows the costs it ran with. Holdouts are shown but left out of the header totals.
-- Buy & hold runs without costs, so it (and "vs B&H") is gold's price; the other baselines pay the same costs as Best Trend.
+- The strategy reports compare with buy & hold ("vs B&H"), which is gold's price.
 
 ## Development
 

@@ -5,15 +5,18 @@ Research log, newest entry first. Unless stated otherwise, numbers come from
 (2020–22 and 2023–25), each starting from $1,000; "total" is the sum of the two period returns.
 Max drawdown is in brackets.
 
-## Current baseline
+## Current results
 
-`current.yaml`, after the time-filter boundary fix:
+`current.yaml`, the same as the stamp `configs/research/trend_based_gates_v1.yaml` (2026-12-15):
 
 | Period | Return | Max drawdown | Sharpe |
 |---|---|---|---|
 | 2020–22 | +38.58% | −17.13% | 0.60 |
 | 2023–25 | +354.78% | −14.97% | 2.13 |
 | **Total** | **393.36%** | | |
+
+Baselines on the same periods: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%
+(see 2026-12-15).
 
 ## Current holdouts
 
@@ -26,7 +29,7 @@ Not used for tuning; last run 2026-12-14 at the user's request (the explorer sho
 
 ## Configuration
 
-`current.yaml`, gates in pipeline order ([GATES.md](GATES.md)):
+`current.yaml` (= `trend_based_gates_v1`), gates in pipeline order ([GATES.md](GATES.md)):
 
 | Gate | Parameters |
 |---|---|
@@ -40,6 +43,40 @@ Not used for tuning; last run 2026-12-14 at the user's request (the explorer sho
 Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 21 days.
 
 ---
+
+## 2026-12-15 · Three baselines through the pipeline; current.yaml stamped as trend_based_gates_v1
+
+- **Stamp:** `configs/research/trend_based_gates_v1.yaml` is `current.yaml` at `6696c6a`, with its
+  results in a header comment. Stamps are never edited (a change is v2);
+  `tests/test_research_configs.py` pins each file's hash. Same config fingerprint as `current.yaml`
+  (`fa59ab3aa307`), same results: 393.36%.
+- **Baselines** ([baselines.py](src/quantlab/baselines.py)) now run through `pipeline.py` with the
+  config's periods, 21-day warm-up and costs, in the explorer and with `quantlab-rnd run --baseline NAME`.
+  Before, the explorer ran them on its own: no warm-up and hard-coded settings.
+  - MA crossover is now EMA 30/110, the strategy's own signal without its gates (was SMA 20/100).
+    It equals the ablation's "base signal only" row exactly.
+  - Mean reversion: same rule and positions; its loop runs on numpy (0.2 s instead of 3.5 s for three
+    years of 5m bars).
+  - Buy & hold: unchanged (gold's price from each period's first close, no costs).
+- **Explorer:** buy & hold, MA crossover, mean reversion, then each research config, then Current.
+  Reports go to `reports/baselines/`, `reports/research/` and `reports/trend_based/current*.html`.
+
+Tuning periods (data fingerprint `e4c4f319e765`: XAUUSD 5m only, which is all the baselines read):
+
+| Baseline | 2020–22 | 2023–25 | Total | Sharpe 2020–22 / 2023–25 |
+|---|---|---|---|---|
+| Buy & hold | +19.91% (−22.01%) | +136.17% (−12.17%) | 156.08% | 0.41 / 1.67 |
+| MA crossover | −11.46% (−46.36%) | +163.00% (−37.43%) | 151.54% | −0.08 / 1.27 |
+| Mean reversion | −38.63% (−53.63%) | +2.42% (−38.92%) | −36.21% | −0.60 / 0.17 |
+| *trend_based_gates_v1* | *+38.58% (−17.13%)* | *+354.78% (−14.97%)* | *393.36%* | *0.60 / 2.13* |
+
+- The gates turn the MA crossover's −46% drawdown into −17% and more than double the return; v1 beats
+  buy & hold in both periods, on Sharpe as well (buy & hold is unlevered, v1 holds 1–2 oz).
+- Mean reversion on 5m loses in both periods once it pays costs.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml --baseline NAME`
+  (`buy_and_hold`, `ma_crossover`, `mean_reversion`).
+- v1 is the fixed reference for later changes, such as the open ablation questions (constant 2 oz,
+  FOMC windows, `shock_exit`).
 
 ## 2026-12-14 · Gate ablation: each gate of current.yaml left out in turn
 

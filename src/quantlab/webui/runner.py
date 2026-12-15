@@ -1,24 +1,17 @@
-"""Backtest execution using Strategy classes."""
+"""Run one explorer entry (a baseline or a config) and write its reports."""
 
 from __future__ import annotations
 
-import dataclasses
-import datetime as dt
 from pathlib import Path
 
 import pandas as pd
 import yaml
 
-from .config import CONFIG_PATH, StrategyInfo, get_strategies
+from .config import StrategyInfo, get_strategies
+from ..baselines import run_baseline
 from ..configs.schema import validate_config_dict
 from ..periods import build_periods, holdout_names
-from ..pipeline import backtest_config, cost_lines, load_period_data, run_config_periods
-from ..strategies import (
-    BuyAndHoldStrategy,
-    MeanReversionStrategy,
-    TrendStrategy,
-    BacktestConfig,
-)
+from ..pipeline import backtest_config, cost_lines, run_config_periods
 from .. import report_periods_equity_only, report_robustness
 from ..reporting.generate_trades_report import report_periods_trades_html
 
@@ -29,201 +22,74 @@ def run_backtest(
     variant: str | None = None,  # None | "robustness"
     record_executions: bool = False,
 ) -> tuple[bool, str, Path]:
-    """Run a backtest using Strategy classes.
-    
-    Args:
-        strategy_id: Strategy key from get_strategies()
-    
+    """Run an entry of `get_strategies()` over its config's periods and write its reports.
+
     Returns:
         (success, output, report_path)
     """
     strategies = get_strategies()
     if strategy_id not in strategies:
         return False, f"Unknown strategy: {strategy_id}", Path(".")
-    
+
     info = strategies[strategy_id]
-    
+
     try:
-        # Define periods (config-driven)
-        cfg_path = CONFIG_PATH
-        with open(cfg_path) as f:
-            cfg = yaml.safe_load(f) or {}
+        # A config entry runs its own file; a baseline takes the periods and costs from current.yaml.
+        cfg = validate_config_dict(yaml.safe_load(info.config_path.read_text(encoding="utf-8")) or {})
 
-        # Fail fast on typos / unknown keys.
-        cfg = validate_config_dict(cfg)
-
-        # Variant controls the report surface.
-        # Robustness currently uses a yearly breakdown under the hood.
+        # Robustness: the same run, one period per year.
         if variant not in {None, "robustness"}:
             raise ValueError(f"Invalid variant: {variant!r}")
-
         if variant == "robustness":
-            cfg = dict(cfg)
-            cfg_periods = dict(cfg.get("periods", {}) or {})
-            cfg_periods["mode"] = "yearly"
-            cfg["periods"] = cfg_periods
+            cfg = {**cfg, "periods": {**(cfg.get("periods") or {}), "mode": "yearly"}}
 
         periods = build_periods(cfg)
 
-        # The config's costs (commission, spread, overnight swap) for every strategy that
-        # trades; buy & hold runs without costs (see _buy_and_hold_config).
+        # The config's costs (commission, spread, overnight swap) for every entry that
+        # trades; buy & hold runs without costs (see baselines.buy_and_hold_config).
         config = backtest_config(cfg, record_executions=bool(record_executions))
 
-        # Run based on strategy type
-        if info.strategy_type == "buy_and_hold":
-            results = _run_buy_and_hold(periods, config)
-
-        elif info.strategy_type == "trend":
-            params = info.params or {}
-            results = _run_trend_baseline(periods, config, **params)
-
-        elif info.strategy_type == "mean_reversion":
-            results = _run_mean_reversion(periods, config)
-        
-        elif info.strategy_type == "best_trend":
-            results = _run_best_trend(periods, config, info.config_path)
-        
+        if info.kind == "baseline":
+            results = run_baseline(info.id, cfg, periods, bt_config=config)
+            baseline_results = None
         else:
-            return False, f"Unknown strategy type: {info.strategy_type}", Path(".")
-        
-        # Generate report (variant naming)
-        # `variant` is provided by the caller (UI).
-        report_path = get_report_path(strategy_id, variant=variant, kind="equity") or (info.output_dir / info.output)
+            results = run_config_periods(cfg, periods, bt_config=config)
+            # Buy & hold over the same periods, for the "vs B&H" columns.
+            baseline_results = run_baseline("buy_and_hold", cfg, periods, bt_config=config)
+
+        report_path = get_report_path(strategy_id, variant=variant, kind="equity")
         report_path.parent.mkdir(parents=True, exist_ok=True)
 
-        baseline_results = None
-        if info.strategy_type == "best_trend":
-            # Buy & Hold baseline over the same periods (for excess return vs baseline).
-            baseline_results = _run_buy_and_hold(periods, config)
-
-        if info.strategy_type == "buy_and_hold":
+        if info.id == "buy_and_hold":
             costs = [("None", "gold's price", "no commission, spread or overnight swap")]
         else:
             costs = cost_lines(config)
-        final_title = _generate_report(
+        _generate_report(
             results, info, report_path, cfg=cfg, baseline_results=baseline_results, variant=variant, costs=costs
         )
 
-        # Also generate trade breakdown report (convenience for debugging / diagnosis)
-        #
-        # Policy: we do NOT generate a separate "robustness trades" report.
-        # The normal per-period trade report is sufficient, and yearly/robustness
-        # runs should stay table-only.
+        # The performance run also writes the trade breakdown (robustness runs stay table-only).
         trades_path = None
         if variant is None:
             trades_path = get_report_path(strategy_id, variant=None, kind="trades")
-            if trades_path is not None:
-                try:
-                    periods_df = results
-                    # Trade breakdown report should keep a clean title (avoid dumping the
-                    # hyperparam-enriched string into the page title/header).
-                    base_title = (final_title.split(" + ", 1)[0].strip() if final_title else info.name)
-                    score_exclude = holdout_names(cfg)
-                    report_periods_trades_html(
-                        periods=periods_df,
-                        out_path=trades_path,
-                        title=base_title + " — trade breakdown",
-                        score_exclude=score_exclude,
-                        costs=costs,
-                    )
-                except Exception:
-                    # Don't fail the whole UI run if trade report fails.
-                    trades_path = None
+            try:
+                report_periods_trades_html(
+                    periods=results,
+                    out_path=trades_path,
+                    title=info.name + " — trade breakdown",
+                    score_exclude=holdout_names(cfg),
+                    costs=costs,
+                )
+            except Exception:
+                # Don't fail the whole UI run if the trade report fails.
+                trades_path = None
 
         output = f"Generated: {report_path}" + (f"\nGenerated: {trades_path}" if trades_path is not None else "")
         return True, output, report_path
-    
+
     except Exception as e:
         import traceback
         return False, f"Error: {e}\n{traceback.format_exc()}", Path(".")
-
-
-def _buy_and_hold_config(prices: pd.Series, config: BacktestConfig) -> BacktestConfig:
-    """Engine config for the buy-and-hold baseline: ~100% of capital in gold, unlevered, no costs.
-
-    - No commission, spread or overnight swap: the baseline stands for gold's price
-      (also as the "vs B&H" yardstick in the strategy reports).
-    - lot_per_size makes position_size=1 worth ~initial_capital at the first close.
-    - leverage=None turns off the margin check. The baseline is a yardstick, not an
-      account. With a 1x check, any uptick before the (lagged) entry bar makes the
-      position worth more than equity, so entry is skipped until price returns to the
-      first close, or never, if it doesn't.
-    """
-    px0 = float(prices.iloc[0]) if len(prices) else 1.0
-    lot_per_size = float(config.initial_capital) / max(1e-12, px0 * float(config.contract_size_per_lot))
-    return dataclasses.replace(
-        config,
-        leverage=None,
-        lot_per_size=lot_per_size,
-        fee_per_lot=0.0,
-        spread_per_lot=0.0,
-        swap_long_over_fed_funds=None,
-    )
-
-
-def _run_buy_and_hold(
-    periods: list[tuple[str, dt.date, dt.date]],
-    config: BacktestConfig,
-) -> dict[str, pd.DataFrame]:
-    """Run buy and hold strategy (baseline: ~100% notional at entry, unlevered).
-
-    See `_buy_and_hold_config` for the sizing and why there is no margin check.
-    """
-    results = {}
-
-    for name, start, end in periods:
-        data = load_period_data("XAUUSD", start, end)
-        prices = data["prices"].astype(float)
-        result = BuyAndHoldStrategy().run_backtest(prices, config=_buy_and_hold_config(prices, config))
-        results[name] = result.df
-
-    return results
-
-
-def _run_trend_baseline(
-    periods: list[tuple[str, dt.date, dt.date]],
-    config: BacktestConfig,
-    fast: int = 20,
-    slow: int = 100,
-) -> dict[str, pd.DataFrame]:
-    """Run simple trend strategy (no filters)."""
-    results = {}
-    
-    for name, start, end in periods:
-        data = load_period_data("XAUUSD", start, end)
-        strategy = TrendStrategy(fast=fast, slow=slow)
-        result = strategy.run_backtest(data["prices"], config=config)
-        
-        results[name] = result.df
-    
-    return results
-
-
-def _run_mean_reversion(
-    periods: list[tuple[str, dt.date, dt.date]],
-    config: BacktestConfig,
-) -> dict[str, pd.DataFrame]:
-    """Run mean reversion strategy."""
-    results = {}
-    
-    for name, start, end in periods:
-        data = load_period_data("XAUUSD", start, end)
-        strategy = MeanReversionStrategy(lookback=50, entry_z=1.0, exit_z=0.0)
-        result = strategy.run_backtest(data["prices"], config=config)
-        
-        results[name] = result.df
-    
-    return results
-
-
-def _run_best_trend(
-    periods: list[tuple[str, dt.date, dt.date]],
-    config: BacktestConfig,
-    config_path: Path | None,
-) -> dict[str, pd.DataFrame]:
-    """Run the best_trend config over `periods` (shared pipeline: quantlab/pipeline.py)."""
-    cfg = validate_config_dict(yaml.safe_load(Path(config_path or CONFIG_PATH).read_text(encoding="utf-8")) or {})
-    return run_config_periods(cfg, periods, bt_config=config)
 
 
 def _generate_report(
@@ -231,74 +97,42 @@ def _generate_report(
     info: StrategyInfo,
     report_path: Path,
     *,
-    cfg: dict | None = None,
+    cfg: dict,
     baseline_results: dict[str, pd.DataFrame] | None = None,
     variant: str | None = None,
     costs: list[tuple[str, str, str]] | None = None,
-) -> str:
-    """Generate HTML report.
-
-    Returns the final title string used in the report.
-    """
-    periods = results
-
-    initial_capital = {name: 1000.0 for name in periods}
-    
-    title = info.name
-
-    # (removed) legacy title enrichment: configs are pipeline-based; keep titles stable.
-    score_exclude = holdout_names(cfg)
-
-    baseline_periods = baseline_results or None
-
+) -> None:
+    """Write the performance (or robustness) report."""
     report_fn = report_robustness if (variant == "robustness") else report_periods_equity_only
-
     report_fn(
-        periods=periods,
-        baseline_periods=baseline_periods,
+        periods=results,
+        baseline_periods=baseline_results or None,
         out_path=report_path,
-        title=title,
-        initial_capital=initial_capital,
-        score_exclude=score_exclude,
+        title=info.name,
+        initial_capital={name: 1000.0 for name in results},
+        score_exclude=holdout_names(cfg),
         costs=costs,
     )
 
-    return title
-
 
 def get_report_path(strategy_id: str, *, variant: str | None = None, kind: str = "equity") -> Path | None:
-    """Get the expected report path for a strategy.
+    """Where an entry's report goes (None for an unknown entry or report).
 
-    kind:
-      - "equity": default performance report
-      - "trades": trade breakdown report
-
-    variant:
-      - None: default report
-      - "robustness": robustness report surface (suffix "_robustness")
+    kind:     "equity" (the performance report) or "trades" (trade breakdown)
+    variant:  None, or "robustness" (equity only; suffix "_robustness")
     """
     strategies = get_strategies()
     if strategy_id not in strategies:
         return None
 
-    info = strategies[strategy_id]
-    base = info.output_dir / info.output
+    base = strategies[strategy_id].report
+    trades = kind.strip().lower() in {"trades", "trade", "trade_breakdown"}
 
-    # kind suffix
-    if kind.strip().lower() in {"trades", "trade", "trade_breakdown"}:
-        base = base.with_name(base.stem + "_trades" + base.suffix)
-
-    # Robustness report is equity-only.
     if variant == "robustness":
-        if kind.strip().lower() in {"trades", "trade", "trade_breakdown"}:
-            return None
-        return base.with_name(base.stem + "_robustness" + base.suffix)
-
+        return None if trades else base.with_name(base.stem + "_robustness" + base.suffix)
     if variant is not None:
-        # Fail fast on unknown variants.
         return None
-
-    return base
+    return base.with_name(base.stem + "_trades" + base.suffix) if trades else base
 
 
 def report_exists(strategy_id: str, *, variant: str | None = None, kind: str = "equity") -> bool:

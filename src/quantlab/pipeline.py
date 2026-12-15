@@ -3,8 +3,9 @@
     prepare_periods(cfg)          load each period's inputs once (only the data the gates read)
     run_config_periods(cfg, ...)  time filter -> strategy -> engine, for each period
 
-Every caller (webui runner, rnd CLI and sweeps, regression tests) goes through these
-functions, so they all run exactly the same pipeline.
+Every caller (webui runner, rnd CLI and sweeps, regression tests, the baselines) goes
+through these functions, so they all run exactly the same pipeline. A baseline passes its
+own `strategy`; the config then supplies only the periods, warm-up and costs.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import pandas as pd
 from .data.loaders import load_dukascopy_ohlc
 from .paths import DATA_ROOTS, EVENT_CALENDAR
 from .periods import build_periods
-from .strategies import BacktestConfig, TrendStrategyWithGates
+from .strategies import BacktestConfig, StrategyBase, TrendStrategyWithGates
 from .time_filter import build_allow_mask_from_events, build_allow_mask_from_months, load_calendar_events
 
 Period = tuple[str, dt.date, dt.date]
@@ -76,14 +77,14 @@ def load_period_data(
     return data
 
 
-def data_needs(cfg: dict) -> dict[str, bool]:
-    """Which optional inputs the configured gate pipeline reads.
+def data_needs(cfg: dict, strategy: StrategyBase | None = None) -> dict[str, bool]:
+    """Which optional inputs the configured gate pipeline (or `strategy`, if given) reads.
 
     Derived from the strategy's own data_requirements, so data for gates that are not
     in the pipeline (e.g. XAGUSD/EURUSD for `corr`) is never loaded or required.
     Returns keyword arguments for `load_period_data`.
     """
-    reqs = TrendStrategyWithGates.from_config(cfg).data_requirements
+    reqs = (strategy or TrendStrategyWithGates.from_config(cfg)).data_requirements
     return {"need_htf": "bars_15m" in reqs, "need_corr": "prices_xag" in reqs}
 
 
@@ -116,15 +117,21 @@ class DataSpec:
     corr2_symbol: str
 
 
-def data_spec(cfg: dict, periods: list[Period] | None = None, *, warmup_days: int | None = None) -> DataSpec:
-    """The data a run of `cfg` over `periods` needs (defaults as in `prepare_periods`)."""
+def data_spec(
+    cfg: dict,
+    periods: list[Period] | None = None,
+    *,
+    warmup_days: int | None = None,
+    strategy: StrategyBase | None = None,
+) -> DataSpec:
+    """The data a run of `cfg` (or of `strategy` on its periods) needs (defaults as in `prepare_periods`)."""
     if warmup_days is None:
         warmup_days = int((cfg.get("periods", {}) or {}).get("warmup_days", 0) or 0)
     return DataSpec(
         periods=tuple(build_periods(cfg) if periods is None else periods),
         warmup_days=int(warmup_days),
         symbol=cfg.get("symbol", "XAUUSD"),
-        **data_needs(cfg),
+        **data_needs(cfg, strategy),
         corr_symbol=cfg.get("corr_symbol", "XAGUSD"),
         corr2_symbol=cfg.get("corr2_symbol", "EURUSD"),
     )
@@ -135,14 +142,16 @@ def prepare_periods(
     periods: list[Period] | None = None,
     *,
     warmup_days: int | None = None,
+    strategy: StrategyBase | None = None,
 ) -> list[PreparedPeriod]:
     """Load each period's inputs once (sweeps reuse them across candidates).
 
     `periods` defaults to the config's own periods (`build_periods(cfg)`).
     `warmup_days` defaults to the config's `periods.warmup_days` (0 = cold start).
+    `strategy` (a baseline) replaces the config's gates in deciding which inputs to load.
     Reads the config only through `data_spec`.
     """
-    spec = data_spec(cfg, periods, warmup_days=warmup_days)
+    spec = data_spec(cfg, periods, warmup_days=warmup_days, strategy=strategy)
     warmup_days, symbol = spec.warmup_days, spec.symbol
 
     out: list[PreparedPeriod] = []
@@ -288,6 +297,7 @@ def run_config_periods(
     *,
     prepared: list[PreparedPeriod] | None = None,
     bt_config: BacktestConfig | None = None,
+    strategy: StrategyBase | None = None,
 ) -> dict[str, pd.DataFrame]:
     """Run `cfg` over each period and return {period name: backtest dataframe}.
 
@@ -295,15 +305,18 @@ def run_config_periods(
     periods:   [(name, start, end)]; defaults to the config's own periods
     prepared:  inputs from `prepare_periods` to reuse (sweeps); loaded when omitted
     bt_config: engine settings; defaults to `backtest_config(cfg)`
+    strategy:  run this instead of the config's trend + gates (the baselines, see
+               baselines.py); the config then supplies only the periods, warm-up and
+               costs, and there is no time filter
     """
     if prepared is None:
-        prepared = prepare_periods(cfg, periods)
+        prepared = prepare_periods(cfg, periods, strategy=strategy)
     if bt_config is None:
         bt_config = backtest_config(cfg)
 
     # Reused inputs (sweeps) were loaded for the base config. Fail loudly if this
     # config's gates need data that wasn't loaded (the gates would silently no-op).
-    needs = data_needs(cfg)
+    needs = data_needs(cfg, strategy)
     for p in prepared:
         missing = [
             k for k, need in (("bars_15m", needs["need_htf"]), ("prices_xag", needs["need_corr"]))
@@ -315,9 +328,12 @@ def run_config_periods(
     out: dict[str, pd.DataFrame] = {}
     for p in prepared:
         load_start = p.load_start or p.start
-        mask = decision_allow_mask(pd.DatetimeIndex(p.prices.index), load_start, p.end, cfg=cfg, lag=bt_config.lag)
-        strategy = TrendStrategyWithGates.from_config(cfg, allow_mask=mask)
-        result = strategy.run_backtest(
+        if strategy is None:
+            mask = decision_allow_mask(pd.DatetimeIndex(p.prices.index), load_start, p.end, cfg=cfg, lag=bt_config.lag)
+            run = TrendStrategyWithGates.from_config(cfg, allow_mask=mask)
+        else:
+            mask, run = None, strategy
+        result = run.run_backtest(
             p.prices,
             context={**p.context, "allow_mask": mask},
             config=bt_config,

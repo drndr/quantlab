@@ -1,63 +1,45 @@
-"""Strategy definitions and path configuration."""
+"""What the explorer can run, and where each report goes.
 
-import yaml
-from pathlib import Path
+    baselines   buy & hold, MA crossover, mean reversion (baselines.py), on current.yaml's
+                periods and costs                         -> reports/baselines/<name>.html
+    research    each stamped config in configs/research/  -> reports/research/<name>.html
+    current     configs/trend_based/current.yaml          -> reports/trend_based/current.html
+"""
+
 from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
 
+from ..baselines import BASELINES
 from ..paths import DATA_ROOTS, QUANTLAB, REPORTS, WORKSPACE  # noqa: F401  (re-exported for the webapp)
 
-# Paths
-REPORTS_BASELINES = REPORTS / "baselines"
-REPORTS_TREND = REPORTS / "trend_based"
-CONFIG_PATH = QUANTLAB / "configs" / "trend_based" / "current.yaml"
+CONFIGS = QUANTLAB / "configs"
+CONFIG_PATH = CONFIGS / "trend_based" / "current.yaml"
+RESEARCH = CONFIGS / "research"
 
 
-@dataclass
+@dataclass(frozen=True)
 class StrategyInfo:
-    """Strategy definition."""
+    """One entry in the explorer's list."""
+
     id: str
     name: str
-    strategy_type: str  # 'buy_and_hold', 'mean_reversion', 'trend', 'best_trend'
-    output: str
-    output_dir: Path
-    params: dict[str, Any] | None = None
-    
-    # For best_trend, we load from config
-    config_path: Path | None = None
+    kind: str  # "baseline" (baselines.py) or "config" (runs a config file)
+    report: Path  # the performance report; trades and robustness sit next to it
+    config_path: Path = CONFIG_PATH  # baselines take the periods and costs from here
 
 
 def get_strategies() -> dict[str, StrategyInfo]:
-    """Get all available strategies."""
-    return {
-        "buy_and_hold": StrategyInfo(
-            id="buy_and_hold",
-            name="Buy & Hold",
-            strategy_type="buy_and_hold",
-            output="buy_and_hold.html",
-            output_dir=REPORTS_BASELINES,
-        ),
-        "trend_baseline": StrategyInfo(
-            id="trend_baseline",
-            name="Trend (MA 20/100)",
-            strategy_type="trend",
-            output="trend.html",
-            output_dir=REPORTS_BASELINES,
-            params={"fast": 20, "slow": 100},
-        ),
-        "mean_reversion": StrategyInfo(
-            id="mean_reversion",
-            name="Mean Reversion (Z-score)",
-            strategy_type="mean_reversion",
-            output="mean_reversion.html",
-            output_dir=REPORTS_BASELINES,
-        ),
-        "best_trend": StrategyInfo(
-            id="best_trend",
-            name="Best Trend (all filters)",
-            strategy_type="best_trend",
-            output="best_trend.html",
-            output_dir=REPORTS_TREND,
-            config_path=CONFIG_PATH,
-        ),
+    """Baselines, then the research configs, then current.yaml."""
+    out = {
+        name: StrategyInfo(id=name, name=label, kind="baseline", report=REPORTS / "baselines" / f"{name}.html")
+        for name, (label, _) in BASELINES.items()
     }
+    for path in sorted(RESEARCH.glob("*.yaml")):
+        out[path.stem] = StrategyInfo(
+            id=path.stem, name=path.stem, kind="config", report=REPORTS / "research" / f"{path.stem}.html",
+            config_path=path,
+        )
+    out["current"] = StrategyInfo(
+        id="current", name="Current (current.yaml)", kind="config", report=REPORTS / "trend_based" / "current.html"
+    )
+    return out

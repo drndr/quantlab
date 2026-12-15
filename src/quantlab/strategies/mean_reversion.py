@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from .base import StrategyBase, BacktestResult, BacktestConfig
@@ -72,13 +73,14 @@ class MeanReversionStrategy(StrategyBase):
         sd = px.rolling(self.lookback, min_periods=self.lookback).std(ddof=0)
         z = (px - mu) / sd
 
-        # State machine for position tracking
-        pos = pd.Series(0.0, index=px.index)
+        # State machine for position tracking (on a numpy array: a .loc write per bar
+        # takes seconds over years of 5m bars)
+        out = np.zeros(len(z))
         state = 0.0
 
-        for t, zi in z.items():
-            if pd.isna(zi):
-                pos.loc[t] = state
+        for i, zi in enumerate(z.to_numpy()):
+            if np.isnan(zi):
+                out[i] = state
                 continue
 
             if self.long_only:
@@ -101,6 +103,6 @@ class MeanReversionStrategy(StrategyBase):
                     if zi <= self.exit_z:
                         state = 0.0
 
-            pos.loc[t] = state
+            out[i] = state
 
-        return pos
+        return pd.Series(out, index=px.index)
