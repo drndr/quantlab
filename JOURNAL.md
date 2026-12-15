@@ -20,15 +20,12 @@ Baselines on the same periods: buy & hold 156.08%, MA crossover 151.54%, mean re
 
 ## Current holdouts
 
-Not used for tuning; last run 2026-12-14 at the user's request (the explorer shows them in every report).
+Not used for tuning; last run 2026-12-15 at the user's request (the explorer shows them in every report).
 
 | Holdout | Return | Max drawdown | Sharpe |
 |---|---|---|---|
 | 2019 | −6.46% | −22.23% | −0.34 |
 | 2026 (to 13 Dec) | +153.49% | −18.27% | 1.72 |
-
-Not rerun since the 2026-12-15 review fixes: 2019 contains an unscheduled event (11 October), so its
-numbers may move slightly.
 
 ## Configuration
 
@@ -47,14 +44,47 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ---
 
-## 2026-12-15 · Fixes from an external review
+## 2026-12-15 · Cost stress of trend_based_gates_v1
+
+Does v1 survive worse execution than the $0.08 average spread? Code `a276ce9`, tuning periods, data
+fingerprint `70519237b93a`. Extra slippage is per side, on top of the config's costs.
+
+| Variant | 2020–22 | 2023–25 | Total |
+|---|---|---|---|
+| v1 as configured | +38.58% (−17.13%) | +354.78% (−14.97%) | 393.36% |
+| Slippage +$0.04/oz | +31.49% (−19.64%) | +347.32% (−15.86%) | 378.80% |
+| Slippage +$0.10/oz | +20.84% (−23.53%) | +336.12% (−17.20%) | 356.96% |
+| Slippage +$0.20/oz | +3.10% (−30.31%) | +317.46% (−19.48%) | 320.56% |
+| Slippage +$0.30/oz | −14.64% (−40.53%) | +298.80% (−21.81%) | 284.16% |
+| Slippage +$0.50/oz | −50.12% (−63.74%) | +261.48% (−26.63%) | 211.36% |
+| Swap fed funds + 2% (config: 1.10%) | +36.20% (−17.99%) | +350.58% (−15.29%) | 386.78% |
+| Swap fed funds + 3% | +33.55% (−18.96%) | +345.91% (−15.64%) | 379.46% |
+| Fills one bar later | +51.81% (−15.33%) | +366.30% (−14.65%) | 418.12% |
+| Fills two bars later | +42.08% (−15.40%) | +370.86% (−15.00%) | 412.94% |
+| Together: +$0.10, swap + 2%, one bar later | +31.68% (−17.57%) | +343.44% (−16.56%) | 375.12% |
+| *MA crossover, the same together* | *−28.33% (−58.15%)* | *+142.72% (−41.00%)* | *114.38%* |
+
+- **2023–25 is robust:** it would take about $1.90/oz of extra slippage per side to lose the profit.
+- **2020–22 is thin:** break-even is about $0.22/oz per side, and the drawdown passes the 20% cap from
+  roughly $0.05. At +$0.10 the return (+20.84%) is no better than buy & hold's (+19.91%).
+- **Slippage matters, swap and speed don't:** 1–2% more swap costs 7–14 points. Later fills don't hurt, so
+  the edge doesn't depend on fast execution. They even help, but that is no reason to add a delay:
+  it would be one more choice made on the same years.
+- Open: what slippage the account really gets; the config assumes none beyond half the spread.
+- Decision: none; v1 unchanged.
+- Rerun the slippage rows: `quantlab-rnd sweep --sweep <file>` with
+  `base: src/quantlab/configs/research/trend_based_gates_v1.yaml` and
+  `grid: {costs.spread_per_lot: [4, 8, 14, 24, 34, 54]}` ($0.10/oz per side = 10). For swap, the grid key is
+  `costs.swap.long_over_fed_funds`; later fills are `lag=2` / `lag=3` in the engine's `BacktestConfig`.
+
+## 2026-12-15 · Fixes from an external review · `a276ce9`
 
 Claims checked on the tuning periods before fixing. **v1 is unchanged: 393.36%** (+38.58% / +354.78%),
 same config and data fingerprints.
 
 - **Holdouts leaked into the trades report:** its month and duration tables pooled holdout trades with
-  tuning trades. They now use scored trades only; a holdout has only its own row and drilldown. Reports
-  written before this still show the pooled tables until they are run again.
+  tuning trades. They now use scored trades only; a holdout has only its own row and drilldown. All
+  explorer reports were regenerated.
 - **Trade ledger:** `side` said "flat" for every trade (the lookup dropped the timezone); now long for
   all 461 / 477. `costs_total` now includes the overnight swap ($43.70 / $267.32 for v1).
 - **Unscheduled events** (2019-10-11 and the three 2020 emergency actions; new `scheduled` column in
@@ -75,7 +105,12 @@ same config and data fingerprints.
 - Not changed: the time filter takes market hours from the bars' own times, so an unexpected data
   outage could affect the decision before it. On the tuning periods this matters for 6 decisions, all
   next to ordinary weekends, which are known in advance.
-- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v1.yaml`.
+- **Holdouts rerun (user asked): unchanged**, 2019 −6.46% (−22.23%), 2026 +153.49% (−18.27%). The
+  unscheduled event of 11 October 2019 changes no position.
+- Seen in the new reports: the mean reversion baseline runs out of margin in 2026. From 23 March its
+  account can't cover 1 oz, so it has 229 trades; blocked entries used to be counted as trades.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v1.yaml`
+  (holdouts: add `--with-holdout 2019 2026`).
 
 Still open: the config's `roots` is ignored; missing data days pass silently; Sharpe is annualised with
 252 days; unused exit gates and `corr` use the previous bar. Next research: cost stress, the `ema_sep`
