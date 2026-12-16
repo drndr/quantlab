@@ -47,7 +47,8 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ## Open questions
 
-- **Nearby parameters:** do the results hold around the `ema_sep` and `nochop` settings, above all in 2020–22?
+- **Early drawdown:** why does `min_closes=25` pass at base costs across all five EMA thresholds while 23
+  and 27 fail? Which trades account for the difference in 2020–22?
 - **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side.
 - **Simpler v2:** constant 2 oz instead of `ema_strength_sizing`? Drop the FOMC windows and `shock_exit`
   (about zero each)?
@@ -70,6 +71,29 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-16 · How sensitive is v1 to nearby filter settings?
+*Author: Codex (Astra 6.3)*
+
+Tested all 25 pairs of `ema_sep.sep_k` (0.03 to 0.11 in steps of 0.02) and `nochop.min_closes`
+(21 to 29 in steps of 2), including v1 (0.07, 25). Repeated with $0.10/oz extra per side.
+Each period starts at $1,000. Pass means maximum drawdown of at most 20%.
+
+| Period | Base median return | Base pass | Stress median return | Stress pass |
+|---|---:|---:|---:|---:|
+| 2020–22 | +33.42% | 6/25 | +13.26% | 0/25 |
+| 2023–25 | +355.96% | 25/25 | +337.34% | 25/25 |
+| Combined score | 392.67% | 6/25 | 356.17% | 0/25 |
+
+Every setting made money in both periods under both costs. The combined median stayed close to v1
+(393.36% base, 356.96% stressed). Drawdown was much more sensitive. At base costs, 5/5 EMA thresholds
+passed with 25 closes and only 1/20 other pairs passed. Under stress even the smallest 2020–22 drawdown
+was 22.85%. These are tuning results.
+
+- Decision: keep v1 unchanged. Investigate the 2020–22 drawdown before choosing new thresholds.
+- Reproduce with `19c299d`. The original run used `556935b` with local sweep changes.
+  Prices `70519237b93a`, calendar and rates `ab886828771b`.
+- Rerun: `quantlab-rnd sweep --sweep sweeps/v1_neighbourhood.yaml --format text`
 
 ## 2026-12-15 · How much worse can execution get?
 *Author: Opus 5.5*
