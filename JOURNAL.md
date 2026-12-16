@@ -47,8 +47,8 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ## Open questions
 
-- **Early drawdown:** why does `min_closes=25` pass at base costs across all five EMA thresholds while 23
-  and 27 fail? Which trades account for the difference in 2020–22?
+- **Early drawdown:** which trades account for the $120.38 gross P&L gap between 25 and 23 closes
+  during v1's worst 2020–22 decline? Does the same explanation apply to 27 closes?
 - **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side.
 - **Simpler v2:** constant 2 oz instead of `ema_strength_sizing`? Drop the FOMC windows and `shock_exit`
   (about zero each)?
@@ -71,6 +71,22 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-16 · Why does the early drawdown deepen at 23 closes?
+*Author: Codex*
+
+At `sep_k=0.07`, both settings peaked on 2020-08-18 at 13:45 UTC and bottomed on 2022-02-04
+at 21:45 UTC. With 25 closes the account lost $260.23 (−17.13%) over 231 trades. With 23 it
+lost $385.40 (−23.61%) over 249 trades. Of the extra $125.17 loss, $120.38 came from gross
+trading P&L and $4.79 from higher costs. Only 25 recovered its peak during this period.
+In 2023–25 the two worst windows differed. Over v1's decline, 23 closes lost $66.23 less.
+Both runs used the same bars. The loader flagged nine missing weekdays and seven intraday
+gaps across the two periods, which may include market closures.
+
+- Decision: keep v1 unchanged. Check whether a few trades explain the early gap.
+- Reproduce with `b9a1b8e`. The original run used `e694a11` with local drawdown changes.
+  Prices `70519237b93a`, calendar and rates `ab886828771b`.
+- Rerun: `quantlab-rnd drawdown --config src/quantlab/configs/research/trend_based_gates_v1.yaml --set pipeline.1.params.min_closes=23 --top 1 --format text`
 
 ## 2026-12-16 · How sensitive is v1 to nearby filter settings?
 *Author: Codex (Astra 6.3)*
