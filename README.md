@@ -11,12 +11,10 @@ It includes a WebUI runner for HTML reports and an agent-friendly `quantlab.rnd`
 - **Config-as-truth** — YAML configs define the full pipeline; no hidden logic in code
 - **Agent-friendly CLI** — `quantlab.rnd` outputs JSON, designed for automated R&D loops
 
-How a run flows:
-
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26, "subGraphTitleMargin": {"top": 8, "bottom": 14}}}}%%
+%%{init: {"flowchart": {"wrappingWidth": 320, "nodeSpacing": 30, "rankSpacing": 26, "subGraphTitleMargin": {"top": 8, "bottom": 14}}}}%%
 flowchart TB
-    MD["<b>Market data</b><br/>prices · rates · Fed dates"]
+    MD["<b>Market data</b><br/>prices · rates · economic events"]
 
     subgraph STRAT["<b>Strategy config</b>"]
         direction LR
@@ -27,9 +25,9 @@ flowchart TB
     end
 
     ENG["<b>Backtest engine</b><br/>fills · costs · margin"]
-    CLI["<b>Research CLI</b><br/>scores on the tuning years"]
-    UI["<b>Explorer</b><br/>reports, holdouts included"]
-    J["<b>Journal</b><br/>results · next ideas"]
+    CLI["<b>Research CLI</b><br/>scores · parameter sweeps"]
+    UI["<b>Explorer</b><br/>reports · visual analysis"]
+    J["<b>Journal</b><br/>results · decisions · hypotheses"]
 
     MD --> STRAT --> ENG
     ENG --> CLI & UI
@@ -51,12 +49,6 @@ flowchart TB
     class J doc
     style STRAT fill:transparent,stroke:#94a3b8,stroke-width:1px,stroke-dasharray:6 4
 ```
-
-You build a strategy by choosing a base signal and putting gates on it:
-- The **base signal** proposes trades. So far there is one the gates can run on: trend following (EMA 30 above
-  EMA 110).
-- Each **gate** blocks, sizes or closes the trades it is given; it can't open one. Add, remove or reorder gates in
-  the config. All of them: [GATES.md](GATES.md).
 
 In the code: `pipeline.py` runs all of this, the same way for both tools · `strategies/` holds the signals and the
 gates · `engine/` fills the trades and charges the costs.
