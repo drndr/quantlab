@@ -8,10 +8,12 @@ intentional**; don't switch to %-of-equity sizing.
 - Tune and decide on **2020–22 and 2023–25 only** (2023–25 weighs more).
 - **Holdouts: 2019 and 2026.** `quantlab-rnd` skips them; don't run them (`--with-holdout NAME`) or
   quote their results unless the user asks. When one is run, update "Current holdouts" in
-  [JOURNAL.md](JOURNAL.md) and say so in that day's entry. The explorer (the webapp) always shows them.
-- Every experiment or decision gets a [JOURNAL.md](JOURNAL.md) entry: date, what changed, periods,
-  numbers, decision, commit, and the command to rerun it. When the canonical config or its results
-  change, update "Current results" and "Configuration" at the top.
+  [JOURNAL.md](JOURNAL.md), with the date. The explorer (the webapp) always shows them.
+- [JOURNAL.md](JOURNAL.md) is for research only. Every experiment or strategy decision gets a short entry:
+  the question, numbers, what they mean, decision, code commit, and the command to rerun it. Keep "Current
+  results", "Configuration" and "Open questions" at the top up to date.
+- Code changes (fixes, tests, tooling, docs) go in the commit message, not the journal. If one moves the
+  results, add a row to the journal's "How the total got here".
 - `configs/trend_based/current.yaml` is the working config. `configs/research/` holds stamped versions
   (`trend_based_gates_v1.yaml`, ...): never edit one; stamp a new version when the user asks, with its
   hash in `tests/test_research_configs.py` and a journal entry.
@@ -24,6 +26,8 @@ intentional**; don't switch to %-of-equity sizing.
 - Costs come from the config (`costs:`): commission, spread, overnight swap. Don't hard-code them.
 - Run `./check.sh` before committing. Update the golden file (`python tests/regression/test_golden.py --update`)
   only for an intended behaviour change, and say which one in the commit message.
+
+Known issues: the config's `roots` is ignored (paths come from `paths.py`); missing data days pass silently.
 
 ## Git
 - Commit straight to `main` (no branches), and only when the user asks.
