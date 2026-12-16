@@ -32,6 +32,9 @@ quantlab-download = "quantlab.data.download:main"
 where = ["src"]
 include = ["quantlab*"]
 
+[tool.setuptools.package-data]
+"quantlab.webui" = ["index.html", "explorer.css", "explorer.js"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

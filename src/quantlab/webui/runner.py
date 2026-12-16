@@ -2,18 +2,51 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
 from .config import StrategyInfo, get_strategies
 from ..baselines import run_baseline
 from ..configs.schema import validate_config_dict
+from ..engine.metrics import drawdown_series
 from ..periods import build_periods, holdout_names
 from ..pipeline import backtest_config, cost_lines, run_config_periods
 from .. import report_periods_equity_only, report_robustness
 from ..reporting.generate_trades_report import report_periods_trades_html
+
+
+def report_hash(path: Path) -> str:
+    """Tie the preview to the saved HTML, independent of Git line endings."""
+    return hashlib.sha256(path.read_text(encoding="utf-8").encode()).hexdigest()
+
+
+def _curve(equity: pd.Series) -> list:
+    """UTC seconds, equity and drawdown %. Measure risk before sampling for display."""
+    values = equity.to_numpy(dtype=float)
+    if not len(values) or not np.isfinite(values).all() or values[0] <= 0:
+        return []
+    dd = drawdown_series(equity).to_numpy() * 100
+    # Keep both ends and the extremes of each bucket, including intraday troughs.
+    keep = {0, len(values) - 1}
+    step = (len(values) + 319) // 320
+    for i in range(0, len(values), step):
+        part = values[i:i + step]
+        keep.update((i + part.argmax(), i + part.argmin(), i + dd[i:i + step].argmin()))
+    return [[int(equity.index[i].timestamp()), round(float(values[i]), 2), round(float(dd[i]), 3)]
+            for i in sorted(keep)]
+
+
+def save_curves(report: Path, results: dict[str, pd.DataFrame]) -> None:
+    curves = {name: _curve(bt["equity"]) for name, bt in results.items()}
+    payload = {"report": report_hash(report), "curves": curves}
+    report.with_suffix(".curves.json").write_text(
+        json.dumps(payload, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
 
 
 def run_backtest(
@@ -114,6 +147,8 @@ def _generate_report(
         score_exclude=holdout_names(cfg),
         costs=costs,
     )
+    if variant is None:
+        save_curves(report_path, results)
 
 
 def get_report_path(strategy_id: str, *, variant: str | None = None, kind: str = "equity") -> Path | None:

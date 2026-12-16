@@ -202,8 +202,14 @@ Check a config: `python -m quantlab.configs.schema <file.yaml>`
 
 ## Reports
 
-In the Explorer, pick an entry and a report, then select **Run Backtest**. Each run overwrites that
-entry's HTML files. Git can track these reports and the JSON results saved from CLI sweeps.
+The Explorer opens on the latest saved tuning period's equity curve. Hover or use the arrow
+keys to inspect equity and drawdown. **Yearly return** and **Yearly DD** show all years
+from the robustness report and highlight the selected period. Purple stripes mark holdouts
+in the period selector and yearly charts. Holdouts stay out of tuning and scoring.
+
+Full reports include holdouts. To refresh them, select **Run backtest**, choose a report and confirm.
+Each performance run saves a matching `*.curves.json` next to the HTML with previews for
+every period. Drawdown is measured on the full equity series before sampling.
 
 ```
 reports/
