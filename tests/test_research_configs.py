@@ -43,5 +43,5 @@ def test_the_explorer_lists_baselines_then_research_then_current() -> None:
 
     assert get_report_path("ma_crossover") == REPORTS / "baselines" / "ma_crossover.html"
     assert get_report_path("trend_based_gates_v1", kind="trades") == REPORTS / "research" / "trend_based_gates_v1_trades.html"
-    assert get_report_path("current", variant="robustness") == REPORTS / "trend_based" / "current_robustness.html"
+    assert get_report_path("current", variant="robustness") == REPORTS / "research" / "current_robustness.html"
     assert entries["trend_based_gates_v1"].config_path == RESEARCH / "trend_based_gates_v1.yaml"

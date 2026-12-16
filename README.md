@@ -204,11 +204,10 @@ reports/
 │   ├── buy_and_hold_robustness.html       Robustness
 │   ├── ma_crossover*.html                 (same three)
 │   └── mean_reversion*.html               (same three)
-├── research/
-│   ├── raw/v1_neighbourhood.json         CLI sensitivity study
-│   └── trend_based_gates_v1*.html         (same three, one set per stamped config)
-└── trend_based/
-    └── current*.html                      (same three)
+└── research/
+    ├── current*.html                      Working config (same three)
+    ├── trend_based_gates_v1*.html         Stamped config (same three)
+    └── raw/v1_neighbourhood.json          CLI sensitivity study
 ```
 
 The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'s periods and warm-up:

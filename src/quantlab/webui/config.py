@@ -2,8 +2,7 @@
 
     baselines   buy & hold, MA crossover, mean reversion (baselines.py), on current.yaml's
                 periods and costs                         -> reports/baselines/<name>.html
-    research    each stamped config in configs/research/  -> reports/research/<name>.html
-    current     configs/research/current.yaml             -> reports/trend_based/current.html
+    research    stamps and current.yaml in configs/research/ -> reports/research/<name>.html
 """
 
 from dataclasses import dataclass
@@ -34,14 +33,13 @@ def get_strategies() -> dict[str, StrategyInfo]:
         name: StrategyInfo(id=name, name=label, kind="baseline", report=REPORTS / "baselines" / f"{name}.html")
         for name, (label, _) in BASELINES.items()
     }
-    for path in sorted(RESEARCH.glob("*.yaml")):
-        if path == CONFIG_PATH:
-            continue
+    stamps = sorted(path for path in RESEARCH.glob("*.yaml") if path != CONFIG_PATH)
+    for path in [*stamps, CONFIG_PATH]:
         out[path.stem] = StrategyInfo(
-            id=path.stem, name=path.stem, kind="config", report=REPORTS / "research" / f"{path.stem}.html",
+            id=path.stem,
+            name="Current (current.yaml)" if path == CONFIG_PATH else path.stem,
+            kind="config",
+            report=REPORTS / "research" / f"{path.stem}.html",
             config_path=path,
         )
-    out["current"] = StrategyInfo(
-        id="current", name="Current (current.yaml)", kind="config", report=REPORTS / "trend_based" / "current.html"
-    )
     return out
