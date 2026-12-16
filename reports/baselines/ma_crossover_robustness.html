@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>MA crossover</title>
+  <style>
+    :root {
+      --fg:#e5e7eb;
+      --muted:#9ca3af;
+      --bg:#0b1220;
+      --border:#223047;
+      --card:#111a2b;
+      --card2:#0f172a;
+      --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color:var(--fg);
+      background:var(--bg);
+      margin: 0;
+      line-height: 1.45;
+    }
+    .page { max-width: 1180px; margin: 0 auto; padding: 26px 18px 34px; }
+    .header {
+      background: radial-gradient(900px 420px at 20% -20%, rgba(96,165,250,0.18), rgba(0,0,0,0) 55%),
+                  linear-gradient(180deg, rgba(17,26,43,0.98), rgba(15,23,42,0.92));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      padding: 18px 18px 16px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0 0 6px 0; font-size: 30px; letter-spacing: -0.6px; }
+    .sub { color:var(--muted); font-size: 12px; }
+    .subtitle { color:var(--muted); font-size: 13px; margin-top: 2px; }
+    .section { margin: 14px 0; }
+
+    .summary-strip { display:flex; gap:10px; flex-wrap:wrap; margin-top: 10px; }
+    .pill { background: var(--card2); border:1px solid var(--border); border-radius: 999px; padding: 8px 10px; font-size: 12px; color: var(--muted); }
+    .pill b { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
+    .box { padding: 14px 14px; }
+    .box h2 { margin: 0 0 10px 0; font-size: 14px; color: var(--fg); letter-spacing: -0.2px; }
+
+    table { border-collapse: separate; border-spacing: 0; width: 100%; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; }
+    th.num { text-align: right; }
+    th {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--card2);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    tbody td { background: transparent; }
+    tbody tr:hover td { background: rgba(96,165,250,0.10); }
+
+    td.num { font-variant-numeric: tabular-nums; text-align: right; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    td.period { font-weight: 600; }
+
+    .footer { margin-top: 10px; }
+
+    .costs { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
+    .costs-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+    .costs-row { display: grid; grid-template-columns: 120px max-content 1fr; gap: 12px; align-items: baseline; padding: 2px 0; }
+    .costs-label, .costs-detail, .costs-foot { color: var(--muted); }
+    .costs-detail { font-size: 12px; }
+    .costs-foot { font-size: 12px; margin-top: 6px; }
+    @media (max-width: 520px) { .costs-row { grid-template-columns: 1fr; gap: 0; padding: 4px 0; } }
+  </style>
+</head>
+<body>
+  <div class='page'>
+    <div class='header'>
+      <h1>MA crossover</h1>
+      <div class='subtitle'>MA crossover (EMA 30/110)</div>
+      <div class='summary-strip'>
+        <div class='pill'>Sum PnL: <b>150.34%</b></div>
+        <div class='pill'># Trades: <b>2,296</b></div>
+        <div class='pill'>Avg Sharpe: <b>0.51</b></div>
+        <div class='pill'>Worst MaxDD: <b>-37.43%</b></div>
+      </div>
+      <div class='sub'>Holdout excluded from header stats: ['2019', '2026']</div>
+      <div class='costs'><div class='costs-title'>Costs</div><div class='costs-row'><span class='costs-label'>Commission</span><b>$7.00 per lot</b><span class='costs-detail'>round turn ($3.50 per side)</span></div><div class='costs-row'><span class='costs-label'>Spread</span><b>$0.08/oz</b><span class='costs-detail'>fills at mid: half the spread per side, no extra slippage</span></div><div class='costs-row'><span class='costs-label'>Overnight swap</span><b>fed funds + 1.10%/yr</b><span class='costs-detail'>on longs at 17:00 New York, Wednesday ×3</span></div></div>
+    </div>
+
+    <div class='section'>
+      <div class='card'>
+        <div class='box'>
+          <h2>Yearly breakdown</h2>
+          <table id='perf-table'>
+            <thead>
+              <tr>
+                <th data-sort='text'>Period</th>
+                <th class='num' data-sort='num'>PnL</th>
+                <th class='num' data-sort='num'>vs B&H</th>
+                <th class='num' data-sort='num'>Max DD</th>
+                <th class='num' data-sort='num'>Sharpe</th>
+                <th class='num' data-sort='text'>Sharpe CI</th>
+                <th class='num' data-sort='num'>Win Rate</th>
+                <th class='num' data-sort='num'>Avg Win</th>
+                <th class='num' data-sort='num'>Avg Loss</th>
+                <th class='num' data-sort='num'>Exposure%</th>
+                <th class='num' data-sort='num'># Trades</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class='period'>2019</td><td class='num mono'>9.71%</td><td class='num mono'>nan</td><td class='num mono'>-14.09%</td><td class='num mono'>0.75</td><td class='num mono'>-1.31/2.57</td><td class='num mono'>28.42%</td><td class='num mono'>0.65%</td><td class='num mono'>-0.22%</td><td class='num mono'>51.84%</td><td class='num mono'>373</td></tr><tr><td class='period'>2020</td><td class='num mono'>10.74%</td><td class='num mono'>nan</td><td class='num mono'>-17.54%</td><td class='num mono'>0.51</td><td class='num mono'>-0.94/1.92</td><td class='num mono'>31.22%</td><td class='num mono'>1.02%</td><td class='num mono'>-0.42%</td><td class='num mono'>55.36%</td><td class='num mono'>410</td></tr><tr><td class='period'>2021</td><td class='num mono'>-18.20%</td><td class='num mono'>nan</td><td class='num mono'>-28.58%</td><td class='num mono'>-0.92</td><td class='num mono'>-2.41/0.47</td><td class='num mono'>27.13%</td><td class='num mono'>1.03%</td><td class='num mono'>-0.45%</td><td class='num mono'>51.19%</td><td class='num mono'>387</td></tr><tr><td class='period'>2022</td><td class='num mono'>-5.26%</td><td class='num mono'>nan</td><td class='num mono'>-31.60%</td><td class='num mono'>-0.12</td><td class='num mono'>-2.09/1.48</td><td class='num mono'>28.83%</td><td class='num mono'>1.09%</td><td class='num mono'>-0.45%</td><td class='num mono'>48.79%</td><td class='num mono'>385</td></tr><tr><td class='period'>2023</td><td class='num mono'>-7.20%</td><td class='num mono'>nan</td><td class='num mono'>-37.43%</td><td class='num mono'>-0.19</td><td class='num mono'>-2.68/1.66</td><td class='num mono'>27.27%</td><td class='num mono'>1.12%</td><td class='num mono'>-0.44%</td><td class='num mono'>51.49%</td><td class='num mono'>374</td></tr><tr><td class='period'>2024</td><td class='num mono'>26.85%</td><td class='num mono'>nan</td><td class='num mono'>-13.41%</td><td class='num mono'>1.04</td><td class='num mono'>-0.49/2.57</td><td class='num mono'>31.05%</td><td class='num mono'>1.23%</td><td class='num mono'>-0.45%</td><td class='num mono'>56.02%</td><td class='num mono'>380</td></tr><tr><td class='period'>2025</td><td class='num mono'>143.41%</td><td class='num mono'>nan</td><td class='num mono'>-13.08%</td><td class='num mono'>2.73</td><td class='num mono'>1.30/4.12</td><td class='num mono'>34.72%</td><td class='num mono'>1.79%</td><td class='num mono'>-0.55%</td><td class='num mono'>58.11%</td><td class='num mono'>360</td></tr><tr><td class='period'>2026</td><td class='num mono'>66.43%</td><td class='num mono'>nan</td><td class='num mono'>-28.59%</td><td class='num mono'>1.15</td><td class='num mono'>-0.87/2.72</td><td class='num mono'>26.61%</td><td class='num mono'>3.38%</td><td class='num mono'>-0.96%</td><td class='num mono'>48.71%</td><td class='num mono'>342</td></tr>
+            </tbody>
+          </table>
+          <div class='sub' style='padding:10px 12px;'>Tip: click headers to sort.</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Sortable table
+      (function() {
+        const table = document.getElementById('perf-table');
+        if (!table) return;
+        const tbody = table.querySelector('tbody');
+        const getCell = (tr, idx) => tr.children[idx].innerText.trim();
+        const parseNum = (s) => {
+          if (!s) return Number.NEGATIVE_INFINITY;
+          const x = s.replace(/%/g,'').replace(/,/g,'');
+          const v = parseFloat(x);
+          return Number.isFinite(v) ? v : Number.NEGATIVE_INFINITY;
+        };
+
+        let sortState = { idx: -1, asc: false };
+
+        table.querySelectorAll('thead th').forEach((th, idx) => {
+          th.style.cursor = 'pointer';
+          th.addEventListener('click', () => {
+            const type = th.getAttribute('data-sort') || 'text';
+            const rows = Array.from(tbody.querySelectorAll('tr'));
+            const asc = (sortState.idx === idx) ? !sortState.asc : false;
+            sortState = { idx, asc };
+
+            rows.sort((a,b) => {
+              const A = getCell(a, idx);
+              const B = getCell(b, idx);
+              if (type === 'num') {
+                return (parseNum(A) - parseNum(B)) * (asc ? 1 : -1);
+              }
+              return A.localeCompare(B) * (asc ? 1 : -1);
+            });
+
+            rows.forEach(r => tbody.appendChild(r));
+          });
+        });
+      })();
+    </script>
+
+
+
+    <div class='section'>
+      <div class='card'>
+        <div class='box'>
+          <h2>Win/Loss concentration breakdown</h2>
+          <table id='wl-table'>
+            <thead>
+              <tr>
+                <th>Period</th>
+                <th class='num'># Win Days</th>
+                <th class='num'># Loss Days</th>
+                <th class='num'>Win/Loss</th>
+                <th class='num'>P90 Win (%)*</th>
+                <th class='num'>P10 Loss (%)*</th>
+                <th class='num'>Top-5 Wins / Wins</th>
+                <th class='num'>Worst-5 Losses / Losses</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class='period'>2019</td><td class='num mono'>112</td><td class='num mono'>171</td><td class='num mono'>0.65x</td><td class='num mono'>1.74%</td><td class='num mono'>-0.85%</td><td class='num mono'>21.02%</td><td class='num mono'>11.74%</td></tr><tr><td class='period'>2020</td><td class='num mono'>119</td><td class='num mono'>166</td><td class='num mono'>0.72x</td><td class='num mono'>3.25%</td><td class='num mono'>-1.63%</td><td class='num mono'>18.08%</td><td class='num mono'>17.50%</td></tr><tr><td class='period'>2021</td><td class='num mono'>108</td><td class='num mono'>166</td><td class='num mono'>0.65x</td><td class='num mono'>2.02%</td><td class='num mono'>-1.30%</td><td class='num mono'>15.88%</td><td class='num mono'>12.26%</td></tr><tr><td class='period'>2022</td><td class='num mono'>106</td><td class='num mono'>169</td><td class='num mono'>0.63x</td><td class='num mono'>2.77%</td><td class='num mono'>-1.53%</td><td class='num mono'>17.30%</td><td class='num mono'>11.04%</td></tr><tr><td class='period'>2023</td><td class='num mono'>102</td><td class='num mono'>170</td><td class='num mono'>0.60x</td><td class='num mono'>2.31%</td><td class='num mono'>-1.42%</td><td class='num mono'>23.14%</td><td class='num mono'>13.68%</td></tr><tr><td class='period'>2024</td><td class='num mono'>125</td><td class='num mono'>160</td><td class='num mono'>0.78x</td><td class='num mono'>3.48%</td><td class='num mono'>-2.05%</td><td class='num mono'>11.80%</td><td class='num mono'>12.36%</td></tr><tr><td class='period'>2025</td><td class='num mono'>151</td><td class='num mono'>137</td><td class='num mono'>1.10x</td><td class='num mono'>6.37%</td><td class='num mono'>-3.36%</td><td class='num mono'>15.40%</td><td class='num mono'>15.65%</td></tr><tr><td class='period'>2026</td><td class='num mono'>107</td><td class='num mono'>160</td><td class='num mono'>0.67x</td><td class='num mono'>10.39%</td><td class='num mono'>-5.64%</td><td class='num mono'>18.48%</td><td class='num mono'>10.84%</td></tr>
+            </tbody>
+          </table>
+          <div class='sub' style='padding-top:8px;'>
+            * P90 Win (%): 90th percentile of <span class='mono'>daily_pnl / initial_capital</span> over winning days.
+            P10 Loss (%): 10th percentile of the same over losing days.
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class='footer sub'>Generated by quantlab.generate_robustness_report.report_robustness</div>
+  </div>
+</body>
+</html>

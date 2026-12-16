@@ -93,7 +93,7 @@ was 22.85%. These are tuning results.
 - Decision: keep v1 unchanged. Investigate the 2020–22 drawdown before choosing new thresholds.
 - Reproduce with `19c299d`. The original run used `556935b` with local sweep changes.
   Prices `70519237b93a`, calendar and rates `ab886828771b`.
-- Rerun: `quantlab-rnd sweep --sweep sweeps/v1_neighbourhood.yaml --format text`
+- Rerun: `quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text`
 
 ## 2026-12-15 · How much worse can execution get?
 *Author: Opus 5.5*

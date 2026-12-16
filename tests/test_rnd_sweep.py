@@ -179,7 +179,7 @@ def test_roots_change_the_cache_key(loads, tmp_path, capsys):
 
 
 def test_v1_neighbourhood_uses_exact_decimal_and_integer_steps():
-    spec = yaml.safe_load((WORKSPACE / "sweeps/v1_neighbourhood.yaml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load((WORKSPACE / "src/quantlab/configs/sweeps/v1_neighbourhood.yaml").read_text(encoding="utf-8"))
     cfg = rnd._load_config(WORKSPACE / spec["base"])
     centre = {key: rnd._get_in(cfg, key) for key in spec["grid"]}
     assert neighbourhood.expand_axes(spec["grid"], centre) == {

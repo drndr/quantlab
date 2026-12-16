@@ -743,7 +743,7 @@ Ranking: within the drawdown cap first, then total return, then average Sharpe.
 For a complete sensitivity study use kind: neighbourhood and replace each
 list in grid with {step: 2, radius: 2}. The centre comes from the base config.
 Optional scenarios add named cost overrides. No ranking or holdouts.
-See sweeps/v1_neighbourhood.yaml for a runnable example."""
+See src/quantlab/configs/sweeps/v1_neighbourhood.yaml for a runnable example."""
 
 
 def main(argv: list[str] | None = None) -> int:

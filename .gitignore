@@ -13,13 +13,11 @@ build/
 /data/*
 !/data/econ_calendar/
 !/data/rates/
+*.parquet
 
-# reports (generated / bulky)
-reports/**/*.html
+# Keep temporary and archived report directories local.
 reports/_archive_*/
 reports/_tmp_*/
-reports/**/raw/**
-*.parquet
 
 # coverage
 .coverage

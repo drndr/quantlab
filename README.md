@@ -83,6 +83,7 @@ Docs: [GATES.md](GATES.md) (what each gate does) · [JOURNAL.md](JOURNAL.md) (re
 │   │   ├── schema.py            # Pydantic validation for canonical config
 │   │   ├── trend_based/
 │   │   │   └── current.yaml     # Canonical config (the working copy)
+│   │   ├── sweeps/              # Reproducible parameter studies (YAML)
 │   │   └── research/            # Stamped versions, never edited (trend_based_gates_v1.yaml)
 │   ├── reporting/               # Report generation (HTML)
 │   ├── webui/                   # Browser interface
@@ -91,7 +92,7 @@ Docs: [GATES.md](GATES.md) (what each gate does) · [JOURNAL.md](JOURNAL.md) (re
 │   ├── pipeline.py              # Shared run pipeline: data -> time filter -> strategy -> engine
 │   └── periods.py / paths.py    # Period building, repo + data paths
 ├── data/                        # Datasets (not tracked) + econ_calendar and rates inputs (tracked)
-├── reports/                     # Generated HTML reports (not tracked)
+├── reports/                     # Explorer HTML reports and raw CLI results
 ├── tests/                       # Unit tests + regression (golden series)
 ├── archive/2026-02/             # February's research (GPT-5.2 + OpenClaw), kept as is
 ├── README.md · GATES.md · JOURNAL.md · AGENTS.md (+ CLAUDE.md → AGENTS.md)
@@ -146,10 +147,10 @@ Results and decisions go into [JOURNAL.md](JOURNAL.md).
 
 ### Parameter sensitivity
 
-Run the [v1 neighbourhood study](sweeps/v1_neighbourhood.yaml) from the repo root.
+Run the [v1 neighbourhood study](src/quantlab/configs/sweeps/v1_neighbourhood.yaml) from the repo root.
 
 ```bash
-quantlab-rnd sweep --sweep sweeps/v1_neighbourhood.yaml --format text
+quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
 ```
 
 For your own study, set `kind: neighbourhood` and give each numeric strategy parameter a step and radius.
@@ -204,7 +205,8 @@ Check a config: `python -m quantlab.configs.schema <file.yaml>`
 
 ## Reports
 
-Generate reports in the explorer: pick an entry and a report, then **Run Backtest**. Each run overwrites that entry's files in `reports/` (not tracked by git):
+In the Explorer, pick an entry and a report, then select **Run Backtest**. Each run overwrites that
+entry's HTML files. Git can track these reports and the JSON results saved from CLI sweeps.
 
 ```
 reports/
@@ -215,6 +217,7 @@ reports/
 │   ├── ma_crossover*.html                 (same three)
 │   └── mean_reversion*.html               (same three)
 ├── research/
+│   ├── raw/v1_neighbourhood.json         CLI sensitivity study
 │   └── trend_based_gates_v1*.html         (same three, one set per stamped config)
 └── trend_based/
     └── current*.html                      (same three)
