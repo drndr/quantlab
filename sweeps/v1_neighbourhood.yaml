@@ -1,0 +1,11 @@
+# Reproduce the v1 filter sensitivity study on the configured tuning periods.
+base: src/quantlab/configs/research/trend_based_gates_v1.yaml
+kind: neighbourhood
+grid:
+  pipeline.0.params.sep_k: {step: 0.02, radius: 2}       # ema_sep, centre 0.07
+  pipeline.1.params.min_closes: {step: 2, radius: 2}    # nochop, centre 25
+dd_cap_percent: 20
+scenarios:
+  # Base costs are always included. Add $10/lot per side ($0.10/oz) to the configured $4.
+  stress:
+    costs.spread_per_lot: 14.0

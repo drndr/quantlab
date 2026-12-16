@@ -144,6 +144,24 @@ Output records the commit and the fingerprints of the config, the price data and
 
 Results and decisions go into [JOURNAL.md](JOURNAL.md).
 
+### Parameter sensitivity
+
+Run the [v1 neighbourhood study](sweeps/v1_neighbourhood.yaml) from the repo root.
+
+```bash
+quantlab-rnd sweep --sweep sweeps/v1_neighbourhood.yaml --format text
+```
+
+For your own study, set `kind: neighbourhood` and give each numeric strategy parameter a step and radius.
+For example, `trend.fast: {step: 2, radius: 1}` tests 28, 30 and 32 when the base value is 30. The
+sweep combines every value on every axis. Optional named `scenarios` repeat the same grid with absolute
+cost overrides. The original costs always run as `base`.
+
+Text shows the centre, median, range and drawdown cap counts by scenario and tuning period.
+Omit `--format text` for JSON with every point. Match points by `i` across scenarios.
+`passed_all_scenarios` counts settings within the cap in every period at every cost.
+The full grid includes the centre and over-cap points. A bad point stops the study. Holdouts stay closed.
+
 ## Data
 
 `data/` is not tracked except `econ_calendar/` and `rates/`; rebuild the rest with the downloader:

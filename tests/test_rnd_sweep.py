@@ -15,6 +15,8 @@ import pytest
 import yaml
 
 import quantlab.rnd as rnd
+from quantlab import neighbourhood
+from quantlab.paths import WORKSPACE
 from quantlab.pipeline import DataSpec, PreparedPeriod, data_spec
 
 CFG = {
@@ -174,6 +176,62 @@ def test_missing_result_rejected_and_skipped_in_sweep(tmp_path, capsys, monkeypa
 def test_roots_change_the_cache_key(loads, tmp_path, capsys):
     _sweep(tmp_path, capsys, grid={"roots.root_5m_ohlc": ["a", "b"], "trend.slow": [30, 40]})
     assert [s.root_5m.name for s in loads] == ["a", "b"]
+
+
+def test_v1_neighbourhood_uses_exact_decimal_and_integer_steps():
+    spec = yaml.safe_load((WORKSPACE / "sweeps/v1_neighbourhood.yaml").read_text(encoding="utf-8"))
+    cfg = rnd._load_config(WORKSPACE / spec["base"])
+    centre = {key: rnd._get_in(cfg, key) for key in spec["grid"]}
+    assert neighbourhood.expand_axes(spec["grid"], centre) == {
+        "pipeline.0.params.sep_k": [0.03, 0.05, 0.07, 0.09, 0.11],
+        "pipeline.1.params.min_closes": [21, 23, 25, 27, 29],
+    }
+
+
+def test_neighbourhood_pairs_costs_and_matches_plain_runs(loads, tmp_path, capsys):
+    out = _sweep(tmp_path, capsys, kind="neighbourhood", grid={"trend.fast": {"step": 1, "radius": 1}},
+                 scenarios={"stress": {"costs.spread_per_lot": 14.0}})
+    assert len(loads) == 1 and [p[0] for p in loads[0].periods] == ["A", "B"]
+    paired = set(range(1, 4))
+    for name, spread in [("base", 4.0), ("stress", 14.0)]:
+        case = out["scenarios"][name]
+        assert [p["trend.fast"] for p in case["points"]] == [9, 10, 11]
+        paired.intersection_update(p["i"] for p in case["points"] if p["ok"])
+        cfg = copy.deepcopy(CFG)
+        cfg["costs"]["spread_per_lot"] = spread
+        direct = _run(cfg, tmp_path, capsys)
+        assert case["summary"]["centre_pnl"] == direct["score"]["sum_pnl"]
+    assert out["passed_all_scenarios"] == len(paired)
+
+
+def test_neighbourhood_summary_includes_the_centre_and_over_cap_points():
+    points = [
+        {"sum_pnl": x + 5, "worst_maxdd": dd, "by_period": [
+            {"period": "A", "pnl_percent": x, "maxdd_percent": dd},
+            {"period": "B", "pnl_percent": 5, "maxdd_percent": -2},
+        ]}
+        for x, dd in [(-10, -20), (3, -21), (1, -3)]
+    ]
+    summary = neighbourhood.summarise(points, 20)
+    assert summary["passed"] == 2 and summary["count"] == 3
+    assert summary["median_pnl"] == 6 and summary["centre_pnl"] == 8
+    assert summary["by_period"]["A"]["median_pnl"] == 1
+    assert summary["by_period"]["B"]["passed"] == 3
+
+
+@pytest.mark.parametrize("extra,match", [
+    ({"with_holdout": ("C",)}, "tuning periods only"),
+    ({"scenarios": {"x": {"trend.slow": 50}}}, "numeric cost"),
+])
+def test_neighbourhood_rejects_incomparable_scenarios(extra, match, loads, tmp_path, capsys):
+    with pytest.raises(ValueError, match=match):
+        _sweep(tmp_path, capsys, kind="neighbourhood", grid={"trend.fast": {"step": 1, "radius": 1}}, **extra)
+    assert not loads
+
+
+def test_neighbourhood_cannot_drop_invalid_point(tmp_path, capsys):
+    with pytest.raises(ValueError, match="base point 1"):
+        _sweep(tmp_path, capsys, kind="neighbourhood", grid={"trend.fast": {"step": 10, "radius": 1}})
 
 
 def test_samples_follow_the_seed() -> None:

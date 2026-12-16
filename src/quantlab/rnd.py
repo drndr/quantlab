@@ -15,7 +15,7 @@ import random
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from itertools import product
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from . import neighbourhood
 from .engine.metrics import sharpe, sharpe_bootstrap
 from .paths import EVENT_CALENDAR, FED_FUNDS, WORKSPACE
 
@@ -471,6 +472,86 @@ def cmd_run(args: argparse.Namespace) -> int:
 SWEEP_KEYS = {"base", "mode", "kind", "grid", "n_candidates", "seed", "dd_cap_percent", "top_k", "initial_capital"}
 
 
+def _period_rows(stats: pd.DataFrame) -> list[dict]:
+    columns = ["period", "pnl_percent", "maxdd_percent", "sharpe", "scored"]
+    return stats.loc[stats["period"] != "TOTAL", columns].to_dict(orient="records")
+
+
+def _neighbourhood_sweep(args: argparse.Namespace, sweep: dict, cfg: dict) -> int:
+    """Run every setting under the same costs in each scenario, in grid order."""
+    from .configs.schema import validate_config_dict
+
+    if args.with_holdout:
+        raise ValueError("Neighbourhood sweeps use tuning periods only")
+    if "mode" in sweep and sweep["mode"] not in ("three_block", "yearly"):
+        raise ValueError("Unknown neighbourhood period mode")
+    log = _logger(args)
+    dd_cap = _positive_number(sweep.get("dd_cap_percent", args.dd_cap))
+    capital = _positive_number(sweep.get("initial_capital", 1000.0))
+    axes = sweep.get("grid")
+    if not isinstance(axes, dict) or not axes or not all(isinstance(k, str) for k in axes):
+        raise ValueError("Neighbourhood grid must map parameter paths to step and radius")
+    centre = {k: _get_in(cfg, k) for k in sorted(axes)}
+    grid = neighbourhood.expand_axes(axes, centre)
+    extras = sweep.get("scenarios", {})
+    if not isinstance(extras, dict) or "base" in extras:
+        raise ValueError("Use named cost scenarios. The base scenario is included automatically")
+    scenarios = {"base": {}, **extras}
+    for name, changes in extras.items():
+        if not isinstance(name, str) or not name.strip() or not isinstance(changes, dict) or not changes:
+            raise ValueError("Each scenario needs a name and cost overrides")
+        for path, value in changes.items():
+            if not isinstance(path, str) or not path.startswith("costs.") or type(_get_in(cfg, path)) not in (int, float):
+                raise ValueError(f"{name}: {path} must be an existing numeric cost")
+            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                raise ValueError(f"{name}: {path} must be a nonnegative finite cost")
+
+    # Only numeric strategy settings and costs vary. Verify that every point
+    # uses the same inputs before reusing the prepared periods.
+    periods = _tuning_periods(cfg, with_holdout=[])
+    spec = data_spec(cfg, periods)
+    size = math.prod(map(len, grid.values()))
+    count = size * len(scenarios)
+    log(f"Running {size} settings x {len(scenarios)} cost scenarios...")
+    prepared = prepare_periods(cfg, periods)
+    results = {}
+    for name, overrides in scenarios.items():
+        points = []
+        for i, combo in enumerate(product(*grid.values()), 1):
+            params = dict(zip(grid, combo, strict=True))
+            candidate = copy.deepcopy(cfg)
+            for path, value in {**params, **overrides}.items():
+                _set_in(candidate, path, value)
+            # Never silently change the denominator by skipping a bad point.
+            try:
+                candidate = validate_config_dict(candidate)
+                if data_spec(candidate, periods) != spec:
+                    raise ValueError("Neighbourhood parameters changed the data requirements")
+                score, stats = _run_and_score(
+                    candidate, prepared, initial_capital=capital, dd_cap_percent=dd_cap, bootstrap=False
+                )
+            except ValueError as exc:
+                raise ValueError(f"{name} point {i} {params}: {exc}") from exc
+            points.append({"i": i, **params, **asdict(score), "by_period": _period_rows(stats)})
+            if args.progress and i % int(args.progress) == 0:
+                log(f"{name}: {i}/{size} done")
+        results[name] = {"overrides": overrides, "points": points, "summary": neighbourhood.summarise(points, dd_cap)}
+
+    paired = zip(*(s["points"] for s in results.values()), strict=True)
+    passed = sum(all(point["ok"] for point in group) for group in paired)
+    run = _run_details(cfg, [prepared])
+    payload = {
+        "kind": "sweep", "sweep_kind": "neighbourhood", "sweep_path": str(args.sweep),
+        "base": sweep["base"], "mode": cfg["periods"]["mode"], "run": run,
+        "dd_cap_percent": dd_cap, "initial_capital": capital, "score_exclude": holdout_names(cfg),
+        "with_holdout": [], "axes": axes, "grid": grid, "centre": centre, "centre_id": size // 2 + 1,
+        "candidates": count, "points_per_scenario": size, "passed_all_scenarios": passed,
+        "scenarios": results,
+    }
+    _emit(args, payload=payload, text=neighbourhood.summary_text(payload) + "\n\n" + _details_line(run))
+    return 0
+
+
 def _sample_combos(grid: dict[str, list[Any]], n: int, *, seed: int) -> list[tuple[Any, ...]]:
     """`n` distinct random combinations of the grid's values (all of them if there are fewer).
 
@@ -497,14 +578,21 @@ def cmd_sweep(args: argparse.Namespace) -> int:
 
     log = _logger(args)
     sweep = yaml.safe_load(Path(args.sweep).read_text(encoding="utf-8")) or {}
-    unknown = sorted(set(sweep) - SWEEP_KEYS)
+    kind = str(sweep.get("kind") or "grid").strip().lower()
+    is_neighbourhood = kind in {"neighbourhood", "neighborhood"}
+    allowed = SWEEP_KEYS
+    if is_neighbourhood:
+        allowed = (SWEEP_KEYS - {"top_k", "seed", "n_candidates"}) | {"scenarios"}
+    unknown = sorted(set(sweep) - allowed)
     if unknown:
-        raise ValueError(f"Unknown sweep keys {unknown} (allowed: {sorted(SWEEP_KEYS)})")
+        raise ValueError(f"Unknown sweep keys {unknown} (allowed: {sorted(allowed)})")
 
     base_path = sweep.get("base")
     if not base_path:
         raise ValueError("The sweep file must include 'base' pointing to a config yaml")
     base_cfg = _load_config(base_path, sweep.get("mode", ""))
+    if is_neighbourhood:
+        return _neighbourhood_sweep(args, sweep, base_cfg)
 
     dd_cap = float(sweep.get("dd_cap_percent", args.dd_cap))
     top_k = int(sweep.get("top_k", 10))
@@ -520,7 +608,6 @@ def cmd_sweep(args: argparse.Namespace) -> int:
         raise ValueError(f"Grid values must be non-empty lists: {not_lists}")
     keys = sorted(grid)  # as in _sample_combos: candidates don't depend on the file's key order
 
-    kind = str(sweep.get("kind") or "grid").strip().lower()
     seed = None
     if kind == "grid":
         combos = list(product(*(grid[k] for k in keys)))
@@ -533,7 +620,7 @@ def cmd_sweep(args: argparse.Namespace) -> int:
         if len(combos) < n:
             log(f"The grid has only {len(combos)} combinations; running all of them")
     else:
-        raise ValueError(f"Unknown sweep kind: {kind!r} (use grid|sample)")
+        raise ValueError(f"Unknown sweep kind: {kind!r} (use grid|sample|neighbourhood)")
 
     # Candidates may change the periods, but the base config's holdout dates stay out of every score.
     holdouts = [p for p in build_periods(base_cfg) if p[0] in holdout_names(base_cfg)]
@@ -575,8 +662,7 @@ def cmd_sweep(args: argparse.Namespace) -> int:
             continue
         detail = {}
         if args.per_period:
-            columns = ["period", "pnl_percent", "maxdd_percent", "sharpe", "scored"]
-            detail["by_period"] = stats.loc[stats["period"] != "TOTAL", columns].to_dict(orient="records")
+            detail["by_period"] = _period_rows(stats)
         results.append(
             (
                 score,
@@ -652,7 +738,12 @@ Sweep file (YAML):
   top_k: 10                   # optional
   initial_capital: 1000       # optional
   mode: three_block           # optional; three_block or yearly
-Ranking: within the drawdown cap first, then total return, then average Sharpe."""
+Ranking: within the drawdown cap first, then total return, then average Sharpe.
+
+For a complete sensitivity study use kind: neighbourhood and replace each
+list in grid with {step: 2, radius: 2}. The centre comes from the base config.
+Optional scenarios add named cost overrides. No ranking or holdouts.
+See sweeps/v1_neighbourhood.yaml for a runnable example."""
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -682,7 +773,7 @@ def main(argv: list[str] | None = None) -> int:
 
     ap_sw = sub.add_parser(
         "sweep",
-        help="Run a grid or random sweep from a sweep file",
+        help="Run a grid, sample or neighbourhood sweep from a sweep file",
         epilog=SWEEP_HELP,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
