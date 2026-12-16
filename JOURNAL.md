@@ -47,8 +47,8 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ## Open questions
 
-- **Early drawdown:** which trades account for the $120.38 gross P&L gap between 25 and 23 closes
-  during v1's worst 2020–22 decline? Does the same explanation apply to 27 closes?
+- **No-chop timing:** can information available at entry distinguish the losing 23-close trades
+  from the ones where entering before 25 helped? Check both tuning periods.
 - **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side.
 - **Simpler v2:** constant 2 oz instead of `ema_strength_sizing`? Drop the FOMC windows and `shock_exit`
   (about zero each)?
@@ -71,6 +71,20 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-16 · Are the extra losses at 23 and 27 closes concentrated?
+*Author: Codex*
+
+Compared each setting with 25 over its own worst 2020–22 decline. Grouped overlapping trades
+until both runs were flat. At 23, 25 of 26 trades taken only by 23 lost money across 14 entry
+months (−$196.92 net). Changes to overlapping trades offset $71.75. At 27 the worst decline
+shifted to March–September 2022. April accounted for $71.40 of the $85.22 shortfall.
+Removing the five best and five worst groups left gaps of −$104.79 at 23 and −$32.45 at 27.
+
+- Keep v1 unchanged. The 23-close losses were more widely spread. A few late entries mattered
+  more at 27. All three met the drawdown cap in 2023–25. The trade groups are known only in hindsight.
+- Code `c75f3f1`. [Study, changed trades and Python rerun](reports/research/v1_nochop_concentration.md).
+- Check the windows with `quantlab-rnd drawdown --config src/quantlab/configs/research/trend_based_gates_v1.yaml --set pipeline.1.params.min_closes=23 --top 1 --format text`. Repeat with `27`.
 
 ## 2026-12-16 · Why does the early drawdown deepen at 23 closes?
 *Author: Codex*
