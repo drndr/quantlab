@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from ..engine.metrics import (
+    max_drawdown_percent,
     sharpe,
     sharpe_bootstrap,
     exposure_from_position,
@@ -117,9 +118,7 @@ def report_periods_equity_only(
                 bh_pnl = (float(bh_eq.iloc[-1]) / bh_cap0 - 1.0) * 100.0
                 vs_bh = pnl - bh_pnl
 
-        peak = eq.cummax()
-        dd = (eq / peak) - 1.0
-        max_dd = float(dd.min()) * 100.0
+        max_dd = max_drawdown_percent(eq)
 
         # Canonical Sharpe: computed on daily returns derived from equity.
         s = float(sharpe(eq))

@@ -147,12 +147,18 @@ def sharpe_bootstrap(
 
 
 def max_drawdown(equity) -> float:
+    """Worst decline from a running equity peak, as a fraction (e.g. -0.25)."""
     e = _to_series(equity).dropna()
     if e.empty:
         return float("nan")
     peak = e.cummax()
     dd = e / peak - 1.0
     return float(dd.min())
+
+
+def max_drawdown_percent(equity) -> float:
+    """Worst decline as a percentage (e.g. -25.0 for a 25% loss from peak)."""
+    return max_drawdown(equity) * 100.0
 
 
 # (removed) CAGR / volatility / performance_summary wrapper — kept metrics minimal.

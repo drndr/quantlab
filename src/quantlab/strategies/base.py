@@ -230,7 +230,7 @@ class StrategyBase:
         )
 
         # Compute metrics (canonical helpers live in quantlab.engine.metrics)
-        from ..engine.metrics import max_drawdown as _max_dd, sharpe as _sharpe
+        from ..engine.metrics import max_drawdown_percent, sharpe as _sharpe
 
         equity = df["equity"].astype(float)
         returns = df["returns_net"].astype(float)
@@ -240,9 +240,6 @@ class StrategyBase:
 
         # Canonical Sharpe: computed on daily returns derived from equity.
         sharpe = float(_sharpe(equity))
-
-        # Max drawdown as percent
-        max_drawdown = float(_max_dd(equity)) * 100
 
         # Trade log (canonical, see engine.trades) and the trade count from it
         trade_log = extract_trade_log(df)
@@ -260,7 +257,7 @@ class StrategyBase:
             final_equity=final_equity,
             total_return=total_return,
             sharpe=sharpe,
-            max_drawdown=max_drawdown,
+            max_drawdown=max_drawdown_percent(equity),
             trade_count=trade_count,
             executions=executions,
         )

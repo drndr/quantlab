@@ -25,7 +25,7 @@ import pandas as pd
 import yaml
 
 from . import neighbourhood
-from .engine.metrics import sharpe, sharpe_bootstrap
+from .engine.metrics import max_drawdown_percent, sharpe, sharpe_bootstrap
 from .paths import EVENT_CALENDAR, FED_FUNDS, WORKSPACE
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
@@ -165,13 +165,6 @@ def _get_in(cfg: dict[str, Any], dotted_key: str) -> Any:
     return cur
 
 
-def _max_drawdown_percent(equity: pd.Series) -> float:
-    eq = equity.astype(float)
-    peak = eq.cummax()
-    dd = (eq / peak) - 1.0
-    return float(dd.min()) * 100.0
-
-
 class IncompleteScore(ValueError):
     """A missing or invalid scored period would make the candidate incomparable."""
 
@@ -186,7 +179,7 @@ def _period_stats(
     eq = bt["equity"].astype(float)
 
     pnl = (float(eq.iloc[-1]) / float(initial_capital) - 1.0) * 100.0
-    maxdd = _max_drawdown_percent(eq)
+    maxdd = max_drawdown_percent(eq)
     s = float(sharpe(eq))
     s_ci = sharpe_bootstrap(eq) if bootstrap else {}
     s_lo = float(s_ci.get("lo", float("nan")))

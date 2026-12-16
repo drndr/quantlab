@@ -1,12 +1,12 @@
 import pandas as pd
 
-from quantlab.engine.metrics import max_drawdown, sharpe, exposure_from_position
+from quantlab.engine.metrics import exposure_from_position, max_drawdown, max_drawdown_percent, sharpe
 
 
-def test_max_drawdown_simple():
-    e = pd.Series([1.0, 1.1, 1.0, 1.2, 0.9, 1.3])
-    dd = max_drawdown(e)
-    assert dd < 0
+def test_max_drawdown_uses_running_peak():
+    e = pd.Series([100, 110, 100, 120, 90, 130])
+    assert max_drawdown(e) == -0.25
+    assert max_drawdown_percent(e) == -25.0
 
 
 def test_sharpe_constant_is_nan():
