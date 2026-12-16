@@ -1,6 +1,6 @@
 # Gates
 
-The strategy (`TrendStrategyWithGates`) starts from a simple trend signal and passes it through
+The strategy (`TrendStrategyWithGates`) starts from a base signal and passes it through
 the gates listed under `pipeline:` in the config, in that order. Each gate takes the position
 series and returns a changed one: it can block entries, force the position flat, or change its size.
 
@@ -36,6 +36,8 @@ Results of switching gates on and off are in [JOURNAL.md](JOURNAL.md).
 | `rolling_max_exit` | exit | no | Exit if a trade's recent best return is too low |
 
 ## Base signal
+
+Trend following, the only one the gates can run on so far.
 
 `trend: {fast, slow, ma_kind}` on 5-minute closes: position 1 while MA(fast) > MA(slow), else 0.
 `ma_kind` is `ema` or `sma`. Canonical: EMA 30/110.

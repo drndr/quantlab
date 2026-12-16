@@ -10,8 +10,9 @@ intentional**; don't switch to %-of-equity sizing.
   quote their results unless the user asks. When one is run, update "Current holdouts" in
   [JOURNAL.md](JOURNAL.md), with the date. The explorer (the webapp) always shows them.
 - [JOURNAL.md](JOURNAL.md) is for research only. Every experiment or strategy decision gets a short entry:
-  the question, numbers, what they mean, decision, code commit, and the command to rerun it. Keep "Current
-  results", "Configuration" and "Open questions" at the top up to date.
+  the question, numbers, what they mean, decision, code commit, and the command to rerun it. Under the title
+  goes the model that wrote it, e.g. `*Author: Opus 5.5*`: use your own name, and leave older labels as they
+  are. Keep "Current results", "Configuration" and "Open questions" at the top up to date.
 - Code changes (fixes, tests, tooling, docs) go in the commit message, not the journal. If one moves the
   results, add a row to the journal's "How the total got here".
 - `configs/trend_based/current.yaml` is the working config. `configs/research/` holds stamped versions

@@ -70,7 +70,7 @@ class TrendStrategyWithGates(StrategyBase):
 
     Design
     ------
-    - Base signal: SMA crossover (fast/slow) on the main price series.
+    - Base signal: MA crossover (fast/slow, EMA or SMA) on the main price series.
     - Gates: a list of `SignalGate` objects applied sequentially.
 
     Configuration

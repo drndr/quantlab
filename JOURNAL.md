@@ -1,7 +1,8 @@
 # Journal
 
 Research log, newest entry first: what was tested, what came out, what was decided. Code changes are in
-the commit history; one that moves the results gets a row in "How the total got here".
+the commit history; one that moves the results gets a row in "How the total got here". Each entry names the
+model that wrote it.
 
 Numbers are for the tuning periods (2020–22 and 2023–25), each starting from $1,000. "Total" is the sum
 of the two period returns; max drawdown is in brackets. Sharpe is annualised with 252 days but gold has
@@ -35,7 +36,7 @@ Last run 2026-12-15, v1:
 
 | Gate | Parameters |
 |---|---|
-| base signal | EMA 30 / 110 |
+| base signal | trend following, EMA 30 / 110 |
 | `ema_sep` | 15m EMA 50 / 300, ATR 20, sep_k 0.07 |
 | `nochop` | 15m EMA 20, ≥ 25 of 40 closes above it |
 | `time_filter` | FOMC: flat 2h before to 0.5h after; June blocked |
@@ -71,6 +72,7 @@ The strategy's rules and parameters are February's; these corrections moved its 
 ---
 
 ## 2026-12-15 · How much worse can execution get?
+*Author: Opus 5.5*
 
 v1 with extra slippage (per side, on top of the $0.08 spread), more swap and later fills. Code `a276ce9`.
 
@@ -99,6 +101,7 @@ v1 with extra slippage (per side, on top of the $0.08 spread), more swap and lat
   (10 = $0.10/oz per side) or `costs.swap.long_over_fed_funds`; later fills are `BacktestConfig(lag=2)`.
 
 ## 2026-12-15 · v1 against three simple baselines
+*Author: Opus 5.5*
 
 `current.yaml` is stamped as `trend_based_gates_v1`, the fixed reference for later changes. The baselines
 use the same periods and costs, except buy & hold, which has no costs. Code `e94aafd`.
@@ -118,6 +121,7 @@ use the same periods and costs, except buy & hold, which has no costs. Code `e94
   (`buy_and_hold`, `ma_crossover`, `mean_reversion`).
 
 ## 2026-12-14 · Which gates earn their place?
+*Author: Opus 5.5*
 
 `current.yaml` with one change per row; Δ is the change in total. Code `bab2232`.
 
@@ -145,6 +149,7 @@ use the same periods and costs, except buy & hold, which has no costs. Code `e94
 - Rerun: `quantlab-rnd run` on a copy of the config with the gate removed.
 
 ## 2026-11-26 · Real costs
+*Author: Opus 5.5*
 
 IC Markets Raw Spread, XAUUSD (checked 2026-11-25): $7 per lot round turn, $0.08 average spread, long swap
 −$48.97 per lot per night = fed funds (3.88%) + 1.10% a year, three nights on Wednesday (assumed).
@@ -159,21 +164,25 @@ IC Markets Raw Spread, XAUUSD (checked 2026-11-25): $7 per lot round turn, $0.08
 - Decision: all three costs on by default, swap following the daily fed funds rate.
 
 ## 2026-11-25 · 2019 becomes a second holdout
+*Author: Opus 5.5*
 
 First opening (user asked): −1.34% (−20.51%), while gold rose 18.4%.
 
 ## 2026-11-22 · Keep the FOMC filter?
+*Author: Opus 5.5*
 
 On the corrected calendar: 435.24% with the filter, 433.59% without. Decision: keep it. It is nearly neutral
 on returns; its value is not holding through the statement.
 
 ## 2026-11-21 · Shock exit on drops only?
+*Author: Opus 5.5*
 
 Both directions (current) 438.6%, drops only 418.4%, no shock exit 427.6%. About 20 shocks happened during
 trades in six years (11 up, 9 down); exits on up-shocks work like a take-profit. Decision: keep both
 directions; don't fit an "up only" rule to 11 events.
 
 ## 2026-11-21 · Revival and research protocol
+*Author: Opus 5.5*
 
 - February's results reproduce: 2020–22 +50.32% (documented +50.23%), 2023–25 +387.37% (+387.33%).
 - Forward test of February's frozen config, 26 Feb–20 Nov 2026: +56.2%, while gold fell 31.5%.
@@ -181,7 +190,8 @@ directions; don't fit an "up only" rule to 11 events.
   its FOMC calendar was incomplete.
 - Decision: tune on 2020–22 and 2023–25 (2023–25 weighs more), hold out 2026, warm indicators up for 21 days.
 
-## February 2026 · GPT-5.2 + OpenClaw (archived)
+## February 2026 · Archived research
+*Author: GPT-5.2 (with OpenClaw); this summary: Opus 5.5*
 
 `archive/2026-02/`: TRADING_INSIGHTS.md, the BEST_* write-ups, 38 decision bundles and three reference configs.
 Their numbers predate the corrections above, and the code no longer reads those configs.

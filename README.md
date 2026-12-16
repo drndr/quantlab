@@ -14,49 +14,54 @@ It includes a WebUI runner for HTML reports and an agent-friendly `quantlab.rnd`
 How a run flows:
 
 ```mermaid
-%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 6, "bottom": 14}}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 26, "subGraphTitleMargin": {"top": 8, "bottom": 14}}}}%%
 flowchart TB
-    CLI["<b>Research CLI</b><br/>quantlab-rnd · rnd.py"]
-    UI["<b>Explorer</b><br/>quantlab-ui · webui/"]
-    CFG["<b>Config</b><br/>configs/current.yaml"]
-    MD["<b>Market data</b><br/>data/ · prices · rates"]
-    EV["<b>Event calendar</b><br/>data/econ_calendar/"]
+    MD["<b>Market data</b><br/>prices · rates · Fed dates"]
 
-    P["<b>Run pipeline</b> · pipeline.py<br/>periods · bars + warm-up<br/>time-filter mask · costs"]
-
-    subgraph CORE["Simulation core"]
-        S["<b>Strategy + gates</b><br/>strategies/ · GATES.md"]
-        E["<b>Backtest engine</b><br/>fills · costs · swap · margin"]
-        S -- positions --> E
+    subgraph STRAT["<b>Strategy config</b>"]
+        direction LR
+        SIG["<b>Base signal</b><br/>e.g. trend following"]
+        PLUS["<b>+</b>"]
+        GATES["<b>Modular gates</b><br/>filters · sizing · exits"]
+        SIG ~~~ PLUS ~~~ GATES
     end
 
-    SC["<b>Scores</b> · JSON<br/>from the research CLI"]
-    R["<b>HTML reports</b><br/>from the explorer"]
-    J["<b>JOURNAL.md</b><br/>results · decisions"]
+    ENG["<b>Backtest engine</b><br/>fills · costs · margin"]
+    CLI["<b>Research CLI</b><br/>scores on the tuning years"]
+    UI["<b>Explorer</b><br/>reports, holdouts included"]
+    J["<b>Journal</b><br/>results · next ideas"]
 
-    CLI & UI & CFG & MD & EV --> P
-    P --> S
-    E --> SC & R
-    SC & R -. recorded in .-> J
+    MD --> STRAT --> ENG
+    ENG --> CLI & UI
+    CLI & UI --> J
 
     classDef base fill:transparent,stroke-width:2px
-    classDef iface stroke:#3b82f6
-    classDef input stroke:#94a3b8
-    classDef orch stroke:#8b5cf6
-    classDef core stroke:#22c55e
-    classDef out stroke:#eab308
+    classDef signal stroke:#8b5cf6
+    classDef gate stroke:#22c55e
+    classDef plus fill:transparent,stroke:transparent,font-size:20px
+    classDef grey stroke:#94a3b8
+    classDef out stroke:#3b82f6
     classDef doc stroke:#14b8a6
-    class CLI,UI,CFG,MD,EV,P,S,E,SC,R,J base
-    class CLI,UI iface
-    class CFG,MD,EV input
-    class P orch
-    class S,E core
-    class SC,R out
+    class MD,SIG,GATES,ENG,CLI,UI,J base
+    class SIG signal
+    class GATES gate
+    class PLUS plus
+    class MD,ENG grey
+    class CLI,UI out
     class J doc
-    style CORE fill:transparent,stroke:#22c55e,stroke-width:1px,stroke-dasharray:6 4
+    style STRAT fill:transparent,stroke:#94a3b8,stroke-width:1px,stroke-dasharray:6 4
 ```
 
-`tests/` check the simulation core: unit tests plus a golden regression that compares positions and equity bar by bar.
+You build a strategy by choosing a base signal and putting gates on it:
+- The **base signal** proposes trades. So far there is one the gates can run on: trend following (EMA 30 above
+  EMA 110).
+- Each **gate** blocks, sizes or closes the trades it is given; it can't open one. Add, remove or reorder gates in
+  the config. All of them: [GATES.md](GATES.md).
+
+In the code: `pipeline.py` runs all of this, the same way for both tools · `strategies/` holds the signals and the
+gates · `engine/` fills the trades and charges the costs.
+
+`tests/` check the signal, the gates and the engine: unit tests plus a golden regression that compares positions and equity bar by bar.
 
 Docs: [GATES.md](GATES.md) (what each gate does) · [JOURNAL.md](JOURNAL.md) (research log: results, decisions, holdout use) · [AGENTS.md](AGENTS.md) (rules for agents working here).
 
@@ -195,7 +200,7 @@ The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'
 | Baseline | Rule | Size | Costs |
 |---|---|---|---|
 | Buy & hold | bought at each period's second bar (one bar after the first close, like every trade) and held | ~100% of capital, no leverage | none: it's gold's price |
-| MA crossover | long while EMA 30 > EMA 110 (5m): the strategy's signal without its gates | 1 oz | the config's |
+| MA crossover | long while EMA 30 > EMA 110 (5m): the strategy's base signal without its gates | 1 oz | the config's |
 | Mean reversion | long when the 5m close is 1 standard deviation below its 50-bar mean, flat back at the mean | 1 oz | the config's |
 
 - **Performance**: the tuning periods and holdouts, with an equity chart each. Its run also writes the trade breakdown.
