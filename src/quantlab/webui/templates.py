@@ -19,13 +19,12 @@ def render_index() -> str:
     # Costs, in words, from the config the runs use
     import html
     import yaml
-    from pathlib import Path
 
     from ..configs.schema import validate_config_dict
     from ..pipeline import backtest_config, cost_lines
     from ..reporting.report_common import costs_html
 
-    cfg_path = Path(__file__).resolve().parents[1] / "configs" / "trend_based" / "current.yaml"
+    cfg_path = strategies["current"].config_path
     cfg = {}
     try:
         cfg = validate_config_dict(yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {})

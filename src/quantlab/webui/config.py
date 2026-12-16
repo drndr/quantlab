@@ -3,7 +3,7 @@
     baselines   buy & hold, MA crossover, mean reversion (baselines.py), on current.yaml's
                 periods and costs                         -> reports/baselines/<name>.html
     research    each stamped config in configs/research/  -> reports/research/<name>.html
-    current     configs/trend_based/current.yaml          -> reports/trend_based/current.html
+    current     configs/research/current.yaml             -> reports/trend_based/current.html
 """
 
 from dataclasses import dataclass
@@ -13,8 +13,8 @@ from ..baselines import BASELINES
 from ..paths import DATA_ROOTS, QUANTLAB, REPORTS, WORKSPACE  # noqa: F401  (re-exported for the webapp)
 
 CONFIGS = QUANTLAB / "configs"
-CONFIG_PATH = CONFIGS / "trend_based" / "current.yaml"
 RESEARCH = CONFIGS / "research"
+CONFIG_PATH = RESEARCH / "current.yaml"
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,8 @@ def get_strategies() -> dict[str, StrategyInfo]:
         for name, (label, _) in BASELINES.items()
     }
     for path in sorted(RESEARCH.glob("*.yaml")):
+        if path == CONFIG_PATH:
+            continue
         out[path.stem] = StrategyInfo(
             id=path.stem, name=path.stem, kind="config", report=REPORTS / "research" / f"{path.stem}.html",
             config_path=path,

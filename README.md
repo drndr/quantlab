@@ -81,10 +81,10 @@ Docs: [GATES.md](GATES.md) (what each gate does) · [JOURNAL.md](JOURNAL.md) (re
 │   │   └── validate.py          # CLI: check integrity
 │   ├── configs/
 │   │   ├── schema.py            # Pydantic validation for canonical config
-│   │   ├── trend_based/
-│   │   │   └── current.yaml     # Canonical config (the working copy)
 │   │   ├── sweeps/              # Reproducible parameter studies (YAML)
-│   │   └── research/            # Stamped versions, never edited (trend_based_gates_v1.yaml)
+│   │   └── research/
+│   │       ├── current.yaml     # Editable working config
+│   │       └── trend_based_gates_v1.yaml  # Frozen research stamp
 │   ├── reporting/               # Report generation (HTML)
 │   ├── webui/                   # Browser interface
 │   ├── rnd.py                   # Low-token CLI runner (agent-friendly)
@@ -121,10 +121,10 @@ quantlab-ui --port 8080      # then open http://localhost:8080
 # JSON by default; use --format text for humans.
 
 # Single scoring run (canonical config)
-quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml
+quantlab-rnd run --config src/quantlab/configs/research/current.yaml
 
 # A baseline on that config's periods and costs (buy_and_hold | ma_crossover | mean_reversion)
-quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml --baseline ma_crossover
+quantlab-rnd run --config src/quantlab/configs/research/current.yaml --baseline ma_crossover
 
 # Holdouts (2019: periods.holdout, 2026: periods.score_exclude) are not run while tuning; the WebUI shows them.
 # Add --with-holdout NAME (e.g. --with-holdout 2026) only for the final check of a frozen candidate.
@@ -132,6 +132,9 @@ quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml --baseli
 # Sweeps: a base config plus a grid of dotted keys (file format: quantlab-rnd sweep --help)
 quantlab-rnd sweep --sweep my_sweep.yaml
 quantlab-rnd sweep --sweep my_sweep.yaml --per-period   # add a breakdown for each top candidate
+
+# Test settings near v1 at normal and stressed spreads (tuning periods only)
+quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
 ```
 
 With `--per-period`, each `topk` row includes `by_period` with return, drawdown, Sharpe and whether the
@@ -139,29 +142,14 @@ period was scored. Add `--format text` for a second table keyed by candidate num
 confidence intervals. Use `run` for those on a finalist.
 
 Period names must be unique, and `TOTAL` is reserved. A missing scored period or empty or non-finite
-equity invalidates the score. Sweeps count invalid candidates in `skipped_invalid` and fail if none remain.
+equity invalidates the score. Grid and sample sweeps count invalid candidates in `skipped_invalid` and fail if none remain.
+
+The [v1 neighbourhood sweep](src/quantlab/configs/sweeps/v1_neighbourhood.yaml) uses `step` and `radius` to test nearby values and stops on any invalid point.
+Text shows the median and how many settings pass the drawdown cap per period and scenario. JSON includes every point.
 
 Output records the commit and the fingerprints of the config, the price data and the calendar and rates, so a number can be traced back to what produced it.
 
 Results and decisions go into [JOURNAL.md](JOURNAL.md).
-
-### Parameter sensitivity
-
-Run the [v1 neighbourhood study](src/quantlab/configs/sweeps/v1_neighbourhood.yaml) from the repo root.
-
-```bash
-quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
-```
-
-For your own study, set `kind: neighbourhood` and give each numeric strategy parameter a step and radius.
-For example, `trend.fast: {step: 2, radius: 1}` tests 28, 30 and 32 when the base value is 30. The
-sweep combines every value on every axis. Optional named `scenarios` repeat the same grid with absolute
-cost overrides. The original costs always run as `base`.
-
-Text shows the centre, median, range and drawdown cap counts by scenario and tuning period.
-Omit `--format text` for JSON with every point. Match points by `i` across scenarios.
-`passed_all_scenarios` counts settings within the cap in every period at every cost.
-The full grid includes the centre and over-cap points. A bad point stops the study. Holdouts stay closed.
 
 ## Data
 
@@ -191,9 +179,9 @@ mid, spread), which the backtests don't read.
 
 ## Configuration
 
-`src/quantlab/configs/trend_based/current.yaml` is the canonical config, the one research changes. The explorer and `quantlab-rnd` both read it and reject unknown keys.
-`configs/research/` holds stamped versions (`trend_based_gates_v1.yaml`): a copy of `current.yaml` with its results in a header.
-A stamp is never edited; a changed strategy becomes the next version, and `tests/test_research_configs.py` pins each file's hash.
+Edit [current.yaml](src/quantlab/configs/research/current.yaml) for research. The explorer and `quantlab-rnd` both read it and reject unknown keys.
+The other YAML files in `configs/research/` are frozen copies with results in the header.
+Save each new version as a separate stamp and pin its hash in `tests/test_research_configs.py`.
 
 - `pipeline:` the gates, applied in list order ([GATES.md](GATES.md)).
 - `costs:` IC Markets Raw Spread for XAUUSD: commission $7 per lot round turn, spread $0.08/oz, overnight swap on longs at fed funds + 1.10% a year (`swap.enabled: false` turns it off). A decision fills at the mid price at the next bar's close, with no extra slippage.

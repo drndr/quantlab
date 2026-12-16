@@ -141,7 +141,7 @@ use the same periods and costs, except buy & hold, which has no costs. Code `e94
 - The MA crossover is v1's own signal without the gates: they cut its drawdown from −46% to −17% and more
   than double the return.
 - Mean reversion loses in 2020–22 and about breaks even in 2023–25.
-- Rerun: `quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml --baseline NAME`
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/current.yaml --baseline NAME`
   (`buy_and_hold`, `ma_crossover`, `mean_reversion`).
 
 ## 2026-12-14 · Which gates earn their place?

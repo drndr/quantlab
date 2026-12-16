@@ -15,9 +15,9 @@ intentional**; don't switch to %-of-equity sizing.
   are. Keep "Current results", "Configuration" and "Open questions" at the top up to date.
 - Code changes (fixes, tests, tooling, docs) go in the commit message, not the journal. If one moves the
   results, add a row to the journal's "How the total got here".
-- `configs/trend_based/current.yaml` is the working config. `configs/research/` holds stamped versions
-  (`trend_based_gates_v1.yaml`, ...): never edit one; stamp a new version when the user asks, with its
-  hash in `tests/test_research_configs.py` and a journal entry.
+- `configs/research/current.yaml` is the editable working config. All other YAML files in that folder
+  are stamps. Never edit a stamp. Only stamp a new version when the user asks, with its hash in
+  `tests/test_research_configs.py` and a journal entry.
 - [GATES.md](GATES.md) describes each gate; keep it current when a gate or the config changes.
 
 ## Code rules
@@ -37,7 +37,7 @@ and intraday gaps. They can include market closures.
 
 ## Commands (repo root, venv active)
 ```
-quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml   # tuning periods
+quantlab-rnd run --config src/quantlab/configs/research/current.yaml      # tuning periods
 quantlab-rnd sweep --sweep my_sweep.yaml
 quantlab-ui --port 8080                                                     # the explorer
 quantlab-download --symbols XAUUSD --start 2026-12-14                        # new data

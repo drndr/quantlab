@@ -13,7 +13,7 @@ from quantlab.periods import build_periods, holdout_names
 from quantlab.rnd import _tuning_periods
 
 CFG = yaml.safe_load(
-    (QUANTLAB / "configs" / "trend_based" / "current.yaml").read_text(encoding="utf-8")
+    (QUANTLAB / "configs" / "research" / "current.yaml").read_text(encoding="utf-8")
 )
 
 

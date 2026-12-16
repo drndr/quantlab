@@ -727,7 +727,7 @@ WITH_HOLDOUT_HELP = (
 
 SWEEP_HELP = """\
 Sweep file (YAML):
-  base: src/quantlab/configs/trend_based/current.yaml
+  base: src/quantlab/configs/research/current.yaml
   grid:                       # dotted config keys -> values to try
     trend.fast: [20, 30]
     pipeline.0.params.sep_k: [0.05, 0.07]
