@@ -250,4 +250,4 @@ Python 3.12+. Dependencies are declared in `pyproject.toml` (extras: `dev` for p
 ## Repo history
 - **February 2026:** GPT-5.2 + OpenClaw (its research is in `archive/2026-02/`)
 - **November 2026:** Opus 5.5 + Claude Code (see [JOURNAL.md](JOURNAL.md))
-- **December 2026:** Codex (“6.3 Astra”) joined the project to work on data quality, scoring and parameter sweeps.
+- **December 2026:** Astra 6.3 + Codex joined the project
