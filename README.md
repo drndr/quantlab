@@ -126,6 +126,10 @@ quantlab-rnd run --config src/quantlab/configs/research/current.yaml
 # A baseline on that config's periods and costs (buy_and_hold | ma_crossover | mean_reversion)
 quantlab-rnd run --config src/quantlab/configs/research/current.yaml --baseline ma_crossover
 
+# Deepest drawdowns per tuning period. Add --set to compare one variant on both runs' windows.
+quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --top 3 --format text
+quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --set pipeline.1.params.min_closes=23 --top 1 --format text
+
 # Holdouts (2019: periods.holdout, 2026: periods.score_exclude) are not run while tuning; the WebUI shows them.
 # Add --with-holdout NAME (e.g. --with-holdout 2026) only for the final check of a frozen candidate.
 
@@ -136,6 +140,11 @@ quantlab-rnd sweep --sweep my_sweep.yaml --per-period   # add a breakdown for ea
 # Test settings near v1 at normal and stressed spreads (tuning periods only)
 quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
 ```
+
+`drawdown` splits each peak-to-trough equity change into gross P&L, commission, spread and swap.
+It counts trades active in that window, including positions carried in. Exposure and average units
+are measured over all bar intervals. Open episodes run to the last bar for duration only.
+Repeat `--set` to change several strategy or cost settings in one variant. Deltas are variant minus base.
 
 With `--per-period`, each `topk` row includes `by_period` with return, drawdown, Sharpe and whether the
 period was scored. Add `--format text` for a second table keyed by candidate number. Sweeps skip bootstrap

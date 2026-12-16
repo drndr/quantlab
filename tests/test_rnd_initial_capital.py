@@ -63,6 +63,19 @@ def _sweep(capital: float, tmp_path: Path, capsys: pytest.CaptureFixture) -> dic
 COMMANDS = pytest.mark.parametrize("command", [_run, _sweep], ids=["run", "sweep"])
 
 
+def test_drawdown_matches_run_and_keeps_periods_fixed(tmp_path: Path, capsys) -> None:
+    expected = _run(2000, tmp_path, capsys)
+    args = ["drawdown", "--config", str(tmp_path / "cfg.yaml"), "--initial-capital", "2000", "--top", "1"]
+    rnd.main([*args, "--set", "costs.spread_per_lot=14"])
+    result = json.loads(capsys.readouterr().out)
+    assert list(result["periods"]) == ["A"] and result["with_holdout"] == []
+    episode, = result["periods"]["A"]["base"]
+    assert episode["drawdown_percent"] == expected["dd"]
+    assert episode["delta"]["spread"] > 0
+    with pytest.raises(ValueError, match="--set"):
+        rnd.main([*args, "--set", "periods.score_exclude.0=A"])
+
+
 @COMMANDS
 def test_doubling_the_balance_keeps_the_dollar_profit(command, tmp_path: Path, capsys) -> None:
     one, two = command(1000.0, tmp_path, capsys), command(2000.0, tmp_path, capsys)

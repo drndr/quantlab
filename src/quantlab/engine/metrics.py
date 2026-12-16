@@ -1,9 +1,14 @@
 from __future__ import annotations
 
-# (dataclass not used)
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
+
+from .trades import trade_windows
+
+if TYPE_CHECKING:
+    from ..strategies.base import BacktestConfig
 
 
 def _to_series(x) -> pd.Series:
@@ -146,14 +151,16 @@ def sharpe_bootstrap(
     return out
 
 
+def drawdown_series(equity) -> pd.Series:
+    """Fraction below the running equity peak at each observed bar."""
+    e = _to_series(equity).dropna()
+    return e / e.cummax() - 1.0
+
+
 def max_drawdown(equity) -> float:
     """Worst decline from a running equity peak, as a fraction (e.g. -0.25)."""
-    e = _to_series(equity).dropna()
-    if e.empty:
-        return float("nan")
-    peak = e.cummax()
-    dd = e / peak - 1.0
-    return float(dd.min())
+    dd = drawdown_series(equity)
+    return float(dd.min()) if not dd.empty else float("nan")
 
 
 def max_drawdown_percent(equity) -> float:
@@ -161,7 +168,58 @@ def max_drawdown_percent(equity) -> float:
     return max_drawdown(equity) * 100.0
 
 
-# (removed) CAGR / volatility / performance_summary wrapper — kept metrics minimal.
+def drawdown_episodes(equity: pd.Series, top: int) -> list[dict]:
+    """Rank uninterrupted runs below peak by depth, earliest first on ties."""
+    idx = equity.index
+    if equity.empty or not np.isfinite(equity).all() or equity.iloc[0] <= 0:
+        raise ValueError("Expected finite equity starting above zero")
+    if not isinstance(idx, pd.DatetimeIndex) or not idx.is_monotonic_increasing or not idx.is_unique:
+        raise ValueError("Expected unique, increasing bar timestamps")
+    if top < 1:
+        raise ValueError("top must be positive")
+
+    dd = drawdown_series(equity).to_numpy()
+    # Each pair delimits [first underwater bar, first recovered bar).
+    edges = np.flatnonzero(np.diff(np.r_[False, dd < 0, False])).reshape(-1, 2)
+    spans = [(start - 1, start + dd[start:end].argmin(), end) for start, end in edges]
+    episodes = []
+    for p, t, end in sorted(spans, key=lambda span: dd[span[1]])[:top]:
+        peak, trough = idx[p], idx[t]
+        recovery = idx[end] if end < len(idx) else None
+        until = recovery if recovery is not None else idx[-1]
+        episodes.append({
+            "peak": peak, "trough": trough, "recovery": recovery,
+            "peak_equity": float(equity.iloc[p]), "trough_equity": float(equity.iloc[t]),
+            "drawdown_percent": float(dd[t]) * 100,
+            "decline_hours": (trough - peak).total_seconds() / 3600,
+            "recovery_hours": None if recovery is None else (recovery - trough).total_seconds() / 3600,
+            "underwater_hours": (until - peak).total_seconds() / 3600,
+        })
+    return episodes
+
+
+def attribute_window(window: pd.DataFrame, config: BacktestConfig) -> dict:
+    """The first close is the opening balance. Include bookings on the last close."""
+    booked = window.iloc[1:]
+    turnover = window["lots"].diff().abs().iloc[1:].sum(skipna=False)
+    commission = turnover * config.fee_per_lot
+    spread = turnover * config.spread_per_lot
+    swap = booked["swap"].sum(skipna=False)
+    net = booked["pnl"].sum(skipna=False)
+    gross = net + booked["costs"].sum(skipna=False) + swap
+    start, end = window["equity"].iloc[[0, -1]]
+    if not np.allclose([net, gross - commission - spread - swap], end - start, atol=1e-8, rtol=1e-10):
+        raise ValueError("Drawdown attribution does not reconcile with the equity change")
+
+    # Count trades with a P&L bar in the window, including a position carried in.
+    ids, _, active = trade_windows(window["position"])
+    held = window["contract_units"].iloc[:-1].abs()  # exposure earning the next bar's P&L
+    return {
+        "start_equity": start, "end_equity": end,
+        "gross_pnl": gross, "commission": commission, "spread": spread, "swap": swap, "net_pnl": net,
+        "trades": int(ids.where(active).iloc[1:].nunique()),
+        "exposure_percent": (held > 0).mean() * 100, "avg_units": held.mean(),
+    }
 
 
 # --- Exposure metrics ---

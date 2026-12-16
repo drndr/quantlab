@@ -1,4 +1,4 @@
-"""quantlab-rnd: score a config, or sweep a grid of variations of it, on the tuning periods.
+"""quantlab-rnd: score, compare drawdowns or sweep strategy configs on the tuning periods.
 
 Output is JSON by default (strict: no NaN) with the details a result depends on: commit,
 config fingerprint, price data fingerprint and last bar, calendar and rates fingerprint.
@@ -25,8 +25,9 @@ import pandas as pd
 import yaml
 
 from . import neighbourhood
-from .engine.metrics import max_drawdown_percent, sharpe, sharpe_bootstrap
+from .engine.metrics import attribute_window, drawdown_episodes, max_drawdown_percent, sharpe, sharpe_bootstrap
 from .paths import EVENT_CALENDAR, FED_FUNDS, WORKSPACE
+from .strategies.base import BacktestConfig
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
 from .baselines import BASELINES, baseline_strategy, run_baseline
@@ -352,10 +353,13 @@ def _calendar_and_rates_sha256(last_bar: pd.Timestamp) -> str:
     return out.hexdigest()[:12]
 
 
+def _config_hash(cfg: dict) -> str:
+    return hashlib.sha256(json.dumps(cfg, sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+
 def _run_details(cfg: dict[str, Any], prepared_sets: Iterable[list[PreparedPeriod]]) -> dict[str, Any]:
     """What a result depends on: the code (commit), the config, the price data, the calendar and the rates."""
     commit, dirty = _git_commit()
-    config = json.dumps(cfg, sort_keys=True, default=str).encode()
     data = hashlib.sha256()
     last_bar = None
     for prepared in prepared_sets:
@@ -366,7 +370,7 @@ def _run_details(cfg: dict[str, Any], prepared_sets: Iterable[list[PreparedPerio
     return {
         "commit": commit,
         "dirty": dirty,
-        "config_sha256": hashlib.sha256(config).hexdigest()[:12],
+        "config_sha256": _config_hash(cfg),
         "data_sha256": data.hexdigest()[:12],
         "data_end": None if last_bar is None else last_bar.isoformat(),
         "calendar_rates_sha256": None if last_bar is None else _calendar_and_rates_sha256(last_bar),
@@ -459,6 +463,135 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     _emit(args, payload=payload, text=text)
 
+    return 0
+
+
+def attribute_period(runs: dict[str, tuple[pd.DataFrame, BacktestConfig]], top: int) -> dict:
+    """Use each run's own worst episodes as common windows for every run."""
+    index = runs["base"][0].index
+    if any(not bt.index.equals(index) for bt, _ in runs.values()):
+        raise ValueError("Drawdown comparisons require identical bar timestamps")
+    result = {}
+    for reference, (bt, _) in runs.items():
+        episodes = drawdown_episodes(bt["equity"], top)
+        for episode in episodes:
+            peak, trough = episode["peak"], episode["trough"]
+            values = {
+                name: attribute_window(frame.loc[peak:trough], config)
+                for name, (frame, config) in runs.items()
+            }
+            episode["attribution"] = values
+            if "variant" in values:
+                episode["delta"] = {key: values["variant"][key] - values["base"][key] for key in values["base"]}
+            for key in ("peak", "trough", "recovery"):
+                if episode[key] is not None:
+                    episode[key] = episode[key].isoformat()
+        result[reference] = episodes
+    return result
+
+
+def _drawdown_text(payload: dict) -> str:
+    def duration(hours: float) -> str:
+        return f"{hours / 24:.1f}d" if hours >= 24 else f"{hours:.2f}h"
+
+    lines = ["Peak to trough (UTC). Net USD = gross - commission - spread - swap."]
+    if payload["overrides"]:
+        changes = ", ".join(f"{k}={v}" for k, v in payload["overrides"].items())
+        lines.append(f"Variant {payload['variant_sha256']}: {changes} | delta = variant - base")
+    for period, refs in payload["periods"].items():
+        shown = {}
+        for name, episodes in refs.items():
+            lines.append(f"\n{period} | {name} windows")
+            if not episodes:
+                lines.append("No drawdowns")
+            for rank, ep in enumerate(episodes, 1):
+                recovery = "open"
+                if ep["recovery"] is not None:
+                    recovery = f"{ep['recovery'][:16]} ({duration(ep['recovery_hours'])})"
+                lines.append(
+                    f"#{rank} {ep['drawdown_percent']:.2f}%  {ep['peak'][:16]} -> {ep['trough'][:16]} "
+                    f"({duration(ep['decline_hours'])})  recovery {recovery}  underwater {duration(ep['underwater_hours'])}"
+                )
+                window = ep["peak"], ep["trough"]
+                if window in shown:
+                    lines.append(f"Same attribution as {shown[window]}")
+                    continue
+                shown[window] = f"{name} #{rank}"
+                rows = dict(ep["attribution"])
+                if "delta" in ep:
+                    rows["delta"] = ep["delta"]
+                table = pd.DataFrame.from_dict(rows, orient="index").rename(columns={
+                    "start_equity": "start", "end_equity": "end", "gross_pnl": "gross",
+                    "net_pnl": "net", "exposure_percent": "held%",
+                })
+                lines.append(table.to_string(float_format=lambda x: f"{x:.2f}"))
+    return "\n".join(lines) + "\n\n" + _details_line(payload["run"])
+
+
+def _drawdown_overrides(cfg: dict, items: list[str]) -> dict:
+    """Only existing scalar settings can vary. Periods and data sources stay fixed."""
+    overrides = {}
+    for item in items:
+        path, _, raw = item.partition("=")
+        current = _get_in(cfg, path)
+        if (
+            not path.startswith(("trend.", "pipeline.", "time_filter.", "costs."))
+            or type(current) not in (int, float, bool, str)
+            or any(part.isdecimal() and part != str(int(part)) for part in path.split("."))
+            or not raw or path in overrides
+        ):
+            raise ValueError(f"--set {item!r}: specify an existing strategy or cost parameter once as KEY=VALUE")
+        value = yaml.safe_load(raw)
+        if type(current) in (int, float):
+            if type(value) not in (int, float) or not math.isfinite(value):
+                raise ValueError(f"--set {item!r}: expected a finite number")
+            if path.startswith("costs.") and value < 0:
+                raise ValueError(f"--set {item!r}: costs must be nonnegative")
+        elif type(value) is not type(current):
+            raise ValueError(f"--set {item!r}: expected {type(current).__name__}")
+        overrides[path] = value
+    return overrides
+
+
+def cmd_drawdown(args: argparse.Namespace) -> int:
+    """Compare one optional variant on identical tuning bars, without changing config files."""
+    from .configs.schema import validate_config_dict
+
+    if args.top < 1:
+        raise ValueError("--top must be positive")
+    cfg = _load_config(args.config)
+    periods = _tuning_periods(cfg, with_holdout=[])
+    if not periods:
+        raise ValueError("No tuning periods")
+    configs = {"base": cfg}
+    overrides = _drawdown_overrides(cfg, args.overrides)
+    if overrides:
+        variant = copy.deepcopy(cfg)
+        for path, value in overrides.items():
+            _set_in(variant, path, value)
+        configs["variant"] = validate_config_dict(variant)
+        if data_spec(configs["variant"], periods) != data_spec(cfg, periods):
+            raise ValueError("Drawdown overrides must use the same market data")
+
+    prepared = prepare_periods(cfg, periods)
+    runs = {name: {} for name, _, _ in periods}
+    for label, config in configs.items():
+        settings = replace(backtest_config(config), initial_capital=args.initial_capital)
+        frames = run_config_periods(config, prepared=prepared, bt_config=settings)
+        if frames.keys() != runs.keys():
+            raise IncompleteScore("Drawdown results do not match the tuning periods")
+        for name, frame in frames.items():
+            runs[name][label] = (frame, settings)
+
+    payload = {
+        "kind": "drawdown", "config_path": str(args.config), "run": _run_details(cfg, [prepared]),
+        "top": args.top, "initial_capital": args.initial_capital, "overrides": overrides,
+        "score_exclude": holdout_names(cfg), "with_holdout": [],
+        "periods": {name: attribute_period(pair, args.top) for name, pair in runs.items()},
+    }
+    if overrides:
+        payload["variant_sha256"] = _config_hash(configs["variant"])
+    _emit(args, payload=payload, text=_drawdown_text(payload) if args.format == "text" else "")
     return 0
 
 
@@ -740,7 +873,7 @@ See src/quantlab/configs/sweeps/v1_neighbourhood.yaml for a runnable example."""
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="quantlab.rnd", description="Low-token R&D runner: run or sweep a strategy config")
+    ap = argparse.ArgumentParser(prog="quantlab.rnd", description="Run, diagnose or sweep a strategy config")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     ap_run = sub.add_parser("run", help="Run a config once and print summary")
@@ -763,6 +896,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap_run.add_argument("--with-holdout", nargs="+", default=[], metavar="NAME", help=WITH_HOLDOUT_HELP)
     ap_run.set_defaults(func=cmd_run)
+
+    ap_dd = sub.add_parser("drawdown", help="Attribute peak-to-trough losses on tuning periods only")
+    ap_dd.add_argument("--config", required=True, help="Path to YAML config")
+    ap_dd.add_argument("--top", type=int, default=5, help="Deepest episodes per period and config (default 5)")
+    ap_dd.add_argument("--set", dest="overrides", action="append", default=[], metavar="KEY=VALUE",
+                       help="Compare one variant, e.g. pipeline.1.params.min_closes=23 (repeatable)")
+    ap_dd.add_argument("--initial-capital", type=_positive_number, default=1000.0, help="Starting balance per period")
+    ap_dd.add_argument("--format", default="json", choices=["json", "text"])
+    ap_dd.set_defaults(func=cmd_drawdown)
 
     ap_sw = sub.add_parser(
         "sweep",
