@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from quantlab.paths import QUANTLAB
+from quantlab.configs.schema import validate_config_dict
 from quantlab.periods import build_periods, holdout_names
 from quantlab.rnd import _tuning_periods
 
@@ -25,6 +26,24 @@ def _names(cfg: dict, *with_holdout: str) -> list[str]:
 
 def test_three_block_tuning_skips_both_holdouts() -> None:
     assert _names(CFG) == ["2020-2022", "2023-2025"]
+
+
+@pytest.mark.parametrize("mode,duplicate", [("three_block", "2020-2022"), ("yearly", "2020")])
+def test_duplicate_names_including_holdouts_are_rejected(mode, duplicate):
+    cfg = copy.deepcopy(CFG)
+    cfg["periods"]["mode"] = mode
+    cfg["periods"]["holdout"][0]["name"] = duplicate
+    for validate in (build_periods, validate_config_dict):
+        with pytest.raises(ValueError, match="Duplicate period name"):
+            validate(cfg)
+
+
+def test_scored_periods_cannot_overwrite_one_another():
+    cfg = copy.deepcopy(CFG)
+    blocks = cfg["periods"]["three_block"]
+    blocks["p2"]["name"] = blocks["p1"]["name"]
+    with pytest.raises(ValueError, match="Duplicate period name"):
+        validate_config_dict(cfg)
 
 
 def test_yearly_tuning_skips_both_holdouts() -> None:

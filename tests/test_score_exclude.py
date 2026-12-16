@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from quantlab.rnd import _score_candidate
 
@@ -24,3 +25,17 @@ def test_score_exclude_omits_holdout_from_total_and_constraints():
     rows = {r["period"]: r for r in df.to_dict(orient="records") if r["period"] != "TOTAL"}
     assert rows["train"]["scored"] is True
     assert rows["holdout"]["scored"] is False
+
+
+@pytest.mark.parametrize("bad", [None, _bt([]), _bt([1000, float("nan"), 1010]), _bt([1000, float("inf")])])
+def test_bad_equity_only_invalidates_scored_periods(bad):
+    frames = {"A": _bt([1000, 1000]), "B": bad}
+    with pytest.raises(ValueError, match="Period 'B'"):
+        _score_candidate(frames, dd_cap_percent=20, initial_capital=1000)
+    score, _ = _score_candidate(frames, dd_cap_percent=20, initial_capital=1000, score_exclude=["B"])
+    assert score.ok and score.sum_pnl == 0
+
+
+def test_no_scored_periods_rejected():
+    with pytest.raises(ValueError, match="No scored periods"):
+        _score_candidate({"A": _bt([1000])}, dd_cap_percent=20, initial_capital=1000, score_exclude=["A"])

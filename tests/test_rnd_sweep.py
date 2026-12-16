@@ -69,12 +69,18 @@ def _run(cfg: dict, tmp_path: Path, capsys: pytest.CaptureFixture) -> dict:
     return _strict_json(capsys.readouterr().out)
 
 
-def _sweep(tmp_path: Path, capsys: pytest.CaptureFixture, *, with_holdout: tuple[str, ...] = (), **sweep: object) -> dict:
+def _sweep(tmp_path: Path, capsys: pytest.CaptureFixture, *, with_holdout: tuple[str, ...] = (),
+           per_period: bool = False, **sweep: object) -> dict:
     cfg_path, sweep_path = tmp_path / "cfg.yaml", tmp_path / "sweep.yaml"
     cfg_path.write_text(yaml.safe_dump(CFG), encoding="utf-8")
     # sort_keys=False: the file keeps the grid's keys in the order written here.
     sweep_path.write_text(yaml.safe_dump({"base": str(cfg_path), **sweep}, sort_keys=False), encoding="utf-8")
-    rnd.main(["sweep", "--sweep", str(sweep_path), *(["--with-holdout", *with_holdout] if with_holdout else [])])
+    args = ["sweep", "--sweep", str(sweep_path)]
+    if per_period:
+        args.append("--per-period")
+    if with_holdout:
+        args.extend(["--with-holdout", *with_holdout])
+    rnd.main(args)
     return _strict_json(capsys.readouterr().out)
 
 
@@ -116,10 +122,58 @@ def test_opening_a_holdout_doesnt_let_a_candidate_score_its_dates(loads: list[Da
 
 
 def test_an_opened_holdout_runs_unscored(tmp_path: Path, capsys) -> None:
-    out = _sweep(tmp_path, capsys, grid={"trend.slow": [30]}, with_holdout=("C",))
+    out = _sweep(tmp_path, capsys, grid={"trend.slow": [30]}, with_holdout=("C",), per_period=True)
     full = _run(CFG, tmp_path, capsys)  # A and B only
     assert out["topk"][0]["sum_pnl"] == full["score"]["sum_pnl"]
     assert out["with_holdout"] == ["C"]
+    assert [row["scored"] for row in out["topk"][0]["by_period"]] == [True, True, False]
+
+
+def test_sweep_detail_matches_run_without_bootstrapping(tmp_path, capsys, monkeypatch):
+    calls = []
+
+    def bootstrap(eq):
+        calls.append(len(eq))
+        return {"lo": -0.5, "hi": 0.75}
+
+    monkeypatch.setattr(rnd, "sharpe_bootstrap", bootstrap)
+    run = _run(CFG, tmp_path, capsys)
+    assert len(calls) == 2 and run["periods"][0]["sharpe_ci_hi"] == 0.75
+    grid = {"trend.slow": [30, 40]}
+    compact = _sweep(tmp_path, capsys, grid=grid)
+    detail = _sweep(tmp_path, capsys, grid=grid, per_period=True)
+    stats = {row["trend.slow"]: row.pop("by_period") for row in detail["topk"]}
+    assert compact["topk"] == detail["topk"]
+    assert stats[30] == [{k: v for k, v in p.items() if not k.startswith("sharpe_ci")}
+                         for p in run["periods"][:-1]]
+    rnd.main(["sweep", "--sweep", str(tmp_path / "sweep.yaml"), "--per-period", "--format", "text"])
+    text = capsys.readouterr().out
+    assert "pnl_percent" in text and "maxdd_percent" in text and "scored" in text
+    assert len(calls) == 2
+
+
+def test_missing_result_rejected_and_skipped_in_sweep(tmp_path, capsys, monkeypatch):
+    run = rnd.run_config_periods
+
+    def partial(cfg, **kw):
+        frames = run(cfg, **kw)
+        if cfg["trend"]["slow"] == 30:
+            del frames["B"]
+        return frames
+
+    monkeypatch.setattr(rnd, "run_config_periods", partial)
+    with pytest.raises(rnd.IncompleteScore, match="Expected scored periods.*B"):
+        _run(CFG, tmp_path, capsys)
+    out = _sweep(tmp_path, capsys, grid={"trend.slow": [30, 40]})
+    assert out["skipped_invalid"] == 1
+    assert [row["trend.slow"] for row in out["topk"]] == [40]
+    with pytest.raises(ValueError, match="no valid candidates"):
+        _sweep(tmp_path, capsys, grid={"trend.slow": [30]})
+
+
+def test_roots_change_the_cache_key(loads, tmp_path, capsys):
+    _sweep(tmp_path, capsys, grid={"roots.root_5m_ohlc": ["a", "b"], "trend.slow": [30, 40]})
+    assert [s.root_5m.name for s in loads] == ["a", "b"]
 
 
 def test_samples_follow_the_seed() -> None:

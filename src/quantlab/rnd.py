@@ -171,7 +171,13 @@ def _max_drawdown_percent(equity: pd.Series) -> float:
     return float(dd.min()) * 100.0
 
 
-def _period_stats(bt: pd.DataFrame, *, initial_capital: float) -> tuple[float, float, float, float, float]:
+class IncompleteScore(ValueError):
+    """A missing or invalid scored period would make the candidate incomparable."""
+
+
+def _period_stats(
+    bt: pd.DataFrame, *, initial_capital: float, bootstrap: bool
+) -> tuple[float, float, float, float, float]:
     """Return (pnl_percent, maxdd_percent, sharpe, sharpe_ci_lo, sharpe_ci_hi).
 
     Sharpe is computed canonically on daily returns derived from equity.
@@ -181,7 +187,7 @@ def _period_stats(bt: pd.DataFrame, *, initial_capital: float) -> tuple[float, f
     pnl = (float(eq.iloc[-1]) / float(initial_capital) - 1.0) * 100.0
     maxdd = _max_drawdown_percent(eq)
     s = float(sharpe(eq))
-    s_ci = sharpe_bootstrap(eq)
+    s_ci = sharpe_bootstrap(eq) if bootstrap else {}
     s_lo = float(s_ci.get("lo", float("nan")))
     s_hi = float(s_ci.get("hi", float("nan")))
     return pnl, maxdd, s, s_lo, s_hi
@@ -193,6 +199,7 @@ def _score_candidate(
     dd_cap_percent: float,
     initial_capital: float,
     score_exclude: list[str] | set[str] | None = None,
+    bootstrap: bool = True,
 ) -> tuple[CandidateScore, pd.DataFrame]:
     """Score a candidate across periods.
 
@@ -202,6 +209,8 @@ def _score_candidate(
     """
 
     exclude = set(score_exclude or [])
+    if not period_dfs.keys() - exclude:
+        raise IncompleteScore("No scored periods")
 
     rows = []
     sum_pnl = 0.0
@@ -209,18 +218,14 @@ def _score_candidate(
     sharpes = []
 
     for name, bt in period_dfs.items():
-        if bt is None or len(bt) == 0:
-            pnl, maxdd, s, s_lo, s_hi = (
-                float("nan"),
-                float("nan"),
-                float("nan"),
-                float("nan"),
-                float("nan"),
-            )
+        scored = name not in exclude
+        if bt is None or bt.empty or "equity" not in bt or not np.isfinite(bt["equity"].to_numpy(dtype=float)).all():
+            if scored:
+                raise IncompleteScore(f"Period {name!r}: empty, missing or non-finite equity")
+            pnl = maxdd = s = s_lo = s_hi = float("nan")
         else:
-            pnl, maxdd, s, s_lo, s_hi = _period_stats(bt, initial_capital=initial_capital)
+            pnl, maxdd, s, s_lo, s_hi = _period_stats(bt, initial_capital=initial_capital, bootstrap=bootstrap)
 
-        scored = (name not in exclude)
         rows.append(
             {
                 "period": name,
@@ -236,14 +241,15 @@ def _score_candidate(
         if not scored:
             continue
 
-        if np.isfinite(pnl):
-            sum_pnl += float(pnl)
-        if np.isfinite(maxdd):
-            maxdds.append(float(maxdd))
+        if not (math.isfinite(pnl) and math.isfinite(maxdd)):
+            raise IncompleteScore(f"Period {name!r}: non-finite P&L or drawdown")
+        sum_pnl += pnl
+        maxdds.append(maxdd)
+        # A flat but complete run legitimately has no Sharpe.
         if np.isfinite(s):
             sharpes.append(float(s))
 
-    worst_maxdd = float(min(maxdds)) if maxdds else float("nan")
+    worst_maxdd = min(maxdds)
     avg_sh = float(np.mean(sharpes)) if sharpes else float("nan")
 
     # MaxDD is negative (e.g. -22). Cap is positive percent (e.g. 20).
@@ -287,6 +293,7 @@ def _run_and_score(
     initial_capital: float,
     dd_cap_percent: float,
     baseline: str | None = None,
+    bootstrap: bool = True,
 ) -> tuple[CandidateScore, pd.DataFrame]:
     """Simulate `cfg` (or a baseline on its periods and costs) and score it, both on the same starting balance."""
     bt_config = replace(backtest_config(cfg), initial_capital=initial_capital)
@@ -294,11 +301,17 @@ def _run_and_score(
         period_dfs = run_baseline(baseline, cfg, prepared=prepared, bt_config=bt_config)
     else:
         period_dfs = run_config_periods(cfg, prepared=prepared, bt_config=bt_config)
+    exclude = set(holdout_names(cfg))
+    expected = {name for name, _, _ in build_periods(cfg)} - exclude
+    actual = period_dfs.keys() - exclude
+    if expected != actual:
+        raise IncompleteScore(f"Expected scored periods {sorted(expected)}, got {sorted(actual)}")
     return _score_candidate(
         period_dfs,
         dd_cap_percent=dd_cap_percent,
         initial_capital=bt_config.initial_capital,
-        score_exclude=holdout_names(cfg),
+        score_exclude=exclude,
+        bootstrap=bootstrap,
     )
 
 
@@ -495,6 +508,8 @@ def cmd_sweep(args: argparse.Namespace) -> int:
 
     dd_cap = float(sweep.get("dd_cap_percent", args.dd_cap))
     top_k = int(sweep.get("top_k", 10))
+    if top_k <= 0:
+        raise ValueError("top_k must be positive")
     initial_capital = _positive_number(sweep.get("initial_capital", 1000.0))
 
     grid: dict[str, list[Any]] = sweep.get("grid") or {}
@@ -536,7 +551,8 @@ def cmd_sweep(args: argparse.Namespace) -> int:
         # Validate mutated config (fail-fast on invalid candidates).
         try:
             cfg = validate_config_dict(cfg)
-        except ValidationError:
+        except ValidationError as exc:
+            log(f"Candidate {idx} skipped: {exc.errors()[0]['msg']}")
             skipped_invalid += 1
             continue
 
@@ -549,7 +565,18 @@ def cmd_sweep(args: argparse.Namespace) -> int:
             log(f"Loading data: {len(periods)} periods, {spec.warmup_days} days of warm-up...")
             cache[spec] = prepare_periods(cfg, periods)
 
-        score, _ = _run_and_score(cfg, cache[spec], initial_capital=initial_capital, dd_cap_percent=dd_cap)
+        try:
+            score, stats = _run_and_score(
+                cfg, cache[spec], initial_capital=initial_capital, dd_cap_percent=dd_cap, bootstrap=False
+            )
+        except IncompleteScore as exc:
+            log(f"Candidate {idx} skipped: {exc}")
+            skipped_invalid += 1
+            continue
+        detail = {}
+        if args.per_period:
+            columns = ["period", "pnl_percent", "maxdd_percent", "sharpe", "scored"]
+            detail["by_period"] = stats.loc[stats["period"] != "TOTAL", columns].to_dict(orient="records")
         results.append(
             (
                 score,
@@ -561,6 +588,7 @@ def cmd_sweep(args: argparse.Namespace) -> int:
                     "worst_maxdd": score.worst_maxdd,
                     "avg_sharpe": score.avg_sharpe,
                     "maxdd_violation": score.maxdd_violation,
+                    **detail,
                 },
             )
         )
@@ -569,13 +597,19 @@ def cmd_sweep(args: argparse.Namespace) -> int:
             log(f"{idx}/{len(combos)} done...")
 
     if skipped_invalid:
-        log(f"Skipped {skipped_invalid} invalid candidates (schema validation)")
+        log(f"Skipped {skipped_invalid} invalid candidates")
+    if not results:
+        raise ValueError("Sweep has no valid candidates")
 
     results.sort(key=lambda r: _rank_key(r[0]))  # stable: ties keep the candidate order
     topk = [row for _, row in results[:top_k]]
     run = _run_details(base_cfg, cache.values())
 
-    text = pd.DataFrame(topk).to_string(index=False) + "\n\n" + _details_line(run)
+    text = pd.DataFrame(topk).drop(columns="by_period", errors="ignore").to_string(index=False)
+    if args.per_period:
+        rows = [{"i": row["i"], **p} for row in topk for p in row["by_period"]]
+        text += "\n\n" + pd.DataFrame(rows).to_string(index=False)
+    text += "\n\n" + _details_line(run)
     payload = {
         "kind": "sweep",
         "sweep_path": str(args.sweep),
@@ -661,6 +695,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Output format (default: json)",
     )
     ap_sw.add_argument("--progress", default="", help="Print progress every N combos")
+    ap_sw.add_argument("--per-period", action="store_true", help="Include each finalist's return, drawdown and Sharpe by period")
     ap_sw.add_argument("--with-holdout", nargs="+", default=[], metavar="NAME", help=WITH_HOLDOUT_HELP)
     ap_sw.set_defaults(func=cmd_sweep)
 

@@ -28,7 +28,8 @@ intentional**; don't switch to %-of-equity sizing.
 - Run `./check.sh` before committing. Update the golden file (`python tests/regression/test_golden.py --update`)
   only for an intended behaviour change, and say which one in the commit message.
 
-Known issues: the config's `roots` is ignored (paths come from `paths.py`); missing data days pass silently.
+Backtests use the config's OHLC `roots` (relative to the repo). Check warnings for missing weekdays
+and intraday gaps. They can include market closures.
 
 ## Git
 - Commit straight to `main` (no branches), and only when the user asks.

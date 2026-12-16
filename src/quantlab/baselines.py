@@ -19,6 +19,7 @@ from typing import Callable
 
 import pandas as pd
 
+from .periods import check_period_names
 from .pipeline import Period, PreparedPeriod, backtest_config, prepare_periods, run_config_periods
 from .strategies import (
     BacktestConfig,
@@ -88,6 +89,7 @@ def run_baseline(
         return run_config_periods(cfg, prepared=prepared, bt_config=bt_config, strategy=strategy)
 
     # Buy & hold is sized on each period's first close (after the warm-up bars).
+    check_period_names(p.name for p in prepared)
     out: dict[str, pd.DataFrame] = {}
     for p in prepared:
         traded = p.prices[p.prices.index >= pd.Timestamp(p.start, tz="UTC")]

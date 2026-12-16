@@ -20,8 +20,9 @@ import numpy as np
 import pandas as pd
 
 from .data.loaders import load_dukascopy_ohlc
-from .paths import DATA_ROOTS, EVENT_CALENDAR
-from .periods import build_periods
+from .data.quality import check_alignment, check_bars, warn_on_gaps
+from .paths import DATA_ROOTS, EVENT_CALENDAR, WORKSPACE
+from .periods import build_periods, check_period_names
 from .strategies import BacktestConfig, StrategyBase, TrendStrategyWithGates
 from .time_filter import EventWindow, build_allow_mask_from_events, build_allow_mask_from_months, load_calendar_events
 
@@ -46,16 +47,21 @@ def load_period_data(
     need_corr: bool = False,
     corr_symbol: str = "XAGUSD",
     corr2_symbol: str = "EURUSD",
+    root_5m: Path = DATA_ROOTS["5m_ohlc"],
+    root_15m: Path = DATA_ROOTS["15m_ohlc"],
 ) -> dict[str, Any]:
     """Load all data needed for a period.
 
     Returns:
         dict with keys: prices, bars_5m, bars_15m (optional), prices_xag, prices_eur
     """
-    root_5m = DATA_ROOTS["5m_ohlc"]
-    root_15m = DATA_ROOTS["15m_ohlc"]
+    def load_5m(ticker: str) -> pd.DataFrame:
+        bars = load_dukascopy_ohlc(symbol=ticker, start=start, end=end, root=root_5m)
+        check_bars(bars, ticker, 5, start, end)
+        warn_on_gaps(bars.index, ticker, start, end)
+        return bars
 
-    bars_5m = load_dukascopy_ohlc(symbol=symbol, start=start, end=end, root=root_5m)
+    bars_5m = load_5m(symbol)
     prices = bars_5m["close"].astype(float)
 
     data = {
@@ -65,14 +71,13 @@ def load_period_data(
 
     if need_htf:
         bars_15m = load_dukascopy_ohlc(symbol=symbol, start=start, end=end, root=root_15m)
+        check_bars(bars_15m, symbol, 15, start, end)
+        check_alignment(bars_5m, bars_15m, symbol)
         data["bars_15m"] = bars_15m
 
     if need_corr:
-        xag = load_dukascopy_ohlc(symbol=corr_symbol, start=start, end=end, root=root_5m)
-        data["prices_xag"] = xag["close"].astype(float)
-
-        eur = load_dukascopy_ohlc(symbol=corr2_symbol, start=start, end=end, root=root_5m)
-        data["prices_eur"] = eur["close"].astype(float)
+        data["prices_xag"] = load_5m(corr_symbol)["close"].astype(float)
+        data["prices_eur"] = load_5m(corr2_symbol)["close"].astype(float)
 
     return data
 
@@ -115,6 +120,8 @@ class DataSpec:
     need_corr: bool
     corr_symbol: str
     corr2_symbol: str
+    root_5m: Path
+    root_15m: Path
 
 
 def data_spec(
@@ -127,6 +134,7 @@ def data_spec(
     """The data a run of `cfg` (or of `strategy` on its periods) needs (defaults as in `prepare_periods`)."""
     if warmup_days is None:
         warmup_days = int((cfg.get("periods", {}) or {}).get("warmup_days", 0) or 0)
+    roots = cfg.get("roots") or {}
     return DataSpec(
         periods=tuple(build_periods(cfg) if periods is None else periods),
         warmup_days=int(warmup_days),
@@ -134,6 +142,8 @@ def data_spec(
         **data_needs(cfg, strategy),
         corr_symbol=cfg.get("corr_symbol", "XAGUSD"),
         corr2_symbol=cfg.get("corr2_symbol", "EURUSD"),
+        root_5m=(WORKSPACE / (roots.get("root_5m_ohlc") or DATA_ROOTS["5m_ohlc"])).resolve(),
+        root_15m=(WORKSPACE / (roots.get("root_15m_ohlc") or DATA_ROOTS["15m_ohlc"])).resolve(),
     )
 
 
@@ -165,7 +175,11 @@ def prepare_periods(
             need_corr=spec.need_corr,
             corr_symbol=spec.corr_symbol,
             corr2_symbol=spec.corr2_symbol,
+            root_5m=spec.root_5m,
+            root_15m=spec.root_15m,
         )
+        if data["prices"].empty or data["prices"].index[-1] <= pd.Timestamp(start, tz="UTC"):
+            raise ValueError(f"{name}: no {symbol} bars in evaluation period {start}..{end}")
         # Guard: the data may not reach back far enough (e.g. the dataset starts on the
         # first period's start). Run with whatever warm-up exists, and say so.
         first_day = data["prices"].index[0].date()
@@ -330,6 +344,7 @@ def run_config_periods(
     """
     if prepared is None:
         prepared = prepare_periods(cfg, periods, strategy=strategy)
+    check_period_names(p.name for p in prepared)
     if bt_config is None:
         bt_config = backtest_config(cfg)
 

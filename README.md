@@ -130,7 +130,15 @@ quantlab-rnd run --config src/quantlab/configs/trend_based/current.yaml --baseli
 
 # Sweeps: a base config plus a grid of dotted keys (file format: quantlab-rnd sweep --help)
 quantlab-rnd sweep --sweep my_sweep.yaml
+quantlab-rnd sweep --sweep my_sweep.yaml --per-period   # add a breakdown for each top candidate
 ```
+
+With `--per-period`, each `topk` row includes `by_period` with return, drawdown, Sharpe and whether the
+period was scored. Add `--format text` for a second table keyed by candidate number. Sweeps skip bootstrap
+confidence intervals. Use `run` for those on a finalist.
+
+Period names must be unique, and `TOTAL` is reserved. A missing scored period or empty or non-finite
+equity invalidates the score. Sweeps count invalid candidates in `skipped_invalid` and fail if none remain.
 
 Output records the commit and the fingerprints of the config, the price data and the calendar and rates, so a number can be traced back to what produced it.
 
@@ -153,6 +161,11 @@ python -m quantlab.data.validate                                           # che
 | `dukascopy_raw/` | Download cache |
 | `econ_calendar/`, `rates/` | The FOMC calendar (kept by hand) and the fed funds rate (from FRED); see their READMEs |
 
+Backtests check data once per load, including the warm-up. Invalid OHLC, duplicate or off-grid closes,
+disagreement between loaded 5m and 15m bars, and periods with only warm-up data stop the run.
+Weekdays without bars (including possible holidays) and gaps within a session produce warnings in the
+terminal. The gap check splits sessions at 18:00 New York time. It never fills missing bars.
+
 `--source ticks` downloads tick data instead: 24 requests per day instead of 2, but it reaches today.
 It also writes `dukascopy_1s/` and 5m/15m quote snapshots (`dukascopy_5m/`, `dukascopy_15m/`: bid, ask,
 mid, spread), which the backtests don't read.
@@ -166,6 +179,8 @@ A stamp is never edited; a changed strategy becomes the next version, and `tests
 - `pipeline:` the gates, applied in list order ([GATES.md](GATES.md)).
 - `costs:` IC Markets Raw Spread for XAUUSD: commission $7 per lot round turn, spread $0.08/oz, overnight swap on longs at fed funds + 1.10% a year (`swap.enabled: false` turns it off). A decision fills at the mid price at the next bar's close, with no extra slippage.
 - `periods.warmup_days: 21` warms up the indicators before each period; trading starts at the period start.
+- `roots.root_5m_ohlc` and `roots.root_15m_ohlc` select the backtest data folders. Relative paths start at
+  the repository root. Sweeps cache different folders separately.
 
 Check a config: `python -m quantlab.configs.schema <file.yaml>`
 
@@ -235,3 +250,4 @@ Python 3.12+. Dependencies are declared in `pyproject.toml` (extras: `dev` for p
 ## Repo history
 - **February 2026:** GPT-5.2 + OpenClaw (its research is in `archive/2026-02/`)
 - **November 2026:** Opus 5.5 + Claude Code (see [JOURNAL.md](JOURNAL.md))
+- **December 2026:** Codex (“6.3 Astra”) joined the project to work on data quality, scoring and parameter sweeps.

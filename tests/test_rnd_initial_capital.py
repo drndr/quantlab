@@ -17,6 +17,7 @@ from quantlab.pipeline import PreparedPeriod
 CFG = {
     "periods": {
         "mode": "three_block",
+        "score_exclude": ["B", "C"],  # the synthetic loader supplies only A
         "three_block": {
             "p1": {"name": "A", "start": "2024-01-01", "end": "2024-01-31"},
             "p2": {"name": "B", "start": "2024-02-01", "end": "2024-02-29"},

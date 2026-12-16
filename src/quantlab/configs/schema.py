@@ -342,9 +342,9 @@ class QuantlabConfig(_ForbidExtra):
 
     @model_validator(mode="after")
     def _check_periods(self) -> "QuantlabConfig":
-        # three_block mode requires blocks
-        if self.periods.mode == "three_block" and self.periods.three_block is None:
-            raise ValueError("periods.three_block must be provided when periods.mode=three_block")
+        from quantlab.periods import configured_periods
+
+        configured_periods({"periods": self.periods.model_dump()})
         return self
 
 

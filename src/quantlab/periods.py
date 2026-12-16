@@ -13,6 +13,7 @@ We intentionally keep this small and dependency-free.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Iterable
 from typing import Any
 
 
@@ -38,6 +39,26 @@ def holdout_names(cfg: dict[str, Any] | None) -> list[str]:
     return [name for name, _, _ in _holdout_blocks(cfg)] + list((cfg or {}).get("periods", {}).get("score_exclude") or [])
 
 
+def check_period_names(names: Iterable[str]) -> None:
+    """Period names key the results dictionary and TOTAL labels its summary row."""
+    seen = set()
+    for name in names:
+        if not name.strip() or name == "TOTAL":
+            raise ValueError(f"Invalid period name {name!r}: use a nonempty name other than TOTAL")
+        if name in seen:
+            raise ValueError(f"Duplicate period name {name!r}")
+        seen.add(name)
+
+
+def configured_periods(cfg: dict[str, Any] | None) -> list[tuple[str, dt.date, dt.date]]:
+    periods = _mode_periods(cfg) + _holdout_blocks(cfg)
+    check_period_names(name for name, _, _ in periods)
+    for name, start, end in periods:
+        if start > end:
+            raise ValueError(f"Period {name!r} starts after it ends ({start}..{end})")
+    return periods
+
+
 def build_periods(cfg: dict[str, Any] | None) -> list[tuple[str, dt.date, dt.date]]:
     """Build periods list (name, start, end).
 
@@ -49,8 +70,7 @@ def build_periods(cfg: dict[str, Any] | None) -> list[tuple[str, dt.date, dt.dat
       holdout block or a score_exclude period) raises.
     - Order: by date; three_block puts the holdouts last (2020-2022, 2023-2025, 2019, 2026).
     """
-    periods, never_scored = _mode_periods(cfg), set(holdout_names(cfg))
-    periods = periods + _holdout_blocks(cfg)
+    periods, never_scored = configured_periods(cfg), set(holdout_names(cfg))
     hidden = [p for p in periods if p[0] in never_scored]
     for name, start, end in periods:
         if name in never_scored:
