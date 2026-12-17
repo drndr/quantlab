@@ -206,6 +206,8 @@ The Explorer opens on the latest saved tuning period's equity curve. Hover or us
 keys to inspect equity and drawdown. **Yearly return** and **Yearly DD** show all years
 from the robustness report and highlight the selected period. Purple stripes mark holdouts
 in the period selector and yearly charts. Holdouts stay out of tuning and scoring.
+**Compare** shows two saved strategies side by side, with overlaid equity curves and paired
+yearly bars. Each curve shows its own sample times. **Run backtest** runs only the first strategy.
 
 Full reports include holdouts. To refresh them, select **Run backtest**, choose a report and confirm.
 Each performance run saves a matching `*.curves.json` next to the HTML with previews for

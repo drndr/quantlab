@@ -30,6 +30,15 @@
           <select id="strategy" name="strategy" aria-label="Strategy" form="backtest-form">$options</select>
           <svg aria-hidden="true"><use href="#down"/></svg>
         </div>
+        <button id="compare">Compare</button>
+        <div class="actions" id="pair" hidden>
+          <span>vs</span>
+          <div class="select">
+            <select id="peer" aria-label="Compare with"></select>
+            <svg aria-hidden="true"><use href="#down"/></svg>
+          </div>
+          <button id="remove" aria-label="End comparison" title="End comparison"><svg aria-hidden="true"><path d="M4 4 14 14M4 14 14 4"/></svg></button>
+        </div>
         <button class="primary" id="open"><svg aria-hidden="true"><use href="#play"/></svg>Run backtest</button>
       </div>
     </div>
@@ -51,6 +60,10 @@
             <div><dt>Trades</dt><dd id="trades"></dd></div>
           </dl>
         </div>
+        <table id="comparison" aria-label="Performance comparison" aria-live="polite" hidden>
+          <thead><tr><th>Metric</th><th></th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
         <p id="no-performance" class="empty" hidden>No matching performance report.</p>
       </section>
       <section>
@@ -62,6 +75,7 @@
             <button value="Max DD" aria-pressed="false">Yearly DD</button>
           </div>
         </div>
+        <div id="series" hidden><span></span><span></span></div>
         <div id="chart" aria-live="polite"></div>
       </section>
     </div>

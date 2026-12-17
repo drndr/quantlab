@@ -6,6 +6,7 @@
   --line: #303238;
   --muted: #9da3b0;
   --gold: #efbd67;
+  --blue: #82baff;
   --green: #64d7ac;
   --red: #ff8984;
   --holdout: #c1aeff;
@@ -46,13 +47,18 @@ h2 { font-size:17px; letter-spacing:-.35px; font-weight:600 }
 .actions { gap:12px; min-width:0 }
 .select { position:relative; min-width:0 }
 .select svg { position:absolute; right:12px; top:calc(50% - 9px); pointer-events:none; color:var(--muted) }
-select, .primary, .result-link, #cancel {
+select, .primary, .result-link, #cancel, #compare {
   border-radius:8px; height:40px; padding:0 16px; font-weight:600;
   white-space:nowrap; border:1px solid #3a3d45;
 }
 select { appearance:none; padding:0 38px 0 14px; width:100%; text-overflow:ellipsis; background:var(--surface); font-weight:500 }
-#strategy { width:235px; max-width:100% }
-select:hover,#cancel:hover { border-color:#686d77 }
+#strategy,#peer { width:235px; max-width:100% }
+select:hover,#cancel:hover,#compare:hover { border-color:#686d77 }
+#compare { background:var(--surface) }
+#pair { color:var(--muted) }
+#peer { color:var(--blue) }
+#remove { width:28px; height:36px }
+#remove:hover { color:white }
 .primary,.result-link { color:#21190e; background:var(--gold); border-color:transparent }
 .primary:hover,.result-link:hover { background:#ffcf80 }
 .primary svg { width:16px; height:16px; stroke-width:1.9 }
@@ -85,7 +91,7 @@ dd { font-size:21px; font-weight:550; letter-spacing:-.5px }
 .column span { position:absolute; top:calc(100% + 11px); color:#bec2cb; font-size:12px }
 .in-period { background:#efbd670a; box-shadow:inset 0 -2px var(--gold) }
 .in-period span { color:var(--gold); font-weight:650 }
-.plot:has(.in-period) .column:not(.in-period,.holdout) .bar-value { background:#505560; color:#adb3bf }
+.plot:not(.paired):has(.in-period) .column:not(.in-period,.holdout) .bar-value { background:#505560; color:#adb3bf }
 .bar-value { position:absolute; width:56%; max-width:58px; border-radius:5px 5px 0 0;
   min-height:2px; background:linear-gradient(#f3c574, #b88842); color:var(--gold) }
 .bar-value.negative { background:linear-gradient(#bc615e, var(--red)); border-radius:0 0 5px 5px; color:var(--red) }
@@ -105,6 +111,31 @@ th:last-child { text-align:right }
 .pick { font-weight:500; text-align:left; overflow-wrap:anywhere; justify-content:flex-start }
 .selected { background:#edb45809; box-shadow:inset 3px 0 var(--gold) }
 .selected .pick { color:var(--gold) }
+.compared { background:#82baff09; box-shadow:inset 3px 0 var(--blue) }
+.compared .pick { color:var(--blue) }
+#comparison { table-layout:fixed; margin-top:14px }
+#comparison :is(td,th) { padding:7px 0; text-align:right; font-size:14px; font-weight:550 }
+#comparison th { background:none; border:none; font-size:12px; overflow-wrap:anywhere; vertical-align:bottom }
+#comparison :is(td,th):first-child { color:var(--muted); font-weight:400; text-align:left; font-size:13px }
+#comparison .better { color:var(--green) }
+#series { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:10px; font-size:12px; overflow-wrap:anywhere }
+#series span::before { content:""; display:inline-block; width:15px; border-top:3px solid; margin:0 6px 3px 0 }
+#series span:last-child::before { border-top-style:dashed }
+#comparison th:nth-child(2),#series span:first-child,.curve:has(polyline + polyline),.tip:has(div + div) { color:var(--gold) }
+#comparison th:last-child,#series span:last-child,.guide + .guide,.tip div + div { color:var(--blue) }
+.curve polyline + polyline { stroke:var(--blue); stroke-dasharray:6 3 }
+.tip div + div { margin-top:5px }
+.paired { margin-top:58px }
+.paired .column { min-width:30px }
+.paired .column .bar-value { width:33%; left:15%; background:var(--gold) }
+.paired .column .bar-value:last-of-type { left:52%; background:var(--blue) }
+.paired .column.holdout .bar-value {
+  background-image:repeating-linear-gradient(135deg,#634999bb 0 2px,transparent 2px 6px);
+  outline:1px solid var(--holdout)
+}
+.paired .column:not(.in-period) .bar-value { opacity:.58 }
+.paired b { position:absolute; top:-45px; font-size:11px; color:var(--gold); font-weight:550; white-space:nowrap }
+.paired b:last-child { top:-27px; color:var(--blue) }
 .kind { padding:3px 8px; border-radius:5px; font-size:12px; color:#bbc0ca; background:#2a2d34 }
 .working { color:#edc27a; background:#fdbc4915 }
 .frozen { color:#b2bffa; background:#8d9ef41a }
@@ -128,6 +159,7 @@ dialog select { background:var(--bg) }
 pre { background:var(--bg); padding:10px; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:130px; overflow:auto }
 dialog .actions { justify-content:flex-end; margin-top:22px }
 @media (max-width:1050px) {
+  .toolbar:has(#pair:not([hidden])) { flex-wrap:wrap }
   .overview section, td, th { padding-inline:16px }
   .switch button { padding-inline:8px }
   .links { gap:12px }
@@ -148,18 +180,26 @@ dialog .actions { justify-content:flex-end; margin-top:22px }
   .toolbar { margin-bottom:16px }
   .toolbar .actions { width:100%; gap:8px }
   .toolbar .select { flex:1 }
-  #strategy { width:100% }
+  #strategy,#peer { width:100% }
+  .toolbar .actions:has(> #pair:not([hidden])) { display:grid; grid-template-columns:1fr auto }
+  #pair { grid-row:2; grid-column:1/-1 }
   .primary { padding-inline:12px }
   .library .heading { padding:15px 16px }
-  table, tbody { display:block }
-  thead { display:none }
-  tr { display:grid; grid-template-columns:1fr auto; border-top:1px solid var(--line); padding:14px 16px; gap:5px }
-  td { padding:0; border:0 }
-  td:nth-child(2) { text-align:right }
-  td:nth-child(n+3), td:only-child { grid-column:1/-1 }
+  .library :is(table,tbody) { display:block }
+  .library thead { display:none }
+  .library tr { display:grid; grid-template-columns:1fr auto; border-top:1px solid var(--line); padding:14px 16px; gap:5px }
+  .library td { padding:0; border:0 }
+  .library td:nth-child(2) { text-align:right }
+  .library td:nth-child(n+3), .library td:only-child { grid-column:1/-1 }
   .links { justify-content:flex-start; margin-top:7px; gap:16px; flex-wrap:wrap }
 }
 @media (max-width:540px) {
+  .paired b { font-size:9px; letter-spacing:-.3px }
+  #compare { padding-inline:10px }
+  .toolbar .actions:has(> #compare:not([hidden])) { display:grid; grid-template-columns:1fr 1fr }
+  .toolbar .actions:has(> #compare:not([hidden])) > .select { grid-column:1/-1 }
+  #comparison :is(td,th):first-child { font-size:12px; width:37% }
+  #comparison th { font-size:11px }
   #metrics { display:block }
   .return { margin:18px 0 }
   dl { border-top:1px solid var(--line) }
@@ -182,6 +222,7 @@ dialog .actions { justify-content:flex-end; margin-top:22px }
   .links a { font-size:12px }
 }
 @media (max-width:370px) {
+  .paired b { transform:scaleX(.86) }
   .wrap { width:95% }
   .overview section { padding-inline:10px }
   .plot { margin-left:36px }
