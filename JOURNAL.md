@@ -73,7 +73,7 @@ The strategy's rules and parameters are February's; these corrections moved its 
 ---
 
 ## 2026-12-16 · Are the extra losses at 23 and 27 closes concentrated?
-*Author: Codex*
+*Author: Astra 6.3*
 
 Compared each setting with 25 over its own worst 2020–22 decline. Grouped overlapping trades
 until both runs were flat. At 23, 25 of 26 trades taken only by 23 lost money across 14 entry
@@ -87,7 +87,7 @@ Removing the five best and five worst groups left gaps of −$104.79 at 23 and �
 - Check the windows with `quantlab-rnd drawdown --config src/quantlab/configs/research/trend_based_gates_v1.yaml --set pipeline.1.params.min_closes=23 --top 1 --format text`. Repeat with `27`.
 
 ## 2026-12-16 · Why does the early drawdown deepen at 23 closes?
-*Author: Codex*
+*Author: Astra 6.3*
 
 At `sep_k=0.07`, both settings peaked on 2020-08-18 at 13:45 UTC and bottomed on 2022-02-04
 at 21:45 UTC. With 25 closes the account lost $260.23 (−17.13%) over 231 trades. With 23 it
@@ -103,7 +103,7 @@ gaps across the two periods, which may include market closures.
 - Rerun: `quantlab-rnd drawdown --config src/quantlab/configs/research/trend_based_gates_v1.yaml --set pipeline.1.params.min_closes=23 --top 1 --format text`
 
 ## 2026-12-16 · How sensitive is v1 to nearby filter settings?
-*Author: Codex (Astra 6.3)*
+*Author: Astra 6.3*
 
 Tested all 25 pairs of `ema_sep.sep_k` (0.03 to 0.11 in steps of 0.02) and `nochop.min_closes`
 (21 to 29 in steps of 2), including v1 (0.07, 25). Repeated with $0.10/oz extra per side.

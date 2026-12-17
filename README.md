@@ -1,15 +1,10 @@
-# Quantlab - Trading Strategy R&D
+# Quantlab – Trading Strategy R&D
 
-Quantlab is a modular trading-strategy development and backtesting framework with a unified execution engine and a config-driven gate pipeline.
-It includes a WebUI runner for HTML reports and an agent-friendly `quantlab.rnd` CLI.
+Quantlab tests trading strategies through a research CLI and a browser-based Explorer.
+Both use the same backtest engine. The current strategy follows trends in gold (XAUUSD)
+on 5-minute bars, with configurable filters, position sizing and exits.
 
 ## Architecture
-
-- **Single backtest engine** — `engine/backtest.py` handles all position accounting, margin, and PnL computation
-- **One run path** — `pipeline.py` runs each period the same way for the CLI, the explorer and the tests, so their numbers can't disagree
-- **Composable gates** — Strategy behavior is assembled from small, testable gate classes
-- **Config-as-truth** — YAML configs define the full pipeline; no hidden logic in code
-- **Agent-friendly CLI** — `quantlab.rnd` outputs JSON, designed for automated R&D loops
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 320, "nodeSpacing": 30, "rankSpacing": 26, "subGraphTitleMargin": {"top": 8, "bottom": 14}}}}%%
@@ -50,232 +45,138 @@ flowchart TB
     style STRAT fill:transparent,stroke:#94a3b8,stroke-width:1px,stroke-dasharray:6 4
 ```
 
-In the code: `pipeline.py` runs all of this, the same way for both tools · `strategies/` holds the signals and the
-gates · `engine/` fills the trades and charges the costs.
-
-`tests/` check the signal, the gates and the engine: unit tests plus a golden regression that compares positions and equity bar by bar.
-
-Docs: [GATES.md](GATES.md) (what each gate does) · [JOURNAL.md](JOURNAL.md) (research log: results, decisions, holdout use) · [AGENTS.md](AGENTS.md) (rules for agents working here).
-
-## File Structure
-
-```
-<repo>/
-├── src/quantlab/                # Python package (code + configs)
-│   ├── engine/                  # Backtest engine + metrics + trade extraction
-│   │   ├── backtest.py          # Core loop (python + optional numba)
-│   │   ├── metrics.py           # Equity-curve metrics: Sharpe, max-DD, exposure
-│   │   └── trades.py            # Trade log, ledger, trade stats (trade_summary)
-│   ├── strategies/              # Strategy classes + gates
-│   │   ├── base.py              # StrategyBase, BacktestResult, BacktestConfig
-│   │   ├── buy_and_hold.py
-│   │   ├── mean_reversion.py
-│   │   ├── trend_following.py   # TrendStrategy, TrendStrategyWithGates
-│   │   └── gates/               # Composable gate implementations
-│   ├── time_filter/             # Time-blocking infra (event calendar + month blocks)
-│   ├── data/                    # Data code (the datasets live in <repo>/data/)
-│   │   ├── dukascopy.py         # Dukascopy download: ticks (1s/1m) or minute candles (1m)
-│   │   ├── resampling.py        # 5m/15m mid + OHLC
-│   │   ├── download.py          # CLI: download + resample (--source candles|ticks)
-│   │   ├── loaders.py           # OHLC parquet loader used by backtests
-│   │   └── validate.py          # CLI: check integrity
-│   ├── configs/
-│   │   ├── schema.py            # Pydantic validation for canonical config
-│   │   ├── sweeps/              # Reproducible parameter studies (YAML)
-│   │   └── research/
-│   │       ├── current.yaml     # Editable working config
-│   │       └── trend_based_gates_v1.yaml  # Frozen research stamp
-│   ├── reporting/               # Report generation (HTML)
-│   ├── webui/                   # Browser interface
-│   ├── rnd.py                   # Low-token CLI runner (agent-friendly)
-│   ├── baselines.py             # Buy & hold, MA crossover, mean reversion
-│   ├── pipeline.py              # Shared run pipeline: data -> time filter -> strategy -> engine
-│   └── periods.py / paths.py    # Period building, repo + data paths
-├── data/                        # Datasets (not tracked) + econ_calendar and rates inputs (tracked)
-├── reports/                     # Explorer HTML reports and raw CLI results
-├── tests/                       # Unit tests + regression (golden series)
-├── archive/2026-02/             # February's research (GPT-5.2 + OpenClaw), kept as is
-├── README.md · GATES.md · JOURNAL.md · AGENTS.md (+ CLAUDE.md → AGENTS.md)
-├── pyproject.toml               # Dependencies, commands, pytest config
-└── check.sh                     # Unit + regression checks (one command)
-```
+[Gate definitions](GATES.md) · [Research journal](JOURNAL.md) · [Agent instructions](AGENTS.md)
 
 ## Quick Start
 
-### Setup (once)
+### Setup
+
+Use Python 3.12+ and run commands from the repository root.
+
 ```bash
 python -m venv .venv
-.venv/bin/pip install -e ".[dev]"     # Windows: .venv\Scripts\pip install -e ".[dev]"
-                                      # add ",fast" for the numba-accelerated engine
+source .venv/bin/activate          # PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"  # Use ".[dev,fast]" for Numba acceleration
 ```
 
-Then activate the venv (`source .venv/bin/activate`, Windows: `.venv\Scripts\activate`) and run everything from the repo root.
+### Explorer
 
-### Explorer (web UI)
 ```bash
-quantlab-ui --port 8080      # then open http://localhost:8080
+quantlab-ui --port 8080
 ```
 
-### CLI R&D loop (agent-friendly)
-```bash
-# JSON by default; use --format text for humans.
+Open [localhost:8080](http://localhost:8080) to browse and compare saved reports.
+You only need to [download price data](#data) to run new backtests.
 
-# Single scoring run (canonical config)
+### CLI R&D loop
+
+Tune on **2020–22 and 2023–25**, giving more weight to 2023–25. The CLI skips the
+**2019 and 2026 holdouts** by default. Reserve `--with-holdout NAME` for a final check
+of a frozen candidate and record the run in [JOURNAL.md](JOURNAL.md).
+
+```bash
+# Score the working strategy and compare it with a baseline
 quantlab-rnd run --config src/quantlab/configs/research/current.yaml
-
-# A baseline on that config's periods and costs (buy_and_hold | ma_crossover | mean_reversion)
 quantlab-rnd run --config src/quantlab/configs/research/current.yaml --baseline ma_crossover
 
-# Deepest drawdowns per tuning period. Add --set to compare one variant on both runs' windows.
+# Attribute drawdowns to trading P&L, commission, spread and swap
 quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --top 3 --format text
+
+# Compare a variant over both runs' worst drawdown windows
 quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --set pipeline.1.params.min_closes=23 --top 1 --format text
 
-# Holdouts (2019: periods.holdout, 2026: periods.score_exclude) are not run while tuning; the WebUI shows them.
-# Add --with-holdout NAME (e.g. --with-holdout 2026) only for the final check of a frozen candidate.
-
-# Sweeps: a base config plus a grid of dotted keys (file format: quantlab-rnd sweep --help)
-quantlab-rnd sweep --sweep my_sweep.yaml
-quantlab-rnd sweep --sweep my_sweep.yaml --per-period   # add a breakdown for each top candidate
-
-# Test settings near v1 at normal and stressed spreads (tuning periods only)
+# Test nearby v1 settings at normal and stressed spreads
 quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
 ```
 
-`drawdown` splits each peak-to-trough equity change into gross P&L, commission, spread and swap.
-It counts trades active in that window, including positions carried in. Exposure and average units
-are measured over all bar intervals. Open episodes run to the last bar for duration only.
-Repeat `--set` to change several strategy or cost settings in one variant. Deltas are variant minus base.
-
-With `--per-period`, each `topk` row includes `by_period` with return, drawdown, Sharpe and whether the
-period was scored. Add `--format text` for a second table keyed by candidate number. Sweeps skip bootstrap
-confidence intervals. Use `run` for those on a finalist.
-
-Period names must be unique, and `TOTAL` is reserved. A missing scored period or empty or non-finite
-equity invalidates the score. Grid and sample sweeps count invalid candidates in `skipped_invalid` and fail if none remain.
-
-The [v1 neighbourhood sweep](src/quantlab/configs/sweeps/v1_neighbourhood.yaml) uses `step` and `radius` to test nearby values and stops on any invalid point.
-Text shows the median and how many settings pass the drawdown cap per period and scenario. JSON includes every point.
-
-Output records the commit and the fingerprints of the config, the price data and the calendar and rates, so a number can be traced back to what produced it.
-
-Results and decisions go into [JOURNAL.md](JOURNAL.md).
-
-## Data
-
-`data/` is not tracked except `econ_calendar/` and `rates/`; rebuild the rest with the downloader:
-
-```bash
-quantlab-download --symbols XAUUSD --start 2020-01-01 --end 2020-12-31   # a period
-quantlab-download --symbols XAUUSD --days 3                               # catch up (to yesterday)
-python -m quantlab.data.validate                                           # check for missing days
-```
-
-| Folder | Contents |
-|---|---|
-| `dukascopy_5m_ohlc/`, `dukascopy_15m_ohlc/` | What the backtests read: open, high, low, close of the mid price; one file per symbol and day; each bar stamped at its close |
-| `dukascopy_1m/` | The 1-minute bars those are built from |
-| `dukascopy_raw/` | Download cache |
-| `econ_calendar/`, `rates/` | The FOMC calendar (kept by hand) and the fed funds rate (from FRED); see their READMEs |
-
-Backtests check data once per load, including the warm-up. Invalid OHLC, duplicate or off-grid closes,
-disagreement between loaded 5m and 15m bars, and periods with only warm-up data stop the run.
-Weekdays without bars (including possible holidays) and gaps within a session produce warnings in the
-terminal. The gap check splits sessions at 18:00 New York time. It never fills missing bars.
-
-`--source ticks` downloads tick data instead: 24 requests per day instead of 2, but it reaches today.
-It also writes `dukascopy_1s/` and 5m/15m quote snapshots (`dukascopy_5m/`, `dukascopy_15m/`: bid, ask,
-mid, spread), which the backtests don't read.
+The CLI returns JSON by default. Use `--format text` for a summary. For custom sweeps, see
+`quantlab-rnd sweep --help` and the [v1 example](src/quantlab/configs/sweeps/v1_neighbourhood.yaml).
+Record results and decisions in the research journal.
 
 ## Configuration
 
-Edit [current.yaml](src/quantlab/configs/research/current.yaml) for research. The explorer and `quantlab-rnd` both read it and reject unknown keys.
-The other YAML files in `configs/research/` are frozen copies with results in the header.
-Save each new version as a separate stamp and pin its hash in `tests/test_research_configs.py`.
+Edit [current.yaml](src/quantlab/configs/research/current.yaml) for research. The other
+YAML files in [configs/research](src/quantlab/configs/research/) are frozen versions.
 
-- `pipeline:` the gates, applied in list order ([GATES.md](GATES.md)).
-- `costs:` IC Markets Raw Spread for XAUUSD: commission $7 per lot round turn, spread $0.08/oz, overnight swap on longs at fed funds + 1.10% a year (`swap.enabled: false` turns it off). A decision fills at the mid price at the next bar's close, with no extra slippage.
-- `periods.warmup_days: 21` warms up the indicators before each period; trading starts at the period start.
-- `roots.root_5m_ohlc` and `roots.root_15m_ohlc` select the backtest data folders. Relative paths start at
-  the repository root. Sweeps cache different folders separately.
+- `pipeline` applies [gates](GATES.md) in order. The current strategy trades 1 or 2 oz from a $1,000 starting balance.
+- `periods` sets the evaluation dates and a 21-day indicator warm-up. Trading starts after warm-up.
+- `costs` sets round-trip commission at $7 per lot and spread at 8 cents/oz.
+  Overnight financing uses the annual fed funds rate plus 1.10 percentage points.
+- `roots` points to the 5m and 15m OHLC folders relative to the repository root.
 
-Check a config: `python -m quantlab.configs.schema <file.yaml>`
+Decisions at a bar's close fill at the next bar's closing mid price, with no extra slippage.
+
+```bash
+python -m quantlab.configs.schema src/quantlab/configs/research/current.yaml
+```
+
+## Data
+
+The repository includes the [FOMC calendar](data/econ_calendar/README.md) and
+[interest rates](data/rates/README.md). Download Dukascopy prices locally.
+
+```bash
+# Both tuning periods, including warm-up
+quantlab-download --symbols XAUUSD --start 2019-12-01 --end 2025-12-31
+
+# Download the last three complete days and check coverage
+quantlab-download --symbols XAUUSD --days 3
+python -m quantlab.data.validate
+```
+
+For a full Explorer run, download from 2019-01-01 through the latest available day.
+Backtests read 5m and 15m midpoint OHLC bars. The loader rejects invalid bars and
+warns about missing weekdays and intraday gaps, which can include market closures.
 
 ## Reports
 
-The Explorer opens on the latest saved tuning period's equity curve. Hover or use the arrow
-keys to inspect equity and drawdown. **Yearly return** and **Yearly DD** show all years
-from the robustness report and highlight the selected period. Purple stripes mark holdouts
-in the period selector and yearly charts. Holdouts stay out of tuning and scoring.
-**Compare** shows two saved strategies side by side, with overlaid equity curves and paired
-yearly bars. Each curve shows its own sample times. **Run backtest** runs only the first strategy.
+**Compare** overlays two saved equity curves and pairs their yearly bars. Each curve
+shows its own sample times. **Run backtest** refreshes only the first strategy and
+includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
 
-Full reports include holdouts. To refresh them, select **Run backtest**, choose a report and confirm.
-Each performance run saves a matching `*.curves.json` next to the HTML with previews for
-every period. Drawdown is measured on the full equity series before sampling.
+- **Equity** shows period metrics and interactive curves. Drawdowns use the full equity series.
+- **Trades** breaks down returns by holding duration and entry month, with each period's largest gains and losses.
+- **Robustness** compares independent yearly runs, shows monthly contributions to each year's return and checks how much profit depends on the biggest gains.
 
-```
-reports/
-├── baselines/
-│   ├── buy_and_hold.html                  Performance
-│   ├── buy_and_hold_trades.html           Trade breakdown
-│   ├── buy_and_hold_robustness.html       Robustness
-│   ├── ma_crossover*.html                 (same three)
-│   └── mean_reversion*.html               (same three)
-└── research/
-    ├── current*.html                      Working config (same three)
-    ├── trend_based_gates_v1*.html         Stamped config (same three)
-    └── raw/v1_neighbourhood.json          CLI sensitivity study
-```
+### Baselines
 
-The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'s periods and warm-up:
+The [baselines](src/quantlab/baselines.py) use the working config's periods and warm-up.
 
 | Baseline | Rule | Size | Costs |
 |---|---|---|---|
-| Buy & hold | bought at each period's second bar (one bar after the first close, like every trade) and held | ~100% of capital, no leverage | none: it's gold's price |
-| MA crossover | long while EMA 30 > EMA 110 (5m): the strategy's base signal without its gates | 1 oz | the config's |
-| Mean reversion | long when the 5m close is 1 standard deviation below its 50-bar mean, flat back at the mean | 1 oz | the config's |
+| Buy & hold | Buy at the second bar's close and hold for the period | ~100% of capital, unlevered | None |
+| MA crossover | Long while the 5m EMA 30 is above the EMA 110 | 1 oz | Configured |
+| Mean reversion | Buy one standard deviation below the 50-bar mean and exit at the mean | 1 oz | Configured |
 
-- **Equity** compares periods in a sortable table with interactive curves that work offline.
-  Expand **Execution costs** for the assumptions.
-- **Trades** shows the return distribution, holding duration and entry month. Expand a period
-  for its largest gains and losses. Each performance run also writes this report.
-- **Robustness** compares independent yearly runs with buy & hold. Monthly equity changes
-  use each year's starting capital so they add up to its return. The concentration checks
-  show how much remains after removing the biggest gains from the tuning years.
-- Every report shows the costs it ran with. Holdouts are shown by period, and left out of the header totals and the pooled month and duration tables.
-- The strategy reports compare with buy & hold ("vs B&H"), which is gold's price.
+## File Structure
+
+```text
+src/quantlab/
+├── configs/         Working strategy, frozen versions and sweeps
+├── data/            Download, resampling and validation
+├── strategies/      Signals and gates
+├── time_filter/     Event and calendar restrictions
+├── engine/          Execution, accounting, metrics and trades
+├── pipeline.py      Shared backtest pipeline
+├── baselines.py     Reference strategies
+├── rnd.py           Research CLI
+├── reporting/       Standalone HTML reports
+└── webui/           Explorer
+data/                Local prices, event calendar and rates
+reports/             Saved reports and raw research results
+tests/               Unit and regression tests
+```
 
 ## Development
 
-### Checks
-
 ```bash
-./check.sh                    # unit tests + regression
-./check.sh --unit-only        # fast unit tests only
-./check.sh --regression-only  # golden series only
+./check.sh                    # All checks
+./check.sh --unit-only        # Unit tests
+./check.sh --regression-only  # Golden regression
 ```
 
-### Regression & parity (mandatory when refactoring execution semantics)
-
-When touching anything that can alter signals/execution (gates, costs, time-filtering, return math, trade extraction), regress on **position + equity series**, not just headline metrics.
-
-Golden regression (two weeks of XAUUSD, one small case per rule; see `tests/regression/README.md`):
-
-```bash
-# run regression
-pytest tests/regression
-
-# update golden (ONLY when the change is intentional)
-python tests/regression/test_golden.py --update
-```
-
-Notes:
-- The golden cases don't depend on `current.yaml`; tuning the strategy never touches them.
-- They need local XAUUSD 5m/15m OHLC data for 24 July – 9 August 2024.
-- We bias toward CLI/WebUI parity; the webapp, `quantlab.rnd` and the regression test all run through `pipeline.py`.
-
-## Requirements
-Python 3.12+. Dependencies are declared in `pyproject.toml` (extras: `dev` for pytest, `fast` for numba).
+The [golden regression](tests/regression/README.md) compares positions and equity bar by bar.
+It needs local XAUUSD 5m and 15m data for 24 July–9 August 2024.
 
 ## Repo history
 - **February 2026:** GPT-5.2 + OpenClaw (its research is in `archive/2026-02/`)
