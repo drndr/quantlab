@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 
+from quantlab.engine.trades import extract_trade_log
 from quantlab.strategies.buy_and_hold import BuyAndHoldStrategy
 from quantlab.strategies.base import BacktestConfig
 
@@ -20,17 +21,12 @@ def test_buy_and_hold_makes_money_on_uptrend():
         spread_per_lot=0.0,
     )
 
-    res = BuyAndHoldStrategy().run_backtest(prices, config=cfg)
+    df = BuyAndHoldStrategy().run_backtest(prices, config=cfg).df
 
     # Should be profitable in a monotonic uptrend
-    assert res.final_equity > cfg.initial_capital
+    assert df["equity"].iloc[-1] > cfg.initial_capital
 
     # Exactly one trade segment for buy & hold (entry then stays in)
-    assert res.trade_count == 1
-
-    # Trade log present
-    assert isinstance(res.trades, list)
-    assert len(res.trades) == 1
-    t0 = res.trades[0]
-    assert "trade_return" in t0
-    assert t0["trade_return"] > 0
+    trades = extract_trade_log(df)
+    assert len(trades) == 1
+    assert trades["trade_return"].iloc[0] > 0

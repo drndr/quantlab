@@ -2,41 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Protocol, runtime_checkable, Any
 
 import pandas as pd
 import numpy as np
 
 from ..engine.backtest import backtest_positions_account_margin
-from ..engine.trades import extract_executions, extract_trade_log
+from ..engine.trades import extract_executions
 
 @dataclass
 class BacktestResult:
-    """Result of a backtest run."""
+    """Result of a backtest run. Metrics and trades are computed from `df` where they are needed."""
 
     df: pd.DataFrame  # Full backtest dataframe (equity, pnl, positions, etc.)
-    trades: list[dict] = field(default_factory=list)  # List of trade dicts (entry/exit pairs)
 
-    # Metrics
-    final_equity: float = 0.0
-    total_return: float = 0.0
-    sharpe: float = 0.0
-    max_drawdown: float = 0.0
-    trade_count: int = 0
-    
     # Execution log (one row per position change)
     executions: pd.DataFrame | None = None
-
-    def to_summary(self) -> dict:
-        """Return a summary dict for reports."""
-        return {
-            "final_equity": self.final_equity,
-            "total_return": self.total_return,
-            "sharpe": self.sharpe,
-            "max_drawdown": self.max_drawdown,
-            "trade_count": self.trade_count,
-        }
 
 @dataclass
 class BacktestConfig:
@@ -145,7 +127,7 @@ class Strategy(Protocol):
                 trading and metrics start at this timestamp.
 
         Returns:
-            BacktestResult with equity curve, trades, and metrics.
+            BacktestResult with the bar-by-bar dataframe.
         """
         ...
 
@@ -156,8 +138,6 @@ class StrategyBase:
     Provides a default run_backtest() that:
     - Calls generate_positions()
     - Runs backtest_positions_account_margin()
-    - Computes metrics
-    - Extracts trades
 
     Subclasses only need to implement:
     - name property
@@ -229,35 +209,9 @@ class StrategyBase:
             swap_per_unit=swap,
         )
 
-        # Compute metrics (canonical helpers live in quantlab.engine.metrics)
-        from ..engine.metrics import max_drawdown_percent, sharpe as _sharpe
-
-        equity = df["equity"].astype(float)
-        returns = df["returns_net"].astype(float)
-
-        final_equity = float(equity.iloc[-1])
-        total_return = (final_equity / config.initial_capital - 1.0) * 100
-
-        # Canonical Sharpe: computed on daily returns derived from equity.
-        sharpe = float(_sharpe(equity))
-
-        # Trade log (canonical, see engine.trades) and the trade count from it
-        trade_log = extract_trade_log(df)
-        trades = trade_log.to_dict(orient="records")
-        trade_count = int(len(trade_log))
-        
         # Extract executions if requested
         executions = None
         if config.record_executions:
             executions = extract_executions(df, prices, config)
 
-        return BacktestResult(
-            df=df,
-            trades=trades,
-            final_equity=final_equity,
-            total_return=total_return,
-            sharpe=sharpe,
-            max_drawdown=max_drawdown_percent(equity),
-            trade_count=trade_count,
-            executions=executions,
-        )
+        return BacktestResult(df=df, executions=executions)
