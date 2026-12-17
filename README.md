@@ -1,8 +1,7 @@
 # Quantlab – Trading Strategy R&D
 
-Quantlab tests trading strategies through a research CLI and a browser-based Explorer.
-Both use the same backtest engine. The current strategy follows trends in gold (XAUUSD)
-on 5-minute bars, with configurable filters, position sizing and exits.
+Quantlab is a modular trading-strategy development and backtesting framework with a unified execution engine and a config-driven gate pipeline.
+It includes a WebUI runner for HTML reports and an agent-friendly `quantlab-rnd` CLI.
 
 ## Architecture
 
@@ -20,7 +19,7 @@ flowchart TB
     end
 
     ENG["<b>Backtest engine</b><br/>fills · costs · margin"]
-    CLI["<b>Research CLI</b><br/>scores · parameter sweeps"]
+    CLI["<b>Research CLI</b><br/>scores · parameter search"]
     UI["<b>Explorer</b><br/>reports · visual analysis"]
     J["<b>Journal</b><br/>results · decisions · hypotheses"]
 
@@ -70,28 +69,22 @@ You only need to [download price data](#data) to run new backtests.
 
 ### CLI R&D loop
 
-Tune on **2020–22 and 2023–25**, giving more weight to 2023–25. The CLI skips the
-**2019 and 2026 holdouts** by default. Reserve `--with-holdout NAME` for a final check
-of a frozen candidate and record the run in [JOURNAL.md](JOURNAL.md).
+Run the current strategy, change one setting in [current.yaml](src/quantlab/configs/research/current.yaml)
+and run it again. Compare **2020–22** and **2023–25** separately, giving more weight to 2023–25.
 
 ```bash
-# Score the working strategy and compare it with a baseline
-quantlab-rnd run --config src/quantlab/configs/research/current.yaml
-quantlab-rnd run --config src/quantlab/configs/research/current.yaml --baseline ma_crossover
+# How did the strategy perform in each period?
+quantlab-rnd run --config src/quantlab/configs/research/current.yaml --format text
 
-# Attribute drawdowns to trading P&L, commission, spread and swap
-quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --top 3 --format text
+# What drove the worst drawdown in each period?
+quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --top 1 --format text
 
-# Compare a variant over both runs' worst drawdown windows
-quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --set pipeline.1.params.min_closes=23 --top 1 --format text
-
-# Test nearby v1 settings at normal and stressed spreads
+# How sensitive is frozen v1 to nearby parameter values and wider spreads?
 quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
 ```
 
-The CLI returns JSON by default. Use `--format text` for a summary. For custom sweeps, see
-`quantlab-rnd sweep --help` and the [v1 example](src/quantlab/configs/sweeps/v1_neighbourhood.yaml).
-Record results and decisions in the research journal.
+Omit `--format text` for JSON. Record results and decisions in [JOURNAL.md](JOURNAL.md).
+The CLI skips **2019 and 2026** by default. Reserve these holdouts for final checks of frozen candidates.
 
 ## Configuration
 
