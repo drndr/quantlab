@@ -356,6 +356,27 @@ def trade_summary(trades: pd.DataFrame) -> dict[str, float]:
     return out
 
 
+def trade_concentration(ledgers: list[pd.DataFrame], top: int = 5) -> dict:
+    """Pool net dollars for the top winners, but reset losing streaks between runs."""
+    longest = 0
+    amounts = []
+    for trades in ledgers:
+        streak = 0
+        if trades.empty:
+            continue
+        for pnl in trades["pnl_net"]:
+            amounts.append(pnl)
+            streak = streak + 1 if pnl < 0 else 0
+            longest = max(longest, streak)
+    values = pd.Series(amounts, dtype=float)
+    largest = values[values > 0].nlargest(top)
+    return {
+        "longest_losing_streak": longest,
+        "top_trade_count": len(largest),
+        "top_trade_pnl": largest.sum(),
+    }
+
+
 def agg_trade_table(trades: pd.DataFrame, key: str) -> pd.DataFrame:
     """Per-bucket trade stats: `trade_summary` applied to each group of `key`.
 

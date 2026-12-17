@@ -1,19 +1,128 @@
+"""Standalone annual robustness report. All statistics come from the engine."""
+
 from __future__ import annotations
 
+from html import escape
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
-from ..engine.metrics import (
-    max_drawdown_percent,
-    sharpe,
-    sharpe_bootstrap,
-    exposure_from_position,
-)
-from ..engine.trades import build_trade_ledger, trade_summary
+from ..engine.metrics import PeriodMetrics, period_metrics, robustness_metrics
+from .report_common import asset, number, report_page, tone
 
-from .report_common import PeriodRow, safe_float, fmt_ts, COSTS_CSS, costs_html
+_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def _percent(x: float) -> str:
+    return number(x, "%")
+
+
+def _money(x: float) -> str:
+    return f"-${-x:,.2f}" if x < 0 else f"${x:,.2f}"
+
+
+def _without(unit: str, count: int, value: float) -> str:
+    label = f"best {count} {unit}s" if count > 1 else f"best {unit}"
+    return f"<div><dt>Without {label}</dt><dd>{_money(value) if count else '—'}</dd></div>"
+
+
+def _table(name: str, headers: list[str], rows: list[str], *, sortable: bool = True) -> str:
+    cells = []
+    for label in headers:
+        kind = "text" if label in ("Period", "Sharpe CI") else "num"
+        attr = f' data-sort="{kind}"' if sortable else ""
+        cells.append(f"<th{attr}>{escape(label)}</th>")
+    return f"""<div class="scroll">
+      <table id="{name}">
+        <thead><tr>{''.join(cells)}</tr></thead>
+        <tbody>{''.join(rows)}</tbody>
+      </table>
+    </div>"""
+
+
+def _heat(value: float | None) -> str:
+    if value is None:
+        return '<td class="missing">—</td>'
+    return f'<td class="{tone(value)}" style="--magnitude:{abs(value):.3f}">{_percent(value)}</td>'
+
+
+def _concentration(stats: dict) -> str:
+    if not stats["years"]:
+        return '<p class="note table-heading">No tuning years available.</p>'
+    year, month = stats["best_month"]
+    best_month = f"{_MONTHS[month-1]} {escape(year)}"
+    best_year = escape(stats["best_year"])
+    trades, days = stats["top_trade_count"], stats["top_day_count"]
+    return f"""<div class="checks">
+      <dl>
+        <div><dt>Sum of annual returns</dt><dd>{_percent(stats["sum_return"])}</dd></div>
+        <div><dt>Without best year · {best_year}</dt><dd>{_percent(stats["without_best_year"])}</dd></div>
+        <div><dt>Without best month · {best_month}</dt><dd>{_percent(stats["without_best_month"])}</dd></div>
+      </dl>
+      <dl>
+        <div><dt>Net P&amp;L</dt><dd>{_money(stats["net_pnl"])}</dd></div>
+        {_without("trade", trades, stats["pnl_without_best_trades"])}
+        {_without("day", days, stats["pnl_without_best_days"])}
+      </dl>
+      <dl>
+        <div><dt>Profitable months</dt><dd>{stats["profitable_months"]} / {stats["months"]}</dd></div>
+        <div><dt>Longest losing streak</dt><dd>{stats["longest_losing_streak"]} trades</dd></div>
+      </dl>
+    </div>
+    <p class="note">Each check subtracts the selected contribution separately, without replaying trades. Losing streaks reset each year.</p>"""
+
+
+def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_title: str) -> str:
+    annual, heat, daily = [], [], []
+    for r in rows:
+        marker = ' class="holdout"' if r.period in exclude else ""
+        start = f'<tr{marker}><td>{escape(r.period)}</td>'
+        annual.append(f"""{start}
+          <td class="{tone(r.pnl)}">{_percent(r.pnl)}</td><td>{_percent(r.benchmark)}</td>
+          <td class="{tone(r.vs_bh)}">{number(r.vs_bh, " pp", signed=True)}</td>
+          <td class="{tone(r.max_drawdown)}">{_percent(r.max_drawdown)}</td>
+          <td>{number(r.sharpe)}</td><td>{number(r.sharpe_ci_lo)} / {number(r.sharpe_ci_hi)}</td>
+          <td>{_percent(r.win_rate)}</td><td>{_percent(r.avg_win)}</td><td>{_percent(r.avg_loss)}</td>
+          <td>{_percent(r.exposure)}</td><td>{r.n_trades}</td></tr>""")
+        months = stats["monthly"][r.period]
+        cells = "".join(_heat(months.get(i)) for i in range(1, 13))
+        heat.append(f'{start}{cells}<td class="{tone(r.pnl)}">{_percent(r.pnl)}</td></tr>')
+        d = stats["daily"][r.period]
+        daily.append(f"""{start}<td>{d["win_days"]}</td><td>{d["loss_days"]}</td><td>{number(d["ratio"], "×")}</td>
+          <td>{_percent(d["p90_win"])}</td><td>{_percent(d["p10_loss"])}</td>
+          <td>{_percent(d["top5_share"])}</td><td>{_percent(d["worst5_share"])}</td></tr>""")
+
+    columns = ["Period", "PnL", "Buy & hold", "vs B&H", "Max DD", "Sharpe", "Sharpe CI",
+               "Win Rate", "Avg Win", "Avg Loss", "Exposure%", "# Trades"]
+    tails = ["Period", "Win days", "Loss days", "Win / loss", "P90 win", "P10 loss", "Top 5 share", "Worst 5 share"]
+    legend = '<span class="note"><span class="legend">Holdouts</span> excluded from summaries</span>' if exclude else ""
+    median, worst = stats["median_year"], stats["worst_year"]
+    through = f' Last close {stats["through"]:%d %b %Y, %H:%M} UTC.' if stats["through"] is not None else ""
+    return f"""<dl class="card summary">
+      <div><dt>Profitable years</dt><dd>{stats["profitable_years"]} / {stats["years"]}</dd></div>
+      <div><dt>Median annual return</dt><dd class="{tone(median)}">{_percent(median)}</dd></div>
+      <div><dt>Worst annual return</dt><dd class="{tone(worst)}">{_percent(worst)}</dd></div>
+      <div><dt>Best year’s share of profit</dt><dd>{_percent(stats["best_year_share"])}</dd></div>
+    </dl>
+    <section class="card">
+      <div class="heading table-heading"><h2>Monthly returns</h2>{legend}</div>
+      {_table("heatmap", ["Year", *_MONTHS, "Total"], heat, sortable=False)}
+      <p class="note">Monthly equity changes include open positions and use the year’s starting capital. A dash means no data.{through}</p>
+    </section>
+    <section class="card">
+      <div class="heading table-heading"><h2>{escape(table_title)}</h2><span class="note">Each year starts independently</span></div>
+      {_table("perf-table", columns, annual)}
+    </section>
+    <section class="card">
+      <div class="heading table-heading"><h2>Profit concentration</h2><span class="note">Tuning years only</span></div>
+      {_concentration(stats)}
+    </section>
+    <details class="card">
+      <summary>Daily gains and losses</summary>
+      {_table("wl-table", tails, daily)}
+      <p class="note">P90 and P10 show daily gains and losses at the 90th and 10th percentiles as a percentage of starting capital.
+      The five best and worst days are measured against all winning and losing days respectively.</p>
+    </details>"""
 
 
 def report_robustness(
@@ -28,435 +137,14 @@ def report_robustness(
     score_exclude: list[str] | set[str] | None = None,
     costs: list[tuple[str, str, str]] | None = None,
     table_title: str = "Yearly breakdown",
+    symbol: str = "",
 ) -> Path:
-    """Single-file HTML report for multiple periods (TABLE ONLY).
-
-    This is a chartless variant intended for yearly breakdown / robustness-style reports.
-    No matplotlib rendering, no chart CSS, no chart JS.
-
-    Note: `table_title` controls the h2 label above the main table.
-    """
+    rows = period_metrics(periods, initial_capital, baseline_periods, equity_col=equity_col, returns_col=returns_col)
+    exclude = set(score_exclude or [])
+    body = _render(rows, robustness_metrics(rows, exclude), exclude, table_title)
+    page = report_page(title=title, kind="Robustness report", symbol=symbol, body=body,
+                       costs=costs, css=asset("robustness.css"))
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-
-    rows: list[PeriodRow] = []
-
-    winners_rows: list[dict[str, object]] = []
-    losers_rows: list[dict[str, object]] = []
-
-    def _daily_pnl(bt: pd.DataFrame) -> pd.Series:
-        """Daily PnL series derived from equity (end-of-day equity diffs)."""
-        eq = bt[equity_col].astype(float).copy()
-        eq.index = pd.to_datetime(eq.index)
-        eq = eq.sort_index()
-        # Use UTC days implicitly (index is expected UTC already).
-        eq_d = eq.resample('1D').last().dropna()
-        return eq_d.diff().dropna()
-
-
-    for name, bt in periods.items():
-        if bt is None or len(bt) == 0:
-            rows.append(
-                PeriodRow(
-                    period=name,
-                    pnl=float("nan"),
-                    max_drawdown=float("nan"),
-                    sharpe=float("nan"),
-                    sharpe_ci_lo=float("nan"),
-                    sharpe_ci_hi=float("nan"),
-                    vs_bh=float("nan"),
-                    win_rate=float("nan"),
-                    avg_win=float("nan"),
-                    avg_loss=float("nan"),
-                    exposure=float("nan"),
-                    n_trades=0,
-                    start="",
-                    end="",
-                )
-            )
-            continue
-
-        if returns_col not in bt.columns or equity_col not in bt.columns:
-            raise KeyError(f"Period {name!r} missing required columns")
-
-        bt = bt.copy()
-        bt.index = pd.to_datetime(bt.index)
-        bt = bt.sort_index()
-
-        eq = bt[equity_col].astype(float)
-
-        cap0 = float(initial_capital[name] if isinstance(initial_capital, dict) else initial_capital)
-        if cap0 <= 0:
-            cap0 = float(eq.iloc[0]) if len(eq) else 1.0
-
-        # Daily PnL breakdown (robustness surface)
-        pnl_d = _daily_pnl(bt)
-        wins_d = pnl_d[pnl_d > 0.0]
-        losses_d = pnl_d[pnl_d < 0.0]
-
-        sum_wins = float(wins_d.sum()) if len(wins_d) else 0.0
-        sum_losses_abs = float((-losses_d).sum()) if len(losses_d) else 0.0
-
-        denom_wins = max(1e-12, sum_wins)
-        denom_losses = max(1e-12, sum_losses_abs)
-
-        top5_wins = float(wins_d.sort_values(ascending=False).head(5).sum()) if len(wins_d) else 0.0
-        worst5_losses_abs = float((-losses_d.sort_values().head(5)).sum()) if len(losses_d) else 0.0
-
-        winners_rows.append(
-            {
-                "period": name,
-                "p90_win_pct": float((wins_d / cap0).quantile(0.90)) if (len(wins_d) and cap0 > 0) else float("nan"),
-                "n_win_days": int(len(wins_d)),
-                "top5_win_share": float(top5_wins / denom_wins) if sum_wins > 0 else float("nan"),
-            }
-        )
-
-        losers_rows.append(
-            {
-                "period": name,
-                "p10_loss_pct": float((losses_d / cap0).quantile(0.10)) if (len(losses_d) and cap0 > 0) else float("nan"),
-                "n_loss_days": int(len(losses_d)),
-                "worst5_loss_share": float(worst5_losses_abs / denom_losses) if sum_losses_abs > 0 else float("nan"),
-            }
-        )
-
-        pnl = (float(eq.iloc[-1]) / cap0 - 1.0) * 100.0
-
-        vs_bh = float("nan")
-        if baseline_periods is not None and name in baseline_periods:
-            bh = baseline_periods.get(name)
-            if bh is not None and len(bh) and equity_col in bh.columns:
-                bh_eq = bh[equity_col].astype(float)
-                bh_cap0 = cap0
-                if bh_cap0 <= 0:
-                    bh_cap0 = float(bh_eq.iloc[0]) if len(bh_eq) else 1.0
-                bh_pnl = (float(bh_eq.iloc[-1]) / bh_cap0 - 1.0) * 100.0
-                vs_bh = pnl - bh_pnl
-
-        max_dd = max_drawdown_percent(eq)
-
-        s = float(sharpe(eq))
-        s_ci = sharpe_bootstrap(eq)
-        s_lo = float(s_ci.get("lo", float("nan")))
-        s_hi = float(s_ci.get("hi", float("nan")))
-
-        # Trade stats: one definition, shared with the trades report (engine.trades.trade_summary).
-        ts = trade_summary(build_trade_ledger(bt, returns_col=returns_col, equity_col=equity_col))
-        trades = ts["n_trades"]
-        wr = ts["win_rate"] * 100.0
-        avg_win, avg_loss = ts["avg_win"] * 100.0, ts["avg_loss"] * 100.0
-
-        exposure = float(exposure_from_position(bt, pos_col="position"))
-
-        rows.append(
-            PeriodRow(
-                period=name,
-                pnl=pnl,
-                max_drawdown=max_dd,
-                sharpe=s,
-                sharpe_ci_lo=s_lo,
-                sharpe_ci_hi=s_hi,
-                vs_bh=vs_bh,
-                win_rate=wr,
-                avg_win=avg_win,
-                avg_loss=avg_loss,
-                exposure=exposure,
-                n_trades=trades,
-                start=fmt_ts(bt.index.min()),
-                end=fmt_ts(bt.index.max()),
-            )
-        )
-
-    def pct(x: float) -> str:
-        x = safe_float(x)
-        if np.isnan(x):
-            return "nan"
-        return f"{x:,.2f}%"
-
-    def pct_signed(x: float) -> str:
-        x = safe_float(x)
-        if np.isnan(x):
-            return "nan"
-        return f"{x:+,.2f}%"
-
-    def num(x: float) -> str:
-        x = safe_float(x)
-        if np.isnan(x):
-            return "nan"
-        return f"{x:,.2f}"
-
-    def money(x: float) -> str:
-        x = safe_float(x)
-        if np.isnan(x):
-            return 'nan'
-        if np.isinf(x):
-            return 'inf' if x > 0 else '-inf'
-        return f"{x:,.2f}"
-
-    def pct_small(x: float) -> str:
-        x = safe_float(x)
-        if np.isnan(x):
-            return 'nan'
-        if np.isinf(x):
-            return 'inf' if x > 0 else '-inf'
-        return f"{x*100:,.2f}%"
-
-    def ratio_fmt(win_days, loss_days) -> str:
-        try:
-            w = int(win_days or 0)
-            l = int(loss_days or 0)
-        except Exception:
-            return 'nan'
-        if l <= 0:
-            return 'inf' if w > 0 else 'nan'
-        return f"{(w / l):.2f}x"
-
-
-
-    # Combined daily tail / concentration breakdown (per period)
-    winners_by_period = {r['period']: r for r in winners_rows}
-    losers_by_period = {r['period']: r for r in losers_rows}
-
-    wl_tr = []
-    for r in rows:
-        p = r.period
-        w = winners_by_period.get(p, {})
-        l = losers_by_period.get(p, {})
-        wl_tr.append(
-            '<tr>'
-            f"<td class='period'>{p}</td>"
-            f"<td class='num mono'>{int(w.get('n_win_days', 0))}</td>"
-            f"<td class='num mono'>{int(l.get('n_loss_days', 0))}</td>"
-            f"<td class='num mono'>{ratio_fmt(w.get('n_win_days', 0), l.get('n_loss_days', 0))}</td>"
-            f"<td class='num mono'>{pct_small(w.get('p90_win_pct'))}</td>"
-            f"<td class='num mono'>{pct_small(l.get('p10_loss_pct'))}</td>"
-            f"<td class='num mono'>{pct_small(w.get('top5_win_share'))}</td>"
-            f"<td class='num mono'>{pct_small(l.get('worst5_loss_share'))}</td>"
-            '</tr>'
-        )
-
-    tr = []
-    for r in rows:
-        tr.append(
-            "<tr>"
-            f"<td class='period'>{r.period}</td>"
-            f"<td class='num mono'>{pct(r.pnl)}</td>"
-            f"<td class='num mono'>{pct_signed(r.vs_bh)}</td>"
-            f"<td class='num mono'>{pct(r.max_drawdown)}</td>"
-            f"<td class='num mono'>{num(r.sharpe)}</td>"
-            f"<td class='num mono'>{num(r.sharpe_ci_lo)}/{num(r.sharpe_ci_hi)}</td>"
-            f"<td class='num mono'>{pct(r.win_rate)}</td>"
-            f"<td class='num mono'>{pct(r.avg_win)}</td>"
-            f"<td class='num mono'>{pct(r.avg_loss)}</td>"
-            f"<td class='num mono'>{pct(r.exposure)}</td>"
-            f"<td class='num mono'>{r.n_trades}</td>"
-            "</tr>"
-        )
-
-    exclude = set(score_exclude or [])
-    scored_rows = [r for r in rows if r.period not in exclude]
-    total_trades = int(sum((r.n_trades or 0) for r in scored_rows))
-    sum_pnl = float(sum((r.pnl for r in scored_rows if np.isfinite(r.pnl)), 0.0))
-    worst_dd = float(min((r.max_drawdown for r in scored_rows if np.isfinite(r.max_drawdown)), default=float("nan")))
-    sh_list = [r.sharpe for r in scored_rows if np.isfinite(r.sharpe)]
-    avg_sharpe = float(np.mean(sh_list)) if sh_list else float("nan")
-
-    holdout_note = ""
-    if exclude:
-        holdout_note = f"Holdout excluded from header stats: {sorted(exclude)}"
-
-    archetype = title.split("(", 1)[0].strip() if title else "Report"
-    parts = title.split(" + ") if title else []
-    base_line = parts[0] if parts else title
-
-    html = f"""<!doctype html>
-<html lang=\"en\">
-<head>
-  <meta charset=\"utf-8\"/>
-  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>
-  <title>{archetype}</title>
-  <style>
-    :root {{
-      --fg:#e5e7eb;
-      --muted:#9ca3af;
-      --bg:#0b1220;
-      --border:#223047;
-      --card:#111a2b;
-      --card2:#0f172a;
-      --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace;
-    }}
-    * {{ box-sizing: border-box; }}
-    body {{
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
-      color:var(--fg);
-      background:var(--bg);
-      margin: 0;
-      line-height: 1.45;
-    }}
-    .page {{ max-width: 1180px; margin: 0 auto; padding: 26px 18px 34px; }}
-    .header {{
-      background: radial-gradient(900px 420px at 20% -20%, rgba(96,165,250,0.18), rgba(0,0,0,0) 55%),
-                  linear-gradient(180deg, rgba(17,26,43,0.98), rgba(15,23,42,0.92));
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      box-shadow: var(--shadow);
-      padding: 18px 18px 16px;
-      margin-bottom: 14px;
-    }}
-    h1 {{ margin: 0 0 6px 0; font-size: 30px; letter-spacing: -0.6px; }}
-    .sub {{ color:var(--muted); font-size: 12px; }}
-    .subtitle {{ color:var(--muted); font-size: 13px; margin-top: 2px; }}
-    .section {{ margin: 14px 0; }}
-
-    .summary-strip {{ display:flex; gap:10px; flex-wrap:wrap; margin-top: 10px; }}
-    .pill {{ background: var(--card2); border:1px solid var(--border); border-radius: 999px; padding: 8px 10px; font-size: 12px; color: var(--muted); }}
-    .pill b {{ color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }}
-
-    .card {{ background: var(--card); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }}
-    .box {{ padding: 14px 14px; }}
-    .box h2 {{ margin: 0 0 10px 0; font-size: 14px; color: var(--fg); letter-spacing: -0.2px; }}
-
-    table {{ border-collapse: separate; border-spacing: 0; width: 100%; }}
-    th, td {{ border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; }}
-    th.num {{ text-align: right; }}
-    th {{
-      font-size: 12px;
-      color: var(--muted);
-      background: var(--card2);
-      position: sticky;
-      top: 0;
-      z-index: 1;
-    }}
-    tbody td {{ background: transparent; }}
-    tbody tr:hover td {{ background: rgba(96,165,250,0.10); }}
-
-    td.num {{ font-variant-numeric: tabular-nums; text-align: right; }}
-    .mono {{ font-family: var(--mono); font-variant-numeric: tabular-nums; }}
-    td.period {{ font-weight: 600; }}
-
-    .footer {{ margin-top: 10px; }}
-{COSTS_CSS}  </style>
-</head>
-<body>
-  <div class='page'>
-    <div class='header'>
-      <h1>{archetype}</h1>
-      <div class='subtitle'>{base_line}</div>
-      <div class='summary-strip'>
-        <div class='pill'>Sum PnL: <b>{pct(sum_pnl)}</b></div>
-        <div class='pill'># Trades: <b>{total_trades:,}</b></div>
-        <div class='pill'>Avg Sharpe: <b>{num(avg_sharpe)}</b></div>
-        <div class='pill'>Worst MaxDD: <b>{pct(worst_dd)}</b></div>
-      </div>
-      <div class='sub'>{holdout_note}</div>
-      {costs_html(costs) if costs else ''}
-    </div>
-
-    <div class='section'>
-      <div class='card'>
-        <div class='box'>
-          <h2>{table_title}</h2>
-          <table id='perf-table'>
-            <thead>
-              <tr>
-                <th data-sort='text'>Period</th>
-                <th class='num' data-sort='num'>PnL</th>
-                <th class='num' data-sort='num'>vs B&H</th>
-                <th class='num' data-sort='num'>Max DD</th>
-                <th class='num' data-sort='num'>Sharpe</th>
-                <th class='num' data-sort='text'>Sharpe CI</th>
-                <th class='num' data-sort='num'>Win Rate</th>
-                <th class='num' data-sort='num'>Avg Win</th>
-                <th class='num' data-sort='num'>Avg Loss</th>
-                <th class='num' data-sort='num'>Exposure%</th>
-                <th class='num' data-sort='num'># Trades</th>
-              </tr>
-            </thead>
-            <tbody>
-              {''.join(tr)}
-            </tbody>
-          </table>
-          <div class='sub' style='padding:10px 12px;'>Tip: click headers to sort.</div>
-        </div>
-      </div>
-    </div>
-
-    <script>
-      // Sortable table
-      (function() {{
-        const table = document.getElementById('perf-table');
-        if (!table) return;
-        const tbody = table.querySelector('tbody');
-        const getCell = (tr, idx) => tr.children[idx].innerText.trim();
-        const parseNum = (s) => {{
-          if (!s) return Number.NEGATIVE_INFINITY;
-          const x = s.replace(/%/g,'').replace(/,/g,'');
-          const v = parseFloat(x);
-          return Number.isFinite(v) ? v : Number.NEGATIVE_INFINITY;
-        }};
-
-        let sortState = {{ idx: -1, asc: false }};
-
-        table.querySelectorAll('thead th').forEach((th, idx) => {{
-          th.style.cursor = 'pointer';
-          th.addEventListener('click', () => {{
-            const type = th.getAttribute('data-sort') || 'text';
-            const rows = Array.from(tbody.querySelectorAll('tr'));
-            const asc = (sortState.idx === idx) ? !sortState.asc : false;
-            sortState = {{ idx, asc }};
-
-            rows.sort((a,b) => {{
-              const A = getCell(a, idx);
-              const B = getCell(b, idx);
-              if (type === 'num') {{
-                return (parseNum(A) - parseNum(B)) * (asc ? 1 : -1);
-              }}
-              return A.localeCompare(B) * (asc ? 1 : -1);
-            }});
-
-            rows.forEach(r => tbody.appendChild(r));
-          }});
-        }});
-      }})();
-    </script>
-
-
-
-    <div class='section'>
-      <div class='card'>
-        <div class='box'>
-          <h2>Win/Loss concentration breakdown</h2>
-          <table id='wl-table'>
-            <thead>
-              <tr>
-                <th>Period</th>
-                <th class='num'># Win Days</th>
-                <th class='num'># Loss Days</th>
-                <th class='num'>Win/Loss</th>
-                <th class='num'>P90 Win (%)*</th>
-                <th class='num'>P10 Loss (%)*</th>
-                <th class='num'>Top-5 Wins / Wins</th>
-                <th class='num'>Worst-5 Losses / Losses</th>
-              </tr>
-            </thead>
-            <tbody>
-              {''.join(wl_tr)}
-            </tbody>
-          </table>
-          <div class='sub' style='padding-top:8px;'>
-            * P90 Win (%): 90th percentile of <span class='mono'>daily_pnl / initial_capital</span> over winning days.
-            P10 Loss (%): 10th percentile of the same over losing days.
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class='footer sub'>Generated by quantlab.generate_robustness_report.report_robustness</div>
-  </div>
-</body>
-</html>
-"""
-
-    out_path.write_text(html, encoding="utf-8")
+    out_path.write_text(page, encoding="utf-8")
     return out_path

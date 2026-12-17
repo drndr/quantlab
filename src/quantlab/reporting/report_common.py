@@ -4,10 +4,10 @@ from __future__ import annotations
 
 Policy: keep this module *small* and dependency-light.
 - No matplotlib.
-- Pure formatting helpers + small dataclasses shared by multiple report generators.
+- Pure formatting helpers shared by multiple report generators.
 """
 
-from dataclasses import dataclass
+import math
 from html import escape
 from pathlib import Path
 
@@ -54,16 +54,11 @@ def report_page(
 </html>
 """
 
-# Styles for costs_html(); pages define --border and --muted.
-COSTS_CSS = """
-    .costs { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
-    .costs-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-    .costs-row { display: grid; grid-template-columns: 120px max-content 1fr; gap: 12px; align-items: baseline; padding: 2px 0; }
-    .costs-label, .costs-detail, .costs-foot { color: var(--muted); }
-    .costs-detail { font-size: 12px; }
-    .costs-foot { font-size: 12px; margin-top: 6px; }
-    @media (max-width: 520px) { .costs-row { grid-template-columns: 1fr; gap: 0; padding: 4px 0; } }
-"""
+
+def number(value: float, suffix: str = "", *, signed: bool = False) -> str:
+    if not math.isfinite(value):
+        return "—"
+    return (f"{value:+,.2f}" if signed else f"{value:,.2f}") + suffix
 
 
 def costs_html(lines: list[tuple[str, str, str]], *, title: str = "Costs", foot: str = "") -> str:
@@ -75,31 +70,6 @@ def costs_html(lines: list[tuple[str, str, str]], *, title: str = "Costs", foot:
     )
     foot_html = f"<div class='costs-foot'>{escape(foot)}</div>" if foot else ""
     return f"<div class='costs'><div class='costs-title'>{escape(title)}</div>{rows}{foot_html}</div>"
-
-
-@dataclass(frozen=True)
-class PeriodRow:
-    period: str
-    pnl: float
-    vs_bh: float
-    max_drawdown: float
-    sharpe: float
-    sharpe_ci_lo: float
-    sharpe_ci_hi: float
-    win_rate: float
-    avg_win: float
-    avg_loss: float
-    exposure: float
-    n_trades: int
-    start: str
-    end: str
-
-
-def safe_float(x) -> float:
-    try:
-        return float(x)
-    except Exception:  # noqa: BLE001
-        return float("nan")
 
 
 def fmt_ts(ts: pd.Timestamp) -> str:

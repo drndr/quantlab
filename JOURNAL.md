@@ -23,7 +23,7 @@ Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 ## Current holdouts
 
 Not used for tuning; run only when the user asks (the explorer shows them in every report).
-Last run 2026-12-16, v1:
+Last run 2026-12-17, v1:
 
 | Holdout | Return | Max drawdown | Sharpe |
 |---|---|---|---|

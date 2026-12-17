@@ -51,10 +51,12 @@ def run_backtest(
 
         if info.kind == "baseline":
             results = run_baseline(info.id, cfg, periods, bt_config=config)
-            baseline_results = None
         else:
             results = run_config_periods(cfg, periods, bt_config=config)
-            # Buy & hold over the same periods, for the "vs B&H" columns.
+        baseline_results = None
+        if variant == "robustness" and info.id == "buy_and_hold":
+            baseline_results = results
+        elif variant == "robustness" or info.kind != "baseline":
             baseline_results = run_baseline("buy_and_hold", cfg, periods, bt_config=config)
 
         report_path = get_report_path(strategy_id, variant=variant, kind="equity")
@@ -68,7 +70,7 @@ def run_backtest(
             results, info, report_path, cfg=cfg, baseline_results=baseline_results, variant=variant, costs=costs
         )
 
-        # The performance run also writes the trade breakdown (robustness runs stay table-only).
+        # Only the performance run also writes the trade breakdown.
         trades_line = ""
         if variant is None:
             trades_path = get_report_path(strategy_id, variant=None, kind="trades")
@@ -114,7 +116,8 @@ def _generate_report(
         initial_capital={name: 1000.0 for name in results},
         score_exclude=holdout_names(cfg),
         costs=costs,
-        **({"symbol": cfg["symbol"], "save_preview": True} if variant is None else {}),
+        symbol=cfg["symbol"],
+        **({"save_preview": True} if variant is None else {}),
     )
 
 

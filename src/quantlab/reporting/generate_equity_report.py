@@ -8,9 +8,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..engine.metrics import drawdown_series, exposure_from_position, max_drawdown_percent, sharpe, sharpe_bootstrap
-from ..engine.trades import build_trade_ledger, trade_summary
-from .report_common import PeriodRow, asset, fmt_ts, report_page, tone
+from ..engine.metrics import PeriodMetrics, drawdown_series, performance_summary, period_metrics
+from .report_common import asset, number, report_page, tone
 
 
 def report_hash(path: Path) -> str:
@@ -59,106 +58,10 @@ def report_periods_equity_only(
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
-    rows: list[PeriodRow] = []
-    curves: dict[str, list] = {}
-
-    for name, bt in periods.items():
-        if bt is None or len(bt) == 0:
-            # Keep the slot so the page always shows all periods.
-            rows.append(
-                PeriodRow(
-                    period=name,
-                    pnl=float("nan"),
-                    max_drawdown=float("nan"),
-                    sharpe=float("nan"),
-                    sharpe_ci_lo=float("nan"),
-                    sharpe_ci_hi=float("nan"),
-                    vs_bh=float("nan"),
-                    win_rate=float("nan"),
-                    avg_win=float("nan"),
-                    avg_loss=float("nan"),
-                    exposure=float("nan"),
-                    n_trades=0,
-                    start="",
-                    end="",
-                )
-            )
-            curves[name] = []
-            continue
-        if returns_col not in bt.columns or equity_col not in bt.columns:
-            raise KeyError(f"Period {name!r} missing required columns")
-
-        bt = bt.copy()
-        bt.index = pd.to_datetime(bt.index)
-        bt = bt.sort_index()
-
-        eq = bt[equity_col].astype(float)
-
-        cap0 = float(initial_capital[name] if isinstance(initial_capital, dict) else initial_capital)
-        if cap0 <= 0:
-            cap0 = float(eq.iloc[0]) if len(eq) else 1.0
-
-        # Percent return for the period (relative to starting capital)
-        pnl = (float(eq.iloc[-1]) / cap0 - 1.0) * 100.0
-
-        vs_bh = float("nan")
-        if baseline_periods is not None and name in baseline_periods:
-            bh = baseline_periods.get(name)
-            if bh is not None and len(bh) and equity_col in bh.columns:
-                bh_eq = bh[equity_col].astype(float)
-                bh_cap0 = cap0
-                if bh_cap0 <= 0:
-                    bh_cap0 = float(bh_eq.iloc[0]) if len(bh_eq) else 1.0
-                bh_pnl = (float(bh_eq.iloc[-1]) / bh_cap0 - 1.0) * 100.0
-                vs_bh = pnl - bh_pnl
-
-        max_dd = max_drawdown_percent(eq)
-
-        # Canonical Sharpe: computed on daily returns derived from equity.
-        s = float(sharpe(eq))
-        s_ci = sharpe_bootstrap(eq)
-        s_lo = float(s_ci.get("lo", float("nan")))
-        s_hi = float(s_ci.get("hi", float("nan")))
-        # Trade stats: one definition, shared with the trades report (engine.trades.trade_summary).
-        ts = trade_summary(build_trade_ledger(bt, returns_col=returns_col, equity_col=equity_col))
-        trades = ts["n_trades"]
-        wr = ts["win_rate"] * 100.0
-        avg_win, avg_loss = ts["avg_win"] * 100.0, ts["avg_loss"] * 100.0
-
-        exposure = float(exposure_from_position(bt, pos_col="position"))
-
-        rows.append(
-            PeriodRow(
-                period=name,
-                pnl=pnl,
-                max_drawdown=max_dd,
-                sharpe=s,
-                sharpe_ci_lo=s_lo,
-                sharpe_ci_hi=s_hi,
-                vs_bh=vs_bh,
-                win_rate=wr,
-                avg_win=avg_win,
-                avg_loss=avg_loss,
-                exposure=exposure,
-                n_trades=trades,
-                start=fmt_ts(bt.index.min()),
-                end=fmt_ts(bt.index.max()),
-            )
-        )
-
-        curves[name] = _curve(eq)
-
-    # Compute the summary before rounding any of the individual rows.
+    rows = period_metrics(periods, initial_capital, baseline_periods, equity_col=equity_col, returns_col=returns_col)
+    curves = {r.period: _curve(r.equity) for r in rows}
     exclude = set(score_exclude or [])
-    scored = [r for r in rows if r.period not in exclude]
-    returns = [r.pnl for r in scored if np.isfinite(r.pnl)]
-    sharpes = [r.sharpe for r in scored if np.isfinite(r.sharpe)]
-    summary = (
-        sum(returns),
-        min((r.max_drawdown for r in scored if np.isfinite(r.max_drawdown)), default=np.nan),
-        float(np.mean(sharpes)) if sharpes else np.nan,
-        sum(r.n_trades for r in scored),
-    )
+    summary = performance_summary([r for r in rows if r.period not in exclude])
     html = _render_equity(title, symbol, rows, curves, summary, exclude, costs)
     out_path.write_text(html, encoding="utf-8")
     if save_preview:
@@ -166,14 +69,8 @@ def report_periods_equity_only(
     return out_path
 
 
-def _number(value: float, suffix: str = "", *, signed: bool = False) -> str:
-    if not np.isfinite(value):
-        return "—"
-    return (f"{value:+,.2f}" if signed else f"{value:,.2f}") + suffix
-
-
 def _render_equity(
-    title: str, symbol: str, rows: list[PeriodRow], curves: dict[str, list],
+    title: str, symbol: str, rows: list[PeriodMetrics], curves: dict[str, list],
     summary: tuple[float, float, float, int], exclude: set[str], costs: list[tuple[str, str, str]] | None,
 ) -> str:
     total, worst, average, trades = summary
@@ -189,15 +86,15 @@ def _render_equity(
         name = escape(row.period)
         holdout = row.period in exclude
         badge = ' <span class="badge">Holdout</span>' if holdout else ""
-        ci = f"{_number(row.sharpe_ci_lo)} / {_number(row.sharpe_ci_hi)}"
+        ci = f"{number(row.sharpe_ci_lo)} / {number(row.sharpe_ci_hi)}"
         table.append(f"""<tr{' class="holdout"' if holdout else ''}>
           <td>{name}</td>
-          <td class="{tone(row.pnl)}">{_number(row.pnl, "%")}</td>
-          <td>{_number(row.vs_bh, "%", signed=True)}</td>
-          <td class="{tone(row.max_drawdown)}">{_number(row.max_drawdown, "%")}</td>
-          <td>{_number(row.sharpe)}</td><td>{ci}</td>
-          <td>{_number(row.win_rate, "%")}</td><td>{_number(row.avg_win, "%")}</td>
-          <td>{_number(row.avg_loss, "%")}</td><td>{_number(row.exposure, "%")}</td>
+          <td class="{tone(row.pnl)}">{number(row.pnl, "%")}</td>
+          <td>{number(row.vs_bh, "%", signed=True)}</td>
+          <td class="{tone(row.max_drawdown)}">{number(row.max_drawdown, "%")}</td>
+          <td>{number(row.sharpe)}</td><td>{ci}</td>
+          <td>{number(row.win_rate, "%")}</td><td>{number(row.avg_win, "%")}</td>
+          <td>{number(row.avg_loss, "%")}</td><td>{number(row.exposure, "%")}</td>
           <td>{row.n_trades}</td>
         </tr>""")
         points = curves[row.period]
@@ -209,9 +106,9 @@ def _render_equity(
         </article>""")
 
     body = f"""<dl class="card summary">
-      <div><dt>Sum of returns</dt><dd class="{tone(total)}">{_number(total, "%", signed=True)}</dd></div>
-      <div><dt>Worst drawdown</dt><dd class="{tone(worst)}">{_number(worst, "%")}</dd></div>
-      <div><dt>Average Sharpe</dt><dd>{_number(average)}</dd></div>
+      <div><dt>Sum of returns</dt><dd class="{tone(total)}">{number(total, "%", signed=True)}</dd></div>
+      <div><dt>Worst drawdown</dt><dd class="{tone(worst)}">{number(worst, "%")}</dd></div>
+      <div><dt>Average Sharpe</dt><dd>{number(average)}</dd></div>
       <div><dt>Trades</dt><dd>{trades:,}</dd></div>
     </dl>
     <section class="card">

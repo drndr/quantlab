@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
 
-from .trades import trade_windows
+from .trades import build_trade_ledger, trade_concentration, trade_summary, trade_windows
 
 if TYPE_CHECKING:
     from ..strategies.base import BacktestConfig
@@ -35,9 +36,13 @@ def daily_returns_from_equity(
     - If you need NY-5pm trading-day boundaries, implement that explicitly and
       keep this function as the single choke point.
     """
+    return _daily_closes(equity, tz).pct_change().dropna()
+
+
+def _daily_closes(equity, tz: str | None = "UTC") -> pd.Series:
     e = _to_series(equity).dropna().astype(float)
     if e.empty:
-        return pd.Series(dtype=float)
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([], tz=tz))
 
     if not isinstance(e.index, (pd.DatetimeIndex,)):
         raise TypeError("equity must be indexed by timestamps (DatetimeIndex)")
@@ -53,8 +58,7 @@ def daily_returns_from_equity(
     e.index = idx
     e = e.sort_index()
 
-    daily_close = e.resample("1D").last().dropna()
-    return daily_close.pct_change().dropna()
+    return e.resample("1D").last().dropna()
 
 
 def sharpe(
@@ -247,6 +251,131 @@ def exposure_from_position(
     return float((pos.abs() > 0.0).mean() * 100.0)
 
 
-# Trade-level stats (trade count, win rate, avg win/loss, profit factor) live in
-# engine/trades.py: build_trade_ledger() + trade_summary(). This module keeps only
-# equity-curve and position metrics, so each statistic has one definition.
+@dataclass
+class PeriodMetrics:
+    """One independent run. Returns, exposure and drawdowns are in percent."""
+    period: str
+    capital: float
+    equity: pd.Series
+    ledger: pd.DataFrame
+    pnl: float = np.nan
+    benchmark: float = np.nan
+    vs_bh: float = np.nan
+    max_drawdown: float = np.nan
+    sharpe: float = np.nan
+    sharpe_ci_lo: float = np.nan
+    sharpe_ci_hi: float = np.nan
+    win_rate: float = np.nan
+    avg_win: float = np.nan
+    avg_loss: float = np.nan
+    exposure: float = np.nan
+    n_trades: int = 0
+
+
+def period_metrics(
+    periods: dict[str, pd.DataFrame], initial_capital: float | dict[str, float],
+    baseline_periods: dict[str, pd.DataFrame] | None = None, *,
+    equity_col: str = "equity", returns_col: str = "returns_net",
+) -> list[PeriodMetrics]:
+    """Shared full-resolution inputs and statistics for multi-year and annual runs."""
+    rows = []
+    for name, bt in periods.items():
+        capital = float(initial_capital[name] if isinstance(initial_capital, dict) else initial_capital)
+        if bt is None or bt.empty:
+            rows.append(PeriodMetrics(name, capital, pd.Series(dtype=float), pd.DataFrame()))
+            continue
+        bt = bt.copy()
+        bt.index = pd.to_datetime(bt.index, utc=True)
+        bt = bt.sort_index()
+        eq = bt[equity_col].astype(float)
+        if capital <= 0:
+            capital = float(eq.iloc[0])
+        pnl = (eq.iloc[-1] / capital - 1) * 100
+        bh = (baseline_periods or {}).get(name)
+        benchmark = np.nan
+        if bh is not None and not bh.empty and equity_col in bh:
+            benchmark = (float(bh[equity_col].sort_index().iloc[-1]) / capital - 1) * 100
+        ci = sharpe_bootstrap(eq)
+        ledger = build_trade_ledger(bt, returns_col=returns_col, equity_col=equity_col)
+        stats = trade_summary(ledger)
+        rows.append(PeriodMetrics(
+            name, capital, eq, ledger, pnl=pnl, benchmark=benchmark, vs_bh=pnl - benchmark,
+            max_drawdown=max_drawdown_percent(eq), sharpe=sharpe(eq),
+            sharpe_ci_lo=ci["lo"], sharpe_ci_hi=ci["hi"], exposure=exposure_from_position(bt),
+            n_trades=stats["n_trades"], win_rate=100 * stats["win_rate"],
+            avg_win=100 * stats["avg_win"], avg_loss=100 * stats["avg_loss"],
+        ))
+    return rows
+
+
+def performance_summary(rows: list[PeriodMetrics]) -> tuple[float, float, float, int]:
+    sharpes = [r.sharpe for r in rows if np.isfinite(r.sharpe)]
+    return (
+        sum(r.pnl for r in rows if np.isfinite(r.pnl)),
+        min((r.max_drawdown for r in rows if np.isfinite(r.max_drawdown)), default=np.nan),
+        float(np.mean(sharpes)) if sharpes else np.nan,
+        sum(r.n_trades for r in rows),
+    )
+
+
+def daily_pnl(equity: pd.Series, capital: float) -> pd.Series:
+    """UTC close-to-close dollars, including the first day relative to starting capital."""
+    close = _daily_closes(equity)
+    return close - close.shift(fill_value=capital)
+
+
+def daily_concentration(pnl: pd.Series, capital: float) -> dict:
+    """Daily tails relative to initial capital and shares of gross winning/losing days."""
+    wins, losses = pnl[pnl > 0], pnl[pnl < 0]
+    return {
+        "win_days": len(wins), "loss_days": len(losses),
+        "ratio": len(wins) / len(losses) if len(losses) else np.nan,
+        "p90_win": wins.quantile(.9) * 100 / capital,
+        "p10_loss": losses.quantile(.1) * 100 / capital,
+        "top5_share": 100 * wins.nlargest(5).sum() / wins.sum() if len(wins) else np.nan,
+        "worst5_share": 100 * losses.nsmallest(5).sum() / losses.sum() if len(losses) else np.nan,
+    }
+
+
+def robustness_metrics(rows: list[PeriodMetrics], exclude: set[str]) -> dict:
+    """Calendar contributions and concentration across independently reset years.
+
+    Holdouts get their own rows only. Exclusions subtract observed contributions
+    from the original observations without changing subsequent positions.
+    """
+    monthly, tails = {}, {}
+    scored, daily = [], []
+    for row in rows:
+        days = daily_pnl(row.equity, row.capital)
+        tails[row.period] = daily_concentration(days, row.capital)
+        # Sum dollar changes before normalizing. A missing month stays missing.
+        months = days.groupby(days.index.month).sum() * 100 / row.capital
+        monthly[row.period] = months
+        if row.period not in exclude and np.isfinite(row.pnl):
+            scored.append(row)
+            daily.append(days)
+
+    years = pd.Series({r.period: r.pnl for r in scored}, dtype=float)
+    profits = pd.Series([r.equity.iloc[-1] - r.capital for r in scored], dtype=float)
+    net = profits.sum(min_count=1)
+    months = pd.concat({r.period: monthly[r.period] for r in scored}) if scored else pd.Series(dtype=float)
+    days = pd.concat(daily) if daily else pd.Series(dtype=float)
+    top_days = days[days > 0].nlargest(5)
+    trades = trade_concentration([r.ledger for r in scored])
+    total = years.sum(min_count=1)
+    return {
+        "monthly": monthly, "daily": tails,
+        "through": max((r.equity.index[-1] for r in rows if not r.equity.empty), default=None),
+        "years": len(years), "profitable_years": int((years > 0).sum()),
+        "median_year": years.median(), "worst_year": years.min(),
+        "best_year": years.idxmax() if len(years) else None,
+        "best_year_share": 100 * profits.max() / net if net > 0 else np.nan,
+        "months": len(months), "profitable_months": int((months > 0).sum()),
+        "best_month": months.idxmax() if len(months) else None,
+        "sum_return": total, "without_best_year": total - years.max(),
+        "without_best_month": total - months.max(),
+        "net_pnl": net, "top_day_count": len(top_days),
+        "pnl_without_best_days": net - top_days.sum(),
+        "pnl_without_best_trades": net - trades["top_trade_pnl"],
+        **trades,
+    }

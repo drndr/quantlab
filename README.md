@@ -237,7 +237,9 @@ The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'
   Expand **Execution costs** for the assumptions.
 - **Trades** shows the return distribution, holding duration and entry month. Expand a period
   for its largest gains and losses. Each performance run also writes this report.
-- **Robustness**: one row per year.
+- **Robustness** compares independent yearly runs with buy & hold. Monthly equity changes
+  use each year's starting capital so they add up to its return. The concentration checks
+  show how much remains after removing the biggest gains from the tuning years.
 - Every report shows the costs it ran with. Holdouts are shown by period, and left out of the header totals and the pooled month and duration tables.
 - The strategy reports compare with buy & hold ("vs B&H"), which is gold's price.
 

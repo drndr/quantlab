@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 from quantlab.engine.backtest import backtest_positions_account_margin
-from quantlab.engine.trades import agg_trade_table, build_trade_ledger, trade_summary
+from quantlab.engine.trades import agg_trade_table, build_trade_ledger, trade_concentration, trade_summary
 from quantlab.reporting.generate_equity_report import report_periods_equity_only
 from quantlab.reporting.generate_trades_report import report_periods_trades_html
 
@@ -31,6 +31,14 @@ def test_summary_reconciles_with_account() -> None:
     assert abs(s["sum_pnl"] - (bt["equity"].iloc[-1] - bt["equity"].iloc[0])) < 1e-9  # +2
     assert abs(s["profit_factor"] - (3 + 4) / 5) < 1e-9  # dollars
     assert abs(s["sum_costs"] - bt["costs"].sum()) < 1e-9
+
+
+def test_concentration_pools_winners_and_resets_streaks_at_flat_trades_and_year_end():
+    stats = trade_concentration([
+        pd.DataFrame({"pnl_net": [1, 2, 3, -1, -2]}),
+        pd.DataFrame({"pnl_net": [-3, -4, 0, -5, 4, 5, 6]}),
+    ])
+    assert stats == {"top_trade_count": 5, "top_trade_pnl": 20, "longest_losing_streak": 2}
 
 
 def test_bucket_table_uses_the_same_definitions() -> None:
