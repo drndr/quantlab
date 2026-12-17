@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +7,6 @@ import pandas as pd
 
 from quantlab.reporting.generate_equity_report import report_periods_equity_only
 from quantlab.reporting.generate_robustness_report import report_robustness
-from quantlab.webui.runner import save_curves
 from quantlab.webui.templates import _saved_curves, _snapshot
 
 
@@ -82,15 +80,18 @@ def test_explorer_marks_holdouts_in_both_saved_reports(tmp_path: Path) -> None:
 
 def test_curve_preserves_intraday_extremes_and_matches_its_report(tmp_path: Path) -> None:
     idx = pd.date_range("2024-01-01", periods=5000, freq="5min", tz="UTC")
-    bt = pd.DataFrame({"equity": 1000.0}, index=idx)
+    bt = pd.DataFrame({"equity": 1000.0, "position": 0.0, "returns_net": 0.0}, index=idx)
     bt.iloc[100:102, 0] = [1200, 900]
-    report = tmp_path / "strategy.html"
-    report.write_text("first", encoding="utf-8")
-    save_curves(report, {"A": bt, "B": bt})
-    saved = json.loads(report.with_suffix(".curves.json").read_text(encoding="utf-8"))
-    assert set(saved["curves"]) == {"A", "B"}
-    rows = [{"Period": "A"}, {"Period": "missing"}]
-    points = _saved_curves(report, rows)["A"]
+    report = report_periods_equity_only(
+        periods={"A": bt, "B": bt}, out_path=tmp_path / "strategy.html", title="Toy BT",
+        initial_capital=1000, score_exclude=["B"], save_preview=True,
+    )
+    html = report.read_text(encoding="utf-8")
+    assert html.count('data-points=') == 2 and 'class="badge">Holdout' in html
+    rows = [{"Period": "A"}, {"Period": "B"}, {"Period": "missing"}]
+    curves = _saved_curves(report, rows)
+    assert set(curves) == {"A", "B"}
+    points = curves["A"]
     assert len(points) < len(bt)
     assert points[0][0] == idx[0].timestamp() and points[-1][0] == idx[-1].timestamp()
     assert max(p[1] for p in points) == 1200

@@ -233,7 +233,8 @@ The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'
 | MA crossover | long while EMA 30 > EMA 110 (5m): the strategy's base signal without its gates | 1 oz | the config's |
 | Mean reversion | long when the 5m close is 1 standard deviation below its 50-bar mean, flat back at the mean | 1 oz | the config's |
 
-- **Performance**: the tuning periods and holdouts, with an equity chart each. Its run also writes the trade breakdown.
+- **Equity** compares periods in a sortable table with interactive curves that work offline.
+  Expand **Execution costs** for the assumptions.
 - **Robustness**: one row per year.
 - Every report shows the costs it ran with. Holdouts are shown by period, and left out of the header totals and the pooled month and duration tables.
 - The strategy reports compare with buy & hold ("vs B&H"), which is gold's price.

@@ -1,40 +1,44 @@
 from __future__ import annotations
 
-import base64
-import io
+import hashlib
+import json
+from html import escape
 from pathlib import Path
 
-import matplotlib
-
-matplotlib.use("Agg")  # PNGs for the HTML only; a GUI backend (Tk) fails intermittently in servers/tests
-import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np
 import pandas as pd
 
-from ..engine.metrics import (
-    max_drawdown_percent,
-    sharpe,
-    sharpe_bootstrap,
-    exposure_from_position,
-)
+from ..engine.metrics import drawdown_series, exposure_from_position, max_drawdown_percent, sharpe, sharpe_bootstrap
 from ..engine.trades import build_trade_ledger, trade_summary
+from .report_common import PeriodRow, asset, fmt_ts, report_page, tone
 
 
-from .report_common import PeriodRow, safe_float, fmt_ts, COSTS_CSS, costs_html
+def report_hash(path: Path) -> str:
+    """Tie the preview to the saved HTML, independent of Git line endings."""
+    return hashlib.sha256(path.read_text(encoding="utf-8").encode()).hexdigest()
 
 
-def _fig_to_data_uri(fig) -> str:
-    bio = io.BytesIO()
-    # Slightly lower DPI keeps files smaller.
-    # Avoid bbox_inches='tight' here: it can introduce inconsistent padding/cropping
-    # across periods (and makes charts feel "flattened").
-    fig.savefig(bio, format="png", dpi=130)
-    plt.close(fig)
-    b64 = base64.b64encode(bio.getvalue()).decode("ascii")
-    return f"data:image/png;base64,{b64}"
+def _curve(equity: pd.Series) -> list:
+    """UTC seconds, equity and drawdown %. Measure risk before sampling for display."""
+    values = equity.to_numpy(dtype=float)
+    if not len(values) or not np.isfinite(values).all() or values[0] <= 0:
+        return []
+    dd = drawdown_series(equity).to_numpy() * 100
+    # Keep both ends and the extremes of each bucket, including intraday troughs.
+    keep = {0, len(values) - 1}
+    step = (len(values) + 319) // 320
+    for i in range(0, len(values), step):
+        part = values[i:i + step]
+        keep.update((i + part.argmax(), i + part.argmin(), i + dd[i:i + step].argmin()))
+    return [[int(equity.index[i].timestamp()), round(float(values[i]), 2), round(float(dd[i]), 3)]
+            for i in sorted(keep)]
 
 
-# (trade metric helpers live in quantlab.engine.metrics)
+def save_curves(report: Path, curves: dict[str, list]) -> None:
+    payload = {"report": report_hash(report), "curves": curves}
+    report.with_suffix(".curves.json").write_text(
+        json.dumps(payload, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
 
 
 def report_periods_equity_only(
@@ -48,24 +52,15 @@ def report_periods_equity_only(
     baseline_periods: dict[str, pd.DataFrame] | None = None,
     score_exclude: list[str] | set[str] | None = None,
     costs: list[tuple[str, str, str]] | None = None,
+    symbol: str = "",
+    save_preview: bool = False,
 ) -> Path:
-    """Single-file HTML report for multiple periods.
-
-    Table columns (as requested): PnL, Max Drawdown, Sharpe, Number of Trades.
-    One plot per period: equity curve.
-
-    PnL is computed as a *percent return* (equity_end - 1) * 100.
-
-    initial_capital can be:
-    - float: same capital for every period
-    - dict[str,float]: per-period capital (recommended when sizing is 1 lot and
-      entry price differs per period).
-    """
+    """Write an offline equity report. The Explorer also stores the same samples next to it."""
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     rows: list[PeriodRow] = []
-    charts: list[tuple[str, str | None]] = []
+    curves: dict[str, list] = {}
 
     for name, bt in periods.items():
         if bt is None or len(bt) == 0:
@@ -88,7 +83,7 @@ def report_periods_equity_only(
                     end="",
                 )
             )
-            charts.append((name, None))
+            curves[name] = []
             continue
         if returns_col not in bt.columns or equity_col not in bt.columns:
             raise KeyError(f"Period {name!r} missing required columns")
@@ -97,7 +92,6 @@ def report_periods_equity_only(
         bt.index = pd.to_datetime(bt.index)
         bt = bt.sort_index()
 
-        r = bt[returns_col].astype(float)
         eq = bt[equity_col].astype(float)
 
         cap0 = float(initial_capital[name] if isinstance(initial_capital, dict) else initial_capital)
@@ -152,374 +146,92 @@ def report_periods_equity_only(
             )
         )
 
-        # Plot (compact). Reduce x-axis label clutter using ConciseDateFormatter.
-        fig, ax = plt.subplots(figsize=(4.9, 3.6))
-        ax.plot(eq.index, eq.values, lw=1.1)
-        # Title is rendered in HTML (chart-title). Avoid matplotlib title to reduce top whitespace.
-        ax.grid(True, alpha=0.25)
+        curves[name] = _curve(eq)
 
-        # Y zoom: matplotlib autoscale + margins can still feel "too zoomed" on flat-ish periods
-        # because the y-range is tiny. We enforce a minimum absolute padding based on equity level.
-        ax.margins(x=0.01, y=0.05)
-        try:
-            y0 = float(np.nanmin(eq.values))
-            y1 = float(np.nanmax(eq.values))
-            if np.isfinite(y0) and np.isfinite(y1):
-                center = 0.5 * (y0 + y1)
-                span = y1 - y0
-                # pad is max of:
-                # - relative-to-span padding (for normal periods)
-                # - relative-to-level padding (for flat-ish periods)
-                # - an absolute floor (for small numbers)
-                pad = max(0.20 * span, 0.02 * abs(center), 1.0)
-                ax.set_ylim(y0 - pad, y1 + pad)
-        except Exception:
-            pass
-
-        # Give y-axis labels more room (avoid clipping/squishing).
-        ax.tick_params(axis="y", labelsize=8)
-        ax.tick_params(axis="x", labelsize=8)
-        fig.subplots_adjust(left=0.16, right=0.99, top=0.995, bottom=0.14)
-
-        try:
-            import matplotlib.dates as mdates
-
-            loc = mdates.AutoDateLocator(minticks=3, maxticks=5)
-            ax.xaxis.set_major_locator(loc)
-            ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(loc))
-        except Exception:
-            pass
-
-        charts.append((name, _fig_to_data_uri(fig)))
-
-    def pct(x: float) -> str:
-        x = safe_float(x)
-        if np.isnan(x):
-            return "nan"
-        return f"{x:,.2f}%"
-
-    def pct_signed(x: float) -> str:
-        x = safe_float(x)
-        if np.isnan(x):
-            return "nan"
-        return f"{x:+,.2f}%"
-
-    def num(x: float) -> str:
-        x = safe_float(x)
-        if np.isnan(x):
-            return "nan"
-        return f"{x:,.2f}"
-
-    tr = []
-    for r in rows:
-        tr.append(
-            "<tr>"
-            f"<td class='period'>{r.period}</td>"
-            f"<td class='num mono'>{pct(r.pnl)}</td>"
-            f"<td class='num mono'>{pct_signed(r.vs_bh)}</td>"
-            f"<td class='num mono'>{pct(r.max_drawdown)}</td>"
-            f"<td class='num mono'>{num(r.sharpe)}</td>"
-            f"<td class='num mono'>{num(r.sharpe_ci_lo)}/{num(r.sharpe_ci_hi)}</td>"
-            f"<td class='num mono'>{pct(r.win_rate)}</td>"
-            f"<td class='num mono'>{pct(r.avg_win)}</td>"
-            f"<td class='num mono'>{pct(r.avg_loss)}</td>"
-            f"<td class='num mono'>{pct(r.exposure)}</td>"
-            f"<td class='num mono'>{r.n_trades}</td>"
-            "</tr>"
-        )
-
-    # Top summary strip (scored periods only, if score_exclude is set)
+    # Compute the summary before rounding any of the individual rows.
     exclude = set(score_exclude or [])
-    scored_rows = [r for r in rows if r.period not in exclude]
-
-    total_trades = int(sum((r.n_trades or 0) for r in scored_rows))
-
-    # Sum PnL across scored periods (matches rnd scoring).
-    sum_pnl = float(sum((r.pnl for r in scored_rows if np.isfinite(r.pnl)), 0.0))
-
-    # Worst drawdown (most negative)
-    worst_dd = float(min((r.max_drawdown for r in scored_rows if np.isfinite(r.max_drawdown)), default=float("nan")))
-
-    # Average sharpe across periods (simple mean)
-    sh_list = [r.sharpe for r in scored_rows if np.isfinite(r.sharpe)]
-    avg_sharpe = float(np.mean(sh_list)) if sh_list else float("nan")
-
-    holdout_note = ""
-    if exclude:
-        holdout_note = f"Holdout excluded from header stats: {sorted(exclude)}"
-
-    charts_html = ["<div class='charts' id='charts'>"]
-
-    for name, uri in charts:
-        if uri is None:
-            charts_html.append(
-                "".join(
-                    [
-                        "<div class='chart'>",
-                        f"<div class='chart-title'>Equity — {name}</div>",
-                        "<div class='chart-missing'>No data for this period</div>",
-                        "</div>",
-                    ]
-                )
-            )
-        else:
-            charts_html.append(
-                "".join(
-                    [
-                        "<div class='chart'>",
-                        f"<div class='chart-title'>Equity — {name}</div>",
-                        f"<img alt='Equity {name}' src='{uri}' />",
-                        "</div>",
-                    ]
-                )
-            )
-
-    charts_html.append("</div>")
-
-    # (lightbox removed)
-
-    archetype = title.split("(", 1)[0].strip() if title else "Report"
-    parts = title.split(" + ") if title else []
-    base_line = parts[0] if parts else title
-    hyper = parts[1:] if len(parts) > 1 else []
-
-    hyper_items = "".join([f"<li><span class='mono'>{p}</span></li>" for p in hyper])
-
-    html = f"""<!doctype html>
-<html lang=\"en\">
-<head>
-  <meta charset=\"utf-8\"/>
-  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"/>
-  <title>{archetype}</title>
-  <style>
-    :root {{
-      /* Dark mode defaults */
-      --fg:#e5e7eb;
-      --muted:#9ca3af;
-      --bg:#0b1220;
-      --border:#223047;
-      --card:#111a2b;
-      --card2:#0f172a;
-      --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    }}
-
-    * {{ box-sizing: border-box; }}
-
-    body {{
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
-      color:var(--fg);
-      background:var(--bg);
-      margin: 0;
-      line-height: 1.45;
-    }}
-
-    .page {{
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 26px 18px 34px;
-    }}
-
-    .header {{
-      background: radial-gradient(900px 420px at 20% -20%, rgba(96,165,250,0.18), rgba(0,0,0,0) 55%),
-                  linear-gradient(180deg, rgba(17,26,43,0.98), rgba(15,23,42,0.92));
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      box-shadow: var(--shadow);
-      padding: 18px 18px 16px;
-      margin-bottom: 14px;
-    }}
-
-    h1 {{ margin: 0 0 6px 0; font-size: 30px; letter-spacing: -0.6px; }}
-    .sub {{ color:var(--muted); font-size: 12px; }}
-    .subtitle {{ color:var(--muted); font-size: 13px; margin-top: 2px; }}
-
-    .section {{ margin: 14px 0; }}
-
-    .summary-strip {{ display:flex; gap:10px; flex-wrap:wrap; margin-top: 10px; }}
-    .pill {{ background: var(--card2); border:1px solid var(--border); border-radius: 999px; padding: 8px 10px; font-size: 12px; color: var(--muted); }}
-    .pill b {{ color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }}
-
-    /* lightbox removed */
-
-    .card {{
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }}
-
-    .grid {{ display: grid; grid-template-columns: 1fr; gap: 12px; }}
-    @media (min-width: 900px) {{ .grid {{ grid-template-columns: 1.2fr 0.8fr; }} }}
-
-    .box {{ padding: 14px 14px; }}
-    .box h2 {{ margin: 0 0 10px 0; font-size: 14px; color: var(--fg); letter-spacing: -0.2px; }}
-
-    .kv {{
-      background: var(--card2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 10px;
-    }}
-    .kv .mono {{ font-family: var(--mono); font-size: 12px; line-height: 1.45; }}
-    ul.hyper {{ margin: 8px 0 0 18px; padding: 0; }}
-    ul.hyper li {{ margin: 4px 0; }}
-
-    table {{ border-collapse: separate; border-spacing: 0; width: 100%; }}
-    th, td {{ border-bottom: 1px solid var(--border); padding: 10px 12px; text-align: left; }}
-    th.num {{ text-align: right; }}
-    th {{
-      font-size: 12px;
-      color: var(--muted);
-      background: var(--card2);
-      position: sticky;
-      top: 0;
-      z-index: 1;
-    }}
-
-    /* No zebra striping; keep uniform row background */
-    tbody td {{ background: transparent; }}
-    tbody tr:hover td {{ background: rgba(96,165,250,0.10); }}
-
-    td.num {{ font-variant-numeric: tabular-nums; text-align: right; }}
-    td.small, .small {{ font-size: 12px; color: var(--muted); }}
-    .mono {{ font-family: var(--mono); font-variant-numeric: tabular-nums; }}
-    td.period {{ font-weight: 600; }}
-
-    /* Charts: two per row (tuning periods, then holdouts); one per row on small screens */
-    .charts {{ display: grid; grid-template-columns: 1fr; gap: 14px; }}
-    @media (min-width: 700px) {{ .charts {{ grid-template-columns: 1fr 1fr; }} }}
-    .chart {{
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      background: var(--card);
-      box-shadow: var(--shadow);
-      padding: 12px;
-      min-width: 0;
-    }}
-    .chart-title {{ font-size: 12px; color: var(--muted); margin: 0 0 8px 2px; }}
-    .chart img {{
-      width: 100%;
-      height: auto;
-      max-height: 520px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--card2);
-      display: block;
-    }}
-    .chart-missing {{
-      aspect-ratio: 4.9 / 3.6;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--muted);
-      background: var(--card2);
-      border: 1px dashed var(--border);
-      border-radius: 12px;
-      font-size: 12px;
-    }}
-
-    .footer {{ margin-top: 10px; }}
-{COSTS_CSS}  </style>
-</head>
-<body>
-  <div class='page'>
-    <div class='header'>
-      <h1>{archetype}</h1>
-      <div class='subtitle'>{base_line}</div>
-      <div class='summary-strip'>
-        <div class='pill'>Sum PnL: <b>{pct(sum_pnl)}</b></div>
-        <div class='pill'># Trades: <b>{total_trades:,}</b></div>
-        <div class='pill'>Avg Sharpe: <b>{num(avg_sharpe)}</b></div>
-        <div class='pill'>Worst MaxDD: <b>{pct(worst_dd)}</b></div>
-      </div>
-      <div class='sub'>{holdout_note}</div>
-      {costs_html(costs) if costs else ''}
-    </div>
-
-    <div class='section'>
-      <div class='card'>
-        <div class='box'>
-          <h2>Performance summary</h2>
-          <table id='perf-table'>
-            <thead>
-              <tr>
-                <th data-sort='text'>Period</th>
-                <th class='num' data-sort='num'>PnL</th>
-                <th class='num' data-sort='num'>vs B&H</th>
-                <th class='num' data-sort='num'>Max DD</th>
-                <th class='num' data-sort='num'>Sharpe</th>
-                <th class='num' data-sort='text'>Sharpe CI</th>
-                <th class='num' data-sort='num'>Win Rate</th>
-                <th class='num' data-sort='num'>Avg Win</th>
-                <th class='num' data-sort='num'>Avg Loss</th>
-                <th class='num' data-sort='num'>Exposure%</th>
-                <th class='num' data-sort='num'># Trades</th>
-              </tr>
-            </thead>
-            <tbody>
-              {''.join(tr)}
-            </tbody>
-          </table>
-          <div class='small' style='padding:10px 12px;'>Tip: click headers to sort.</div>
-        </div>
-      </div>
-    </div>
-
-    <div class='section'>
-      {''.join(charts_html)}
-    </div>
-
-    <script>
-      // Sortable table
-      (function() {{
-        const table = document.getElementById('perf-table');
-        if (!table) return;
-        const tbody = table.querySelector('tbody');
-        const getCell = (tr, idx) => tr.children[idx].innerText.trim();
-        const parseNum = (s) => {{
-          // handles 'nan', 'inf', '12.34%', '1,234.56'
-          if (!s) return Number.NEGATIVE_INFINITY;
-          const x = s.replace(/%/g,'').replace(/,/g,'');
-          const v = parseFloat(x);
-          return Number.isFinite(v) ? v : Number.NEGATIVE_INFINITY;
-        }};
-
-        let sortState = {{ idx: -1, asc: false }};
-
-        table.querySelectorAll('thead th').forEach((th, idx) => {{
-          th.style.cursor = 'pointer';
-          th.addEventListener('click', () => {{
-            const type = th.getAttribute('data-sort') || 'text';
-            const rows = Array.from(tbody.querySelectorAll('tr'));
-            const asc = (sortState.idx === idx) ? !sortState.asc : false;
-            sortState = {{ idx, asc }};
-
-            rows.sort((a,b) => {{
-              const A = getCell(a, idx);
-              const B = getCell(b, idx);
-              if (type === 'num') {{
-                return (parseNum(A) - parseNum(B)) * (asc ? 1 : -1);
-              }}
-              return A.localeCompare(B) * (asc ? 1 : -1);
-            }});
-
-            rows.forEach(r => tbody.appendChild(r));
-          }});
-        }});
-      }})();
-
-      // (lightbox removed)
-    </script>
-
-    <div class='footer small'>Generated by quantlab.generate_equity_report.report_periods_equity_only</div>
-  </div>
-</body>
-</html>
-"""
-
+    scored = [r for r in rows if r.period not in exclude]
+    returns = [r.pnl for r in scored if np.isfinite(r.pnl)]
+    sharpes = [r.sharpe for r in scored if np.isfinite(r.sharpe)]
+    summary = (
+        sum(returns),
+        min((r.max_drawdown for r in scored if np.isfinite(r.max_drawdown)), default=np.nan),
+        float(np.mean(sharpes)) if sharpes else np.nan,
+        sum(r.n_trades for r in scored),
+    )
+    html = _render_equity(title, symbol, rows, curves, summary, exclude, costs)
     out_path.write_text(html, encoding="utf-8")
+    if save_preview:
+        save_curves(out_path, curves)
     return out_path
 
 
+def _number(value: float, suffix: str = "", *, signed: bool = False) -> str:
+    if not np.isfinite(value):
+        return "—"
+    return (f"{value:+,.2f}" if signed else f"{value:,.2f}") + suffix
+
+
+def _render_equity(
+    title: str, symbol: str, rows: list[PeriodRow], curves: dict[str, list],
+    summary: tuple[float, float, float, int], exclude: set[str], costs: list[tuple[str, str, str]] | None,
+) -> str:
+    total, worst, average, trades = summary
+    legend = '<span class="note"><span class="legend">Holdouts</span> excluded from summary</span>' if exclude else ""
+    columns = ("Period", "PnL", "vs B&H", "Max DD", "Sharpe", "Sharpe CI", "Win Rate",
+               "Avg Win", "Avg Loss", "Exposure%", "# Trades")
+    headers = "".join(
+        f'<th data-sort="{"text" if key in ("Period", "Sharpe CI") else "num"}">{escape(key)}</th>'
+        for key in columns
+    )
+    table, cards = [], []
+    for i, row in enumerate(rows):
+        name = escape(row.period)
+        holdout = row.period in exclude
+        badge = ' <span class="badge">Holdout</span>' if holdout else ""
+        ci = f"{_number(row.sharpe_ci_lo)} / {_number(row.sharpe_ci_hi)}"
+        table.append(f"""<tr{' class="holdout"' if holdout else ''}>
+          <td>{name}</td>
+          <td class="{tone(row.pnl)}">{_number(row.pnl, "%")}</td>
+          <td>{_number(row.vs_bh, "%", signed=True)}</td>
+          <td class="{tone(row.max_drawdown)}">{_number(row.max_drawdown, "%")}</td>
+          <td>{_number(row.sharpe)}</td><td>{ci}</td>
+          <td>{_number(row.win_rate, "%")}</td><td>{_number(row.avg_win, "%")}</td>
+          <td>{_number(row.avg_loss, "%")}</td><td>{_number(row.exposure, "%")}</td>
+          <td>{row.n_trades}</td>
+        </tr>""")
+        points = curves[row.period]
+        end = f'<span class="note">Final equity <b>${points[-1][1]:,.2f}</b></span>' if points else ""
+        data = json.dumps(points, allow_nan=False, separators=(",", ":"))
+        cards.append(f"""<article class="card chart">
+          <div class="heading"><h3>{name}{badge}</h3>{end}</div>
+          <div class="canvas" id="period-{i}" data-points="{data}"></div>
+        </article>""")
+
+    body = f"""<dl class="card summary">
+      <div><dt>Sum of returns</dt><dd class="{tone(total)}">{_number(total, "%", signed=True)}</dd></div>
+      <div><dt>Worst drawdown</dt><dd class="{tone(worst)}">{_number(worst, "%")}</dd></div>
+      <div><dt>Average Sharpe</dt><dd>{_number(average)}</dd></div>
+      <div><dt>Trades</dt><dd>{trades:,}</dd></div>
+    </dl>
+    <section class="card">
+      <div class="heading table-heading"><h2>Performance by period</h2>{legend}</div>
+      <div class="scroll">
+        <table id="perf-table">
+          <thead><tr>{headers}</tr></thead>
+          <tbody>{''.join(table)}</tbody>
+        </table>
+      </div>
+    </section>
+    <div class="heading"><h2>Equity curves</h2><span class="note">Hover, tap or use arrow keys to inspect sampled bars</span></div>
+    <div class="charts">{''.join(cards)}</div>"""
+    script = asset("curve.js") + """
+for (const chart of document.querySelectorAll(".canvas")) {
+  const title = chart.previousElementSibling.querySelector("h3");
+  const points = JSON.parse(chart.dataset.points);
+  if (points.length) showCurve(chart, points, title.innerText, !!title.querySelector(".badge"));
+  else chart.innerHTML = '<p class="empty">No equity data for this period.</p>';
+}
+"""
+    return report_page(title=title, kind="Equity report", symbol=symbol, body=body,
+                       costs=costs, css=asset("curve.css"), script=script)

@@ -81,19 +81,6 @@ dd { font-size:21px; font-weight:550; letter-spacing:-.5px }
 .empty { text-align:center; margin:auto; padding:42px 12px }
 #chart-range { margin-left:5px; font-size:13px; font-weight:500; color:var(--muted); white-space:nowrap }
 #chart { flex:1; display:flex; min-height:230px; overflow-x:auto }
-.plot { flex:1; position:relative; display:flex; margin:40px 0 32px 49px }
-.grid { position:absolute; left:0; width:100%; border-top:1px dashed #35383f; font-size:11px; color:var(--muted) }
-.grid span { position:absolute; right:calc(100% + 8px); white-space:nowrap; line-height:0 }
-.zero { border-top:1px solid #60636b }
-.curve { margin:30px 9px 31px 54px; color:var(--gold); cursor:crosshair; touch-action:pan-y }
-.curve svg { position:absolute; width:100%; height:100%; overflow:visible; stroke-width:1.75 }
-.date { position:absolute; top:calc(100% + 11px); color:#bec2cb; font-size:12px; white-space:nowrap }
-.guide { position:absolute; height:100%; border-left:1px dashed #b5bac5 }
-.guide i { display:block; position:absolute; width:10px; height:10px; background:currentColor; border:2px solid var(--surface);
-  border-radius:50%; transform:translate(-55%,-50%) }
-.tip { position:absolute; padding:7px 10px; background:#101115f5; color:#f3f4f6; border:1px solid #454851;
-  white-space:pre; border-radius:6px; font-size:12px; line-height:1.65; pointer-events:none }
-.tip::first-line { color:#b5bac5; font-size:11px }
 .column { position:relative; flex:1; min-width:48px; display:flex; justify-content:center }
 .column span { position:absolute; top:calc(100% + 11px); color:#bec2cb; font-size:12px }
 .in-period { background:#efbd670a; box-shadow:inset 0 -2px var(--gold) }

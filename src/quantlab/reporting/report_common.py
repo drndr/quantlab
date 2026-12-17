@@ -9,8 +9,50 @@ Policy: keep this module *small* and dependency-light.
 
 from dataclasses import dataclass
 from html import escape
+from pathlib import Path
 
 import pandas as pd
+
+
+def asset(name: str) -> str:
+    """Inline local styles and scripts so reports also work from disk."""
+    return Path(__file__).with_name(name).read_text(encoding="utf-8")
+
+
+def tone(value: float) -> str:
+    return "gain" if value > 0 else "loss" if value < 0 else ""
+
+
+def report_page(
+    *, title: str, kind: str, body: str, symbol: str = "", costs: list[tuple[str, str, str]] | None = None,
+    css: str = "", script: str = "",
+) -> str:
+    costs_block = ""
+    if costs:
+        costs_block = f'<details class="card"><summary>Execution costs</summary>{costs_html(costs)}</details>'
+    instrument = f'<span class="instrument">{escape(symbol)} <b>5m</b></span>' if symbol else ""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{escape(title)} · {escape(kind)} · Quantlab</title>
+  <style>{css}{asset("report.css")}</style>
+</head>
+<body>
+  <header><div class="wrap brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23V13l6-4v14zm10 0V6l6-4v21zm10 0V11l6-4v16zM4 26h16l5 4H9z"/></svg>
+    <strong>Quantlab</strong><span class="kind">{escape(kind)}</span>{instrument}
+  </div></header>
+  <main class="wrap">
+    <h1>{escape(title)}</h1>
+    {body}
+    {costs_block}
+  </main>
+  <script>{asset("report.js")}{script}</script>
+</body>
+</html>
+"""
 
 # Styles for costs_html(); pages define --border and --muted.
 COSTS_CSS = """

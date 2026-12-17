@@ -13,9 +13,10 @@ import yaml
 from ..configs.schema import validate_config_file
 from ..periods import build_periods, holdout_names
 from ..pipeline import backtest_config, cost_lines
-from ..reporting.report_common import costs_html
+from ..reporting.generate_equity_report import report_hash
+from ..reporting.report_common import asset, costs_html
 from .config import StrategyInfo, get_strategies
-from .runner import get_report_path, report_hash
+from .runner import get_report_path
 
 HERE = Path(__file__).parent
 
@@ -147,8 +148,8 @@ def render_index() -> str:
     options, settings, rows = zip(*map(_entry, strategies))
     page = Template((HERE / "index.html").read_text(encoding="utf-8"))
     return page.substitute(
-        css=(HERE / "explorer.css").read_text(encoding="utf-8"),
-        script=(HERE / "explorer.js").read_text(encoding="utf-8"),
+        css=asset("curve.css") + (HERE / "explorer.css").read_text(encoding="utf-8"),
+        script=asset("curve.js") + (HERE / "explorer.js").read_text(encoding="utf-8"),
         options="".join(options), settings="".join(settings),
         rows="".join(rows) or '<tr><td class="empty" colspan="4">No saved reports yet. Run a backtest to create one.</td></tr>',
     )
