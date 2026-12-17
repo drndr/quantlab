@@ -235,6 +235,8 @@ The baselines ([baselines.py](src/quantlab/baselines.py)) run on `current.yaml`'
 
 - **Equity** compares periods in a sortable table with interactive curves that work offline.
   Expand **Execution costs** for the assumptions.
+- **Trades** shows the return distribution, holding duration and entry month. Expand a period
+  for its largest gains and losses. Each performance run also writes this report.
 - **Robustness**: one row per year.
 - Every report shows the costs it ran with. Holdouts are shown by period, and left out of the header totals and the pooled month and duration tables.
 - The strategy reports compare with buy & hold ("vs B&H"), which is gold's price.

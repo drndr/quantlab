@@ -86,8 +86,9 @@ def test_report_periods_trades_html_smoke(tmp_path: Path) -> None:
     assert out.exists()
     html = out.read_text(encoding="utf-8")
     assert "Toy" in html
-    # Basic sanity that it rendered some table markup.
-    assert "<table" in html
+    assert "<table" in html and 'class="histogram"' in html
+    # Both toy trades are profitable. Neither belongs in a second ranking as a loss.
+    assert "Largest gains" in html and "No losing trades" in html
 
 
 def test_ledger_side_with_and_without_a_timezone() -> None:

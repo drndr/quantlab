@@ -1,1151 +1,220 @@
 <!doctype html>
-<html lang='en'>
+<html lang="en">
 <head>
-  <meta charset='utf-8'/>
-  <meta name='viewport' content='width=device-width, initial-scale=1'/>
-  <title>Mean reversion (z-score, 50 bars) — trade breakdown</title>
-  <style>
-    :root {
-      --fg:#e5e7eb; --muted:#9ca3af; --bg:#0b1220;
-      --border:#223047; --card:#111a2b; --card2:#0f172a;
-      --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-    }
-    * { box-sizing:border-box; }
-    body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; color:var(--fg); background:var(--bg); margin:0; line-height:1.45; }
-    .page { max-width:1180px; margin:0 auto; padding:26px 18px 34px; }
-    .header { background: radial-gradient(900px 420px at 20% -20%, rgba(96,165,250,0.18), rgba(0,0,0,0) 55%), linear-gradient(180deg, rgba(17,26,43,0.98), rgba(15,23,42,0.92)); border:1px solid var(--border); border-radius:20px; box-shadow:var(--shadow); padding:18px; margin-bottom:14px; }
-    h1 { margin:0 0 6px 0; font-size:30px; letter-spacing:-0.6px; }
-    .sub { color:var(--muted); font-size:12px; }
-    .summary-strip { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
-    .pill { background: var(--card2); border:1px solid var(--border); border-radius:999px; padding:8px 10px; font-size:12px; color:var(--muted); }
-    .pill b { color:var(--fg); font-weight:700; font-variant-numeric: tabular-nums; }
-
-    .card { background: var(--card); border:1px solid var(--border); border-radius:18px; box-shadow:var(--shadow); overflow:hidden; }
-    details.card { padding:0; }
-    details.card summary { padding:12px 14px; cursor:pointer; border-bottom:1px solid var(--border); color:var(--fg); }
-
-    .box { padding:14px; }
-    h2 { margin:0 0 10px 0; font-size:14px; }
-    h3 { margin:0 0 10px 0; font-size:13px; color:var(--muted); }
-
-    .grid2 { display:grid; grid-template-columns: 1fr; gap:12px; }
-    @media (min-width: 900px) { .grid2 { grid-template-columns: 1fr 1fr; } }
-
-    table.tbl { border-collapse:separate; border-spacing:0; width:100%; table-layout: fixed; }
-    .tbl { font-size: 11.5px; }
-    .tbl th, .tbl td {
-      border-bottom:1px solid var(--border);
-      padding:6px 7px;
-      text-align:left;
-      vertical-align: top;
-      /* Avoid horizontal scroll: wrap within cells */
-      white-space: normal;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      word-break: break-word;
-    }
-    .tbl th { font-size:11.5px; color:var(--muted); background: var(--card2); position: sticky; top:0; z-index:1; }
-    .tbl tbody tr:hover td { background: rgba(96,165,250,0.10); }
-
-    .chart { border:1px solid var(--border); border-radius:18px; background: var(--card); box-shadow:var(--shadow); padding:12px; }
-    .chart-title { font-size:12px; color:var(--muted); margin:0 0 8px 2px; }
-    .chart img { width:100%; height:auto; border:1px solid var(--border); border-radius:12px; background: var(--card2); display:block; }
-
-    .section { margin:14px 0; }
-
-    .costs { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
-    .costs-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-    .costs-row { display: grid; grid-template-columns: 120px max-content 1fr; gap: 12px; align-items: baseline; padding: 2px 0; }
-    .costs-label, .costs-detail, .costs-foot { color: var(--muted); }
-    .costs-detail { font-size: 12px; }
-    .costs-foot { font-size: 12px; margin-top: 6px; }
-    @media (max-width: 520px) { .costs-row { grid-template-columns: 1fr; gap: 0; padding: 4px 0; } }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mean reversion (z-score, 50 bars) · Trade report · Quantlab</title>
+  <style>.pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start }
+.pair th,.pair td { padding-inline:6px }
+.pair th:first-child,.pair td:first-child { padding-left:18px }
+.pair th:last-child,.pair td:last-child { padding-right:18px }
+.pair .empty { padding:24px; text-align:center }
+.periods { display:grid; gap:9px; grid-template-columns:minmax(0,1fr) }
+.period .note { float:right; font-weight:500 }
+.period .pair { border-top:1px solid var(--line); padding-bottom:6px }
+.period h3 { padding:12px 18px; font-size:14px }
+.histogram { display:flex; height:151px; position:relative; margin:11px 26px 35px 54px }
+.histogram > div { flex:1 }
+.histogram .level,.histogram .tick { position:absolute; color:var(--muted); font-size:11px }
+.level { width:100%; border-top:1px dashed #35383f }
+.level:first-child { border-top:1px solid #60636b }
+.level span { position:absolute; right:calc(100% + 8px); line-height:0 }
+.tick { top:100%; transform:translateX(-50%); padding-top:9px }
+.histogram .bin { display:flex; align-items:end; z-index:1; color:var(--gold) }
+.histogram .bin.loss { color:#ff8984 }
+.histogram .bin.gain { color:#64d7ac }
+.bin i { width:100%; background:currentColor; min-height:2px; border-right:1px solid var(--surface); border-radius:2px 2px 0 0 }
+.bin:is(:hover,:focus) { background:#ffffff20 }
+.histogram:has(.bin:hover) .bin:focus:not(:hover) { background:none }
+.histogram:has(.bin:hover) .bin:focus:not(:hover)::after { display:none }
+.bin:is(:hover,:focus)::after {
+  content:attr(aria-label); position:absolute; right:-8px; bottom:calc(100% + 20px);
+  font-size:12px; color:#f3f4f6; background:var(--surface); padding:3px 4px; white-space:nowrap;
+}
+@media (max-width:1180px) {
+  .period .pair { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:1090px) {
+  .pair { grid-template-columns:minmax(0,1fr) }
+}
+@media (max-width:520px) {
+  .pair th:first-child,.pair td:first-child { padding-left:14px }
+  .histogram { margin-left:41px; margin-right:22px }
+  .bin:is(:hover,:focus)::after { bottom:calc(100% + 3px); right:0; font-size:11px; border-radius:4px }
+}
+:root {
+  color-scheme:dark;
+  --surface:#191b20;
+  --line:#303238;
+  --muted:#a5abb8;
+  --gold:#efbd67;
+  --holdout:#c1aeff;
+  font:14px/1.45 "Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  background:#101114;
+  color:#f3f4f6;
+}
+* { box-sizing:border-box }
+body,h1,h2,h3,dl,dd { margin:0 }
+.wrap { width:min(1136px,92%); margin:auto }
+header { background:#15161a; border-bottom:1px solid var(--line) }
+.brand,.heading,.instrument { display:flex; align-items:center; gap:10px }
+.brand { height:60px }
+.brand svg { width:29px; fill:var(--gold) }
+.brand strong { font-size:20px; letter-spacing:-.7px }
+.kind { margin-left:6px; border-left:1px solid #404249; padding-left:16px; color:#bec2cb; font-weight:500 }
+.instrument { margin-left:auto; font-size:13px; font-weight:600 }
+.instrument b { color:#b8bdc6; background:#23262c; border-radius:5px; padding:2px 7px; font-size:12px }
+main { padding:22px 0 32px; display:grid; grid-template-columns:minmax(0,1fr); gap:18px }
+h1 { font-size:26px; letter-spacing:-.8px; overflow-wrap:anywhere; font-weight:600 }
+h2,h3 { font-size:17px; letter-spacing:-.3px; font-weight:600 }
+.heading { justify-content:space-between; flex-wrap:wrap }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; min-width:0 }
+.summary { display:grid; grid-template-columns:repeat(4,1fr); padding:18px 0 }
+.summary div { padding:0 22px }
+.summary div + div { border-left:1px solid var(--line) }
+dt,.note,.costs-label,.costs-detail { color:var(--muted); font-size:13px }
+dd { font-size:26px; font-weight:600; letter-spacing:-.65px }
+.gain { color:#64d7ac }
+.loss { color:#ff8984 }
+.legend,.badge,.holdout td:first-child,.curve.holdout { color:var(--holdout) }
+.legend::before,.badge::before,.holdout td:first-child::before {
+  content:""; display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:2px;
+  background:repeating-linear-gradient(135deg,#ffffff45 0 2px,transparent 2px 6px) #8a71cc;
+}
+.badge { font-size:12px; font-weight:500; margin-left:8px; letter-spacing:0 }
+.table-heading { padding:14px 22px }
+.scroll { overflow:auto; border-radius:0 0 14px 14px }
+table { width:100%; border-spacing:0; font-size:13px; white-space:nowrap }
+th,td { padding:10px 9px; text-align:right; border-top:1px solid var(--line) }
+th { background:#202229; font-size:12px; color:#bdc2cd; font-weight:500 }
+th:first-child,td:first-child { position:sticky; left:0; text-align:left; padding-left:22px }
+td:first-child { font-weight:600; background:var(--surface) }
+th:last-child,td:last-child { padding-right:22px }
+tr:hover td { background:#23262c }
+button,summary { cursor:pointer; font:inherit; color:inherit }
+button { padding:0; border:0; background:none }
+th button::after { content:"↕"; margin-left:4px; color:#878e9d }
+th[aria-sort=ascending] button::after { content:"↑" }
+th[aria-sort=descending] button::after { content:"↓" }
+th[aria-sort] button,th[aria-sort] button::after,button:hover,summary:hover { color:var(--gold) }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+.charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+.chart { padding:16px 21px }
+.chart .note b { font-size:15px; color:#f3f4f6; font-weight:600; margin-left:4px }
+.canvas { display:flex; height:235px; align-items:stretch }
+.curve svg { fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round }
+.empty { margin:auto; color:var(--muted) }
+summary { padding:14px 22px; font-weight:600 }
+summary::marker { color:var(--muted) }
+.costs { padding:0 22px 14px }
+.costs-title { display:none }
+.costs-row { display:grid; grid-template-columns:130px 190px 1fr; gap:10px; padding:6px 0; font-size:13px }
+@media (max-width:900px) {
+  .charts { grid-template-columns:1fr }
+}
+@media (max-width:640px) {
+  main { gap:14px; padding-top:16px }
+  .brand { height:54px; gap:6px }
+  .brand strong { font-size:17px }
+  .kind { padding-left:9px; font-size:12px }
+  .instrument { font-size:11px; gap:5px }
+  h1 { font-size:22px }
+  h2,h3 { font-size:15px }
+  .summary { grid-template-columns:1fr 1fr; row-gap:14px; padding:14px 0 }
+  .summary div { padding:0 14px }
+  .summary div:nth-child(odd) { border:none }
+  dd { font-size:22px }
+  .chart,.table-heading,summary { padding:13px 14px }
+  .heading { gap:5px }
+  .note,dt,.badge { font-size:12px }
+  th:first-child,td:first-child { padding-left:14px; border-right:1px solid var(--line) }
+  .canvas { height:215px }
+  .curve { margin:24px 4px 28px 44px }
+  .date,.grid { font-size:10px }
+  .costs { padding:0 14px 12px }
+  .costs-row { grid-template-columns:1fr auto; gap:3px }
+  .costs-detail { grid-column:1/-1 }
+}
+</style>
 </head>
 <body>
-  <div class='page'>
-    <div class='header'>
-      <h1>Mean reversion (z-score, 50 bars) — trade breakdown</h1>
-      <div class='sub'>Per-trade breakdown across periods + per-period top winners/losers.</div>
-      <div class='sub'>Holdouts ['2019', '2026'] are shown by period only: left out of the header, the histogram and the month and duration tables</div>
-      <div class='costs'><div class='costs-title'>Costs</div><div class='costs-row'><span class='costs-label'>Commission</span><b>$7.00 per lot</b><span class='costs-detail'>round turn ($3.50 per side)</span></div><div class='costs-row'><span class='costs-label'>Spread</span><b>$0.08/oz</b><span class='costs-detail'>fills at mid: half the spread per side, no extra slippage</span></div><div class='costs-row'><span class='costs-label'>Overnight swap</span><b>fed funds + 1.10%/yr</b><span class='costs-detail'>on longs at 17:00 New York, Wednesday ×3</span></div></div>
-      <div class='summary-strip'>
-        <div class='pill'># Trades: <b>6,973</b></div>
-        <div class='pill'>Win rate: <b>67.13%</b></div>
-        <div class='pill'>Sum PnL (net): <b>-362.10</b></div>
-        <!-- Sum costs removed -->
-        <div class='pill'>Avg bars/trade: <b>22.96</b></div>
-      </div>
+  <header><div class="wrap brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23V13l6-4v14zm10 0V6l6-4v21zm10 0V11l6-4v16zM4 26h16l5 4H9z"/></svg>
+    <strong>Quantlab</strong><span class="kind">Trade report</span><span class="instrument">XAUUSD <b>5m</b></span>
+  </div></header>
+  <main class="wrap">
+    <h1>Mean reversion (z-score, 50 bars)</h1>
+    <dl class="card summary">
+      <div><dt>Net P&amp;L</dt><dd class="loss">-$362.10</dd></div>
+      <div><dt>Trades</dt><dd>6,973</dd></div>
+      <div><dt>Win rate</dt><dd>67.13%</dd></div>
+      <div><dt>Avg bars per trade</dt><dd>22.96</dd></div>
+    </dl>
+    <div class="pair">
+      <section class="card">
+        <div class="heading table-heading"><h2>Trade returns</h2><span class="note">Trade count</span></div>
+        <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:25%"><span>1,000</span></div><div class="level" style="bottom:50%"><span>2,000</span></div><div class="level" style="bottom:75%"><span>3,000</span></div><div class="level" style="bottom:100%"><span>4,000</span></div><div class="tick" style="left:34.5563%"><span>-10%</span></div><div class="tick" style="left:77.6591%"><span>0%</span></div><div class="bin loss" tabindex="-1" role="img" aria-label="-18.02% to -17.69% · 1 trade"><i style="height:0.025%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin loss" tabindex="-1" role="img" aria-label="-12.05% to -11.72% · 1 trade"><i style="height:0.025%"></i></div><div></div><div></div><div></div><div class="bin loss" tabindex="-1" role="img" aria-label="-10.73% to -10.39% · 2 trades"><i style="height:0.05%"></i></div><div></div><div></div><div></div><div></div><div class="bin loss" tabindex="-1" role="img" aria-label="-9.07% to -8.74% · 1 trade"><i style="height:0.025%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-8.74% to -8.41% · 1 trade"><i style="height:0.025%"></i></div><div></div><div class="bin loss" tabindex="-1" role="img" aria-label="-8.07% to -7.74% · 2 trades"><i style="height:0.05%"></i></div><div></div><div class="bin loss" tabindex="-1" role="img" aria-label="-7.41% to -7.08% · 1 trade"><i style="height:0.025%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-7.08% to -6.75% · 1 trade"><i style="height:0.025%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-6.75% to -6.42% · 1 trade"><i style="height:0.025%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-6.42% to -6.09% · 3 trades"><i style="height:0.075%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-6.09% to -5.75% · 2 trades"><i style="height:0.05%"></i></div><div></div><div class="bin loss" tabindex="-1" role="img" aria-label="-5.42% to -5.09% · 2 trades"><i style="height:0.05%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-5.09% to -4.76% · 8 trades"><i style="height:0.2%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-4.76% to -4.43% · 4 trades"><i style="height:0.1%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-4.43% to -4.10% · 3 trades"><i style="height:0.075%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-4.10% to -3.77% · 10 trades"><i style="height:0.25%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-3.77% to -3.43% · 13 trades"><i style="height:0.325%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-3.43% to -3.10% · 13 trades"><i style="height:0.325%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-3.10% to -2.77% · 14 trades"><i style="height:0.35%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-2.77% to -2.44% · 35 trades"><i style="height:0.875%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-2.44% to -2.11% · 33 trades"><i style="height:0.825%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-2.11% to -1.78% · 41 trades"><i style="height:1.025%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-1.78% to -1.45% · 60 trades"><i style="height:1.5%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-1.45% to -1.11% · 105 trades"><i style="height:2.625%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-1.11% to -0.78% · 150 trades"><i style="height:3.75%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-0.78% to -0.45% · 281 trades"><i style="height:7.025%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-0.45% to -0.12% · 699 trades"><i style="height:17.475%"></i></div><div class="bin " tabindex="-1" role="img" aria-label="-0.12% to 0.21% · 3,290 trades"><i style="height:82.25%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="0.21% to 0.54% · 1,556 trades"><i style="height:38.9%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="0.54% to 0.87% · 413 trades"><i style="height:10.325%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="0.87% to 1.21% · 129 trades"><i style="height:3.225%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="1.21% to 1.54% · 45 trades"><i style="height:1.125%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="1.54% to 1.87% · 28 trades"><i style="height:0.7%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="1.87% to 2.20% · 12 trades"><i style="height:0.3%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="2.20% to 2.53% · 6 trades"><i style="height:0.15%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="2.53% to 2.86% · 4 trades"><i style="height:0.1%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="2.86% to 3.19% · 1 trade"><i style="height:0.025%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="3.19% to 3.53% · 1 trade"><i style="height:0.025%"></i></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="4.85% to 5.18% · 1 trade"><i style="height:0.025%"></i></div></div>
+      </section>
+      <section class="card">
+        <div class="heading table-heading"><h2>By period</h2><span class="note"><span class="legend">Holdouts</span> shown by period only</span></div>
+        <div class="scroll"><table><thead><tr><th>Period</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg return</th><th data-sort="num">Avg bars</th></tr></thead><tbody><tr><td>2020-2022</td><td>3,590</td><td class="loss">-386.25</td><td>66.13%</td><td>-0.01%</td><td>22.91</td></tr><tr><td>2023-2025</td><td>3,383</td><td class="gain">24.15</td><td>68.19%</td><td>0.01%</td><td>23.01</td></tr><tr class="holdout"><td>2019</td><td>1,138</td><td class="loss">-103.61</td><td>61.95%</td><td>-0.01%</td><td>23.85</td></tr><tr class="holdout"><td>2026</td><td>229</td><td class="loss">-840.79</td><td>65.50%</td><td>-0.57%</td><td>23.63</td></tr></tbody></table></div>
+      </section>
+      <section class="card">
+        <h2 class="table-heading">Holding duration</h2>
+        <div class="scroll"><table><thead><tr><th>Bars</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg return</th><th data-sort="num">Avg bars</th></tr></thead><tbody><tr><td>1</td><td>287</td><td class="gain">13.56</td><td>49.48%</td><td>0.00%</td><td>1.00</td></tr><tr><td>2-3</td><td>822</td><td class="gain">1,377.69</td><td>87.10%</td><td>0.19%</td><td>2.47</td></tr><tr><td>4-6</td><td>945</td><td class="gain">2,377.33</td><td>93.12%</td><td>0.28%</td><td>4.92</td></tr><tr><td>7-12</td><td>1,169</td><td class="gain">3,145.78</td><td>91.79%</td><td>0.30%</td><td>9.25</td></tr><tr><td>13-24</td><td>1,334</td><td class="gain">3,128.88</td><td>86.96%</td><td>0.27%</td><td>17.99</td></tr><tr><td>25-48</td><td>1,478</td><td class="loss">-510.36</td><td>45.81%</td><td>-0.04%</td><td>35.51</td></tr><tr><td>49-96</td><td>829</td><td class="loss">-7,249.13</td><td>3.98%</td><td>-0.98%</td><td>63.94</td></tr><tr><td>97-192</td><td>107</td><td class="loss">-2,521.69</td><td>0.00%</td><td>-2.58%</td><td>116.17</td></tr><tr><td>193+</td><td>2</td><td class="loss">-124.15</td><td>0.00%</td><td>-5.31%</td><td>199.50</td></tr></tbody></table></div>
+      </section>
+      <section class="card">
+        <h2 class="table-heading">Entry month</h2>
+        <div class="scroll"><table><thead><tr><th>Month</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg return</th><th data-sort="num">Avg bars</th></tr></thead><tbody><tr><td>Jan</td><td>565</td><td class="loss">-1.12</td><td>66.37%</td><td>0.00%</td><td>23.03</td></tr><tr><td>Feb</td><td>548</td><td class="loss">-60.43</td><td>66.97%</td><td>-0.01%</td><td>22.63</td></tr><tr><td>Mar</td><td>593</td><td class="gain">142.75</td><td>65.77%</td><td>0.03%</td><td>22.47</td></tr><tr><td>Apr</td><td>557</td><td class="loss">-14.93</td><td>67.50%</td><td>0.00%</td><td>23.43</td></tr><tr><td>May</td><td>568</td><td class="loss">-121.34</td><td>65.32%</td><td>-0.02%</td><td>23.79</td></tr><tr><td>Jun</td><td>605</td><td class="loss">-193.03</td><td>67.44%</td><td>-0.04%</td><td>24.03</td></tr><tr><td>Jul</td><td>623</td><td class="gain">103.30</td><td>69.98%</td><td>0.02%</td><td>21.32</td></tr><tr><td>Aug</td><td>629</td><td class="loss">-17.94</td><td>66.61%</td><td>0.00%</td><td>22.53</td></tr><tr><td>Sep</td><td>594</td><td class="gain">39.04</td><td>64.65%</td><td>0.01%</td><td>23.07</td></tr><tr><td>Oct</td><td>585</td><td class="loss">-48.50</td><td>70.26%</td><td>0.00%</td><td>22.83</td></tr><tr><td>Nov</td><td>548</td><td class="loss">-230.89</td><td>66.42%</td><td>-0.04%</td><td>23.91</td></tr><tr><td>Dec</td><td>558</td><td class="gain">40.99</td><td>68.10%</td><td>0.01%</td><td>22.67</td></tr></tbody></table></div>
+      </section>
     </div>
-
-    <div class='section grid2'>
-      <div class='chart'>
-        <div class='chart-title'>TOTAL trade return distribution</div>
-        <img alt='Trade return histogram' src='data:image/png;base64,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' />
-      </div>
-      <div class='card'><div class='box'>
-        <h2>Breakdown: by period</h2>
-        <table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>period</th>
-      <th>n_trades</th>
-      <th>win_rate</th>
-      <th>avg_return</th>
-      <th>sum_pnl</th>
-      <th>avg_bars</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>2020-2022</td>
-      <td>3590</td>
-      <td>66.13%</td>
-      <td>-0.01%</td>
-      <td>-386.25</td>
-      <td>22.91</td>
-    </tr>
-    <tr>
-      <td>2023-2025</td>
-      <td>3383</td>
-      <td>68.19%</td>
-      <td>0.01%</td>
-      <td>24.15</td>
-      <td>23.01</td>
-    </tr>
-    <tr>
-      <td>2019</td>
-      <td>1138</td>
-      <td>61.95%</td>
-      <td>-0.01%</td>
-      <td>-103.61</td>
-      <td>23.85</td>
-    </tr>
-    <tr>
-      <td>2026</td>
-      <td>229</td>
-      <td>65.50%</td>
-      <td>-0.57%</td>
-      <td>-840.79</td>
-      <td>23.63</td>
-    </tr>
-  </tbody>
-</table>
-      </div></div>
-    </div>
-
-    <div class='section grid2'>
-      <div class='card'><div class='box'><h2>Breakdown: by holding duration (bars)</h2>
-        <table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>duration_bin</th>
-      <th>n_trades</th>
-      <th>win_rate</th>
-      <th>avg_return</th>
-      <th>sum_pnl</th>
-      <th>avg_bars</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>7-12</td>
-      <td>1169</td>
-      <td>91.79%</td>
-      <td>0.30%</td>
-      <td>3,145.78</td>
-      <td>9.25</td>
-    </tr>
-    <tr>
-      <td>13-24</td>
-      <td>1334</td>
-      <td>86.96%</td>
-      <td>0.27%</td>
-      <td>3,128.88</td>
-      <td>17.99</td>
-    </tr>
-    <tr>
-      <td>4-6</td>
-      <td>945</td>
-      <td>93.12%</td>
-      <td>0.28%</td>
-      <td>2,377.33</td>
-      <td>4.92</td>
-    </tr>
-    <tr>
-      <td>2-3</td>
-      <td>822</td>
-      <td>87.10%</td>
-      <td>0.19%</td>
-      <td>1,377.69</td>
-      <td>2.47</td>
-    </tr>
-    <tr>
-      <td>1</td>
-      <td>287</td>
-      <td>49.48%</td>
-      <td>0.00%</td>
-      <td>13.56</td>
-      <td>1.00</td>
-    </tr>
-    <tr>
-      <td>193+</td>
-      <td>2</td>
-      <td>0.00%</td>
-      <td>-5.31%</td>
-      <td>-124.15</td>
-      <td>199.50</td>
-    </tr>
-    <tr>
-      <td>25-48</td>
-      <td>1478</td>
-      <td>45.81%</td>
-      <td>-0.04%</td>
-      <td>-510.36</td>
-      <td>35.51</td>
-    </tr>
-    <tr>
-      <td>97-192</td>
-      <td>107</td>
-      <td>0.00%</td>
-      <td>-2.58%</td>
-      <td>-2,521.69</td>
-      <td>116.17</td>
-    </tr>
-    <tr>
-      <td>49-96</td>
-      <td>829</td>
-      <td>3.98%</td>
-      <td>-0.98%</td>
-      <td>-7,249.13</td>
-      <td>63.94</td>
-    </tr>
-  </tbody>
-</table>
-      </div></div>
-      <div class='card'><div class='box'><h2>Breakdown: by calendar month (aggregated)</h2>
-        <table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>entry_month_of_year</th>
-      <th>n_trades</th>
-      <th>win_rate</th>
-      <th>avg_return</th>
-      <th>sum_pnl</th>
-      <th>avg_bars</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>Jan</td>
-      <td>565</td>
-      <td>66.37%</td>
-      <td>0.00%</td>
-      <td>-1.12</td>
-      <td>23.03</td>
-    </tr>
-    <tr>
-      <td>Feb</td>
-      <td>548</td>
-      <td>66.97%</td>
-      <td>-0.01%</td>
-      <td>-60.43</td>
-      <td>22.63</td>
-    </tr>
-    <tr>
-      <td>Mar</td>
-      <td>593</td>
-      <td>65.77%</td>
-      <td>0.03%</td>
-      <td>142.75</td>
-      <td>22.47</td>
-    </tr>
-    <tr>
-      <td>Apr</td>
-      <td>557</td>
-      <td>67.50%</td>
-      <td>0.00%</td>
-      <td>-14.93</td>
-      <td>23.43</td>
-    </tr>
-    <tr>
-      <td>May</td>
-      <td>568</td>
-      <td>65.32%</td>
-      <td>-0.02%</td>
-      <td>-121.34</td>
-      <td>23.79</td>
-    </tr>
-    <tr>
-      <td>Jun</td>
-      <td>605</td>
-      <td>67.44%</td>
-      <td>-0.04%</td>
-      <td>-193.03</td>
-      <td>24.03</td>
-    </tr>
-    <tr>
-      <td>Jul</td>
-      <td>623</td>
-      <td>69.98%</td>
-      <td>0.02%</td>
-      <td>103.30</td>
-      <td>21.32</td>
-    </tr>
-    <tr>
-      <td>Aug</td>
-      <td>629</td>
-      <td>66.61%</td>
-      <td>0.00%</td>
-      <td>-17.94</td>
-      <td>22.53</td>
-    </tr>
-    <tr>
-      <td>Sep</td>
-      <td>594</td>
-      <td>64.65%</td>
-      <td>0.01%</td>
-      <td>39.04</td>
-      <td>23.07</td>
-    </tr>
-    <tr>
-      <td>Oct</td>
-      <td>585</td>
-      <td>70.26%</td>
-      <td>0.00%</td>
-      <td>-48.50</td>
-      <td>22.83</td>
-    </tr>
-    <tr>
-      <td>Nov</td>
-      <td>548</td>
-      <td>66.42%</td>
-      <td>-0.04%</td>
-      <td>-230.89</td>
-      <td>23.91</td>
-    </tr>
-    <tr>
-      <td>Dec</td>
-      <td>558</td>
-      <td>68.10%</td>
-      <td>0.01%</td>
-      <td>40.99</td>
-      <td>22.67</td>
-    </tr>
-  </tbody>
-</table>
-      </div></div>
-    </div>
-
-    <div class='section'>
-      <h2 style='margin:0 0 10px 0;'>Per-period drilldown</h2>
-      <details class='card'>
-<summary><b>2020-2022</b> — 3,590 trades, sum pnl -386.25</summary>
-<div class='box'>
-<div class='grid2'>
-<div>
-<h3>Top winners</h3>
-<table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>trade_id</th>
-      <th>entry_time</th>
-      <th>exit_time</th>
-      <th>bars</th>
-      <th>pnl_net</th>
-      <th>trade_return</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>204</td>
-      <td>2020-03-06 15:30</td>
-      <td>2020-03-06 18:30</td>
-      <td>36</td>
-      <td>21.68</td>
-      <td>2.00%</td>
-    </tr>
-    <tr>
-      <td>2126</td>
-      <td>2021-10-13 12:45</td>
-      <td>2021-10-13 13:40</td>
-      <td>11</td>
-      <td>19.36</td>
-      <td>2.41%</td>
-    </tr>
-    <tr>
-      <td>2597</td>
-      <td>2022-03-08 17:55</td>
-      <td>2022-03-08 18:40</td>
-      <td>9</td>
-      <td>18.67</td>
-      <td>2.46%</td>
-    </tr>
-    <tr>
-      <td>158</td>
-      <td>2020-02-21 21:20</td>
-      <td>2020-02-23 23:10</td>
-      <td>10</td>
-      <td>18.25</td>
-      <td>1.80%</td>
-    </tr>
-    <tr>
-      <td>1038</td>
-      <td>2020-11-16 12:00</td>
-      <td>2020-11-16 14:00</td>
-      <td>24</td>
-      <td>16.44</td>
-      <td>1.63%</td>
-    </tr>
-    <tr>
-      <td>220</td>
-      <td>2020-03-13 01:25</td>
-      <td>2020-03-13 04:40</td>
-      <td>39</td>
-      <td>16.20</td>
-      <td>1.51%</td>
-    </tr>
-    <tr>
-      <td>3281</td>
-      <td>2022-09-21 18:10</td>
-      <td>2022-09-21 18:40</td>
-      <td>6</td>
-      <td>16.17</td>
-      <td>2.56%</td>
-    </tr>
-    <tr>
-      <td>1611</td>
-      <td>2021-05-07 12:10</td>
-      <td>2021-05-07 12:40</td>
-      <td>6</td>
-      <td>15.87</td>
-      <td>1.70%</td>
-    </tr>
-    <tr>
-      <td>68</td>
-      <td>2020-01-24 20:05</td>
-      <td>2020-01-26 23:10</td>
-      <td>25</td>
-      <td>14.41</td>
-      <td>1.49%</td>
-    </tr>
-    <tr>
-      <td>234</td>
-      <td>2020-03-18 22:10</td>
-      <td>2020-03-18 23:50</td>
-      <td>20</td>
-      <td>14.32</td>
-      <td>1.45%</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-<div>
-<h3>Top losers</h3>
-<table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>trade_id</th>
-      <th>entry_time</th>
-      <th>exit_time</th>
-      <th>bars</th>
-      <th>pnl_net</th>
-      <th>trade_return</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>1017</td>
-      <td>2020-11-09 11:30</td>
-      <td>2020-11-09 19:05</td>
-      <td>91</td>
-      <td>-92.74</td>
-      <td>-8.44%</td>
-    </tr>
-    <tr>
-      <td>723</td>
-      <td>2020-08-11 04:40</td>
-      <td>2020-08-11 22:35</td>
-      <td>203</td>
-      <td>-89.20</td>
-      <td>-7.24%</td>
-    </tr>
-    <tr>
-      <td>224</td>
-      <td>2020-03-13 13:45</td>
-      <td>2020-03-13 20:05</td>
-      <td>76</td>
-      <td>-64.22</td>
-      <td>-5.81%</td>
-    </tr>
-    <tr>
-      <td>2566</td>
-      <td>2022-02-24 13:55</td>
-      <td>2022-02-24 23:05</td>
-      <td>98</td>
-      <td>-51.67</td>
-      <td>-6.39%</td>
-    </tr>
-    <tr>
-      <td>227</td>
-      <td>2020-03-16 09:35</td>
-      <td>2020-03-16 14:30</td>
-      <td>59</td>
-      <td>-47.27</td>
-      <td>-4.47%</td>
-    </tr>
-    <tr>
-      <td>2600</td>
-      <td>2022-03-09 06:00</td>
-      <td>2022-03-09 16:20</td>
-      <td>124</td>
-      <td>-47.01</td>
-      <td>-5.91%</td>
-    </tr>
-    <tr>
-      <td>864</td>
-      <td>2020-09-21 07:45</td>
-      <td>2020-09-21 17:15</td>
-      <td>114</td>
-      <td>-46.57</td>
-      <td>-4.01%</td>
-    </tr>
-    <tr>
-      <td>1741</td>
-      <td>2021-06-17 05:20</td>
-      <td>2021-06-17 17:40</td>
-      <td>148</td>
-      <td>-44.01</td>
-      <td>-4.89%</td>
-    </tr>
-    <tr>
-      <td>2048</td>
-      <td>2021-09-16 03:10</td>
-      <td>2021-09-16 17:10</td>
-      <td>168</td>
-      <td>-39.49</td>
-      <td>-4.59%</td>
-    </tr>
-    <tr>
-      <td>1198</td>
-      <td>2021-01-06 11:55</td>
-      <td>2021-01-06 19:05</td>
-      <td>86</td>
-      <td>-36.28</td>
-      <td>-3.62%</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-</div>
-</div>
-</details>
-<details class='card'>
-<summary><b>2023-2025</b> — 3,383 trades, sum pnl 24.15</summary>
-<div class='box'>
-<div class='grid2'>
-<div>
-<h3>Top winners</h3>
-<table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>trade_id</th>
-      <th>entry_time</th>
-      <th>exit_time</th>
-      <th>bars</th>
-      <th>pnl_net</th>
-      <th>trade_return</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>3179</td>
-      <td>2025-10-22 14:55</td>
-      <td>2025-10-22 16:40</td>
-      <td>21</td>
-      <td>44.23</td>
-      <td>5.18%</td>
-    </tr>
-    <tr>
-      <td>2658</td>
-      <td>2025-05-06 00:25</td>
-      <td>2025-05-06 01:10</td>
-      <td>9</td>
-      <td>32.66</td>
-      <td>3.30%</td>
-    </tr>
-    <tr>
-      <td>3189</td>
-      <td>2025-10-27 04:10</td>
-      <td>2025-10-27 05:30</td>
-      <td>16</td>
-      <td>25.25</td>
-      <td>2.88%</td>
-    </tr>
-    <tr>
-      <td>3325</td>
-      <td>2025-12-10 19:50</td>
-      <td>2025-12-10 20:00</td>
-      <td>2</td>
-      <td>24.65</td>
-      <td>2.39%</td>
-    </tr>
-    <tr>
-      <td>3177</td>
-      <td>2025-10-22 00:00</td>
-      <td>2025-10-22 01:15</td>
-      <td>15</td>
-      <td>23.51</td>
-      <td>2.69%</td>
-    </tr>
-    <tr>
-      <td>1551</td>
-      <td>2024-04-25 13:15</td>
-      <td>2024-04-25 14:40</td>
-      <td>17</td>
-      <td>22.73</td>
-      <td>2.54%</td>
-    </tr>
-    <tr>
-      <td>3201</td>
-      <td>2025-10-30 11:35</td>
-      <td>2025-10-30 14:00</td>
-      <td>29</td>
-      <td>22.68</td>
-      <td>2.85%</td>
-    </tr>
-    <tr>
-      <td>3324</td>
-      <td>2025-12-10 18:45</td>
-      <td>2025-12-10 19:10</td>
-      <td>5</td>
-      <td>21.99</td>
-      <td>2.17%</td>
-    </tr>
-    <tr>
-      <td>3176</td>
-      <td>2025-10-21 19:25</td>
-      <td>2025-10-21 20:15</td>
-      <td>10</td>
-      <td>19.81</td>
-      <td>2.32%</td>
-    </tr>
-    <tr>
-      <td>3170</td>
-      <td>2025-10-17 01:35</td>
-      <td>2025-10-17 03:00</td>
-      <td>17</td>
-      <td>19.80</td>
-      <td>1.74%</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-<div>
-<h3>Top losers</h3>
-<table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>trade_id</th>
-      <th>entry_time</th>
-      <th>exit_time</th>
-      <th>bars</th>
-      <th>pnl_net</th>
-      <th>trade_return</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>3175</td>
-      <td>2025-10-21 07:35</td>
-      <td>2025-10-21 18:45</td>
-      <td>134</td>
-      <td>-187.93</td>
-      <td>-18.02%</td>
-    </tr>
-    <tr>
-      <td>3171</td>
-      <td>2025-10-17 07:10</td>
-      <td>2025-10-17 18:15</td>
-      <td>133</td>
-      <td>-123.28</td>
-      <td>-10.63%</td>
-    </tr>
-    <tr>
-      <td>3374</td>
-      <td>2025-12-29 13:30</td>
-      <td>2025-12-29 19:20</td>
-      <td>70</td>
-      <td>-118.25</td>
-      <td>-10.54%</td>
-    </tr>
-    <tr>
-      <td>3239</td>
-      <td>2025-11-14 05:35</td>
-      <td>2025-11-14 15:55</td>
-      <td>124</td>
-      <td>-103.47</td>
-      <td>-11.74%</td>
-    </tr>
-    <tr>
-      <td>2622</td>
-      <td>2025-04-22 12:45</td>
-      <td>2025-04-23 00:40</td>
-      <td>131</td>
-      <td>-91.04</td>
-      <td>-7.76%</td>
-    </tr>
-    <tr>
-      <td>1669</td>
-      <td>2024-06-07 06:25</td>
-      <td>2024-06-09 23:00</td>
-      <td>187</td>
-      <td>-78.45</td>
-      <td>-8.90%</td>
-    </tr>
-    <tr>
-      <td>3199</td>
-      <td>2025-10-29 13:10</td>
-      <td>2025-10-29 23:30</td>
-      <td>112</td>
-      <td>-68.35</td>
-      <td>-8.05%</td>
-    </tr>
-    <tr>
-      <td>2646</td>
-      <td>2025-04-30 18:30</td>
-      <td>2025-05-01 05:55</td>
-      <td>125</td>
-      <td>-65.90</td>
-      <td>-6.37%</td>
-    </tr>
-    <tr>
-      <td>2578</td>
-      <td>2025-04-04 12:45</td>
-      <td>2025-04-04 19:10</td>
-      <td>77</td>
-      <td>-65.28</td>
-      <td>-6.10%</td>
-    </tr>
-    <tr>
-      <td>2672</td>
-      <td>2025-05-09 18:40</td>
-      <td>2025-05-12 02:20</td>
-      <td>80</td>
-      <td>-64.76</td>
-      <td>-6.78%</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-</div>
-</div>
-</details>
-<details class='card'>
-<summary><b>2019</b> — 1,138 trades, sum pnl -103.61</summary>
-<div class='box'>
-<div class='grid2'>
-<div>
-<h3>Top winners</h3>
-<table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>trade_id</th>
-      <th>entry_time</th>
-      <th>exit_time</th>
-      <th>bars</th>
-      <th>pnl_net</th>
-      <th>trade_return</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>727</td>
-      <td>2019-08-23 20:40</td>
-      <td>2019-08-25 22:10</td>
-      <td>6</td>
-      <td>20.13</td>
-      <td>2.09%</td>
-    </tr>
-    <tr>
-      <td>591</td>
-      <td>2019-07-10 12:25</td>
-      <td>2019-07-10 12:40</td>
-      <td>3</td>
-      <td>13.45</td>
-      <td>1.42%</td>
-    </tr>
-    <tr>
-      <td>846</td>
-      <td>2019-10-01 12:40</td>
-      <td>2019-10-01 14:10</td>
-      <td>18</td>
-      <td>9.71</td>
-      <td>1.09%</td>
-    </tr>
-    <tr>
-      <td>536</td>
-      <td>2019-06-25 05:40</td>
-      <td>2019-06-25 07:40</td>
-      <td>24</td>
-      <td>9.69</td>
-      <td>1.01%</td>
-    </tr>
-    <tr>
-      <td>242</td>
-      <td>2019-03-20 14:50</td>
-      <td>2019-03-20 18:10</td>
-      <td>40</td>
-      <td>9.24</td>
-      <td>0.96%</td>
-    </tr>
-    <tr>
-      <td>876</td>
-      <td>2019-10-09 20:30</td>
-      <td>2019-10-09 22:25</td>
-      <td>11</td>
-      <td>7.50</td>
-      <td>0.82%</td>
-    </tr>
-    <tr>
-      <td>658</td>
-      <td>2019-07-31 18:10</td>
-      <td>2019-07-31 18:20</td>
-      <td>2</td>
-      <td>7.04</td>
-      <td>0.74%</td>
-    </tr>
-    <tr>
-      <td>676</td>
-      <td>2019-08-08 01:40</td>
-      <td>2019-08-08 02:40</td>
-      <td>12</td>
-      <td>6.47</td>
-      <td>0.68%</td>
-    </tr>
-    <tr>
-      <td>694</td>
-      <td>2019-08-14 01:25</td>
-      <td>2019-08-14 02:40</td>
-      <td>15</td>
-      <td>6.30</td>
-      <td>0.66%</td>
-    </tr>
-    <tr>
-      <td>291</td>
-      <td>2019-04-05 12:45</td>
-      <td>2019-04-05 13:05</td>
-      <td>4</td>
-      <td>6.29</td>
-      <td>0.66%</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-<div>
-<h3>Top losers</h3>
-<table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>trade_id</th>
-      <th>entry_time</th>
-      <th>exit_time</th>
-      <th>bars</th>
-      <th>pnl_net</th>
-      <th>trade_return</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>828</td>
-      <td>2019-09-25 14:10</td>
-      <td>2019-09-25 20:40</td>
-      <td>78</td>
-      <td>-21.67</td>
-      <td>-2.31%</td>
-    </tr>
-    <tr>
-      <td>691</td>
-      <td>2019-08-13 12:10</td>
-      <td>2019-08-13 17:25</td>
-      <td>63</td>
-      <td>-21.65</td>
-      <td>-2.23%</td>
-    </tr>
-    <tr>
-      <td>968</td>
-      <td>2019-11-05 11:05</td>
-      <td>2019-11-05 19:50</td>
-      <td>105</td>
-      <td>-20.66</td>
-      <td>-2.24%</td>
-    </tr>
-    <tr>
-      <td>264</td>
-      <td>2019-03-28 07:55</td>
-      <td>2019-03-28 19:00</td>
-      <td>133</td>
-      <td>-18.63</td>
-      <td>-1.92%</td>
-    </tr>
-    <tr>
-      <td>764</td>
-      <td>2019-09-05 12:25</td>
-      <td>2019-09-05 18:05</td>
-      <td>68</td>
-      <td>-18.18</td>
-      <td>-1.88%</td>
-    </tr>
-    <tr>
-      <td>593</td>
-      <td>2019-07-11 11:05</td>
-      <td>2019-07-12 00:15</td>
-      <td>146</td>
-      <td>-16.29</td>
-      <td>-1.70%</td>
-    </tr>
-    <tr>
-      <td>576</td>
-      <td>2019-07-05 11:45</td>
-      <td>2019-07-05 15:40</td>
-      <td>47</td>
-      <td>-15.23</td>
-      <td>-1.58%</td>
-    </tr>
-    <tr>
-      <td>883</td>
-      <td>2019-10-11 09:50</td>
-      <td>2019-10-11 16:05</td>
-      <td>75</td>
-      <td>-12.70</td>
-      <td>-1.38%</td>
-    </tr>
-    <tr>
-      <td>978</td>
-      <td>2019-11-07 15:25</td>
-      <td>2019-11-07 19:50</td>
-      <td>53</td>
-      <td>-12.63</td>
-      <td>-1.40%</td>
-    </tr>
-    <tr>
-      <td>659</td>
-      <td>2019-07-31 18:45</td>
-      <td>2019-08-01 03:05</td>
-      <td>88</td>
-      <td>-12.09</td>
-      <td>-1.27%</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-</div>
-</div>
-</details>
-<details class='card'>
-<summary><b>2026</b> — 229 trades, sum pnl -840.79</summary>
-<div class='box'>
-<div class='grid2'>
-<div>
-<h3>Top winners</h3>
-<table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>trade_id</th>
-      <th>entry_time</th>
-      <th>exit_time</th>
-      <th>bars</th>
-      <th>pnl_net</th>
-      <th>trade_return</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>91</td>
-      <td>2026-02-01 23:20</td>
-      <td>2026-02-02 00:25</td>
-      <td>13</td>
-      <td>144.97</td>
-      <td>14.23%</td>
-    </tr>
-    <tr>
-      <td>93</td>
-      <td>2026-02-02 13:45</td>
-      <td>2026-02-02 14:40</td>
-      <td>11</td>
-      <td>93.34</td>
-      <td>9.27%</td>
-    </tr>
-    <tr>
-      <td>89</td>
-      <td>2026-01-30 13:30</td>
-      <td>2026-01-30 14:40</td>
-      <td>14</td>
-      <td>66.98</td>
-      <td>6.27%</td>
-    </tr>
-    <tr>
-      <td>79</td>
-      <td>2026-01-27 00:55</td>
-      <td>2026-01-27 01:15</td>
-      <td>4</td>
-      <td>48.24</td>
-      <td>3.73%</td>
-    </tr>
-    <tr>
-      <td>188</td>
-      <td>2026-03-06 13:05</td>
-      <td>2026-03-06 13:40</td>
-      <td>7</td>
-      <td>48.21</td>
-      <td>5.53%</td>
-    </tr>
-    <tr>
-      <td>96</td>
-      <td>2026-02-03 11:25</td>
-      <td>2026-02-03 12:05</td>
-      <td>8</td>
-      <td>47.01</td>
-      <td>4.12%</td>
-    </tr>
-    <tr>
-      <td>99</td>
-      <td>2026-02-03 18:35</td>
-      <td>2026-02-03 19:45</td>
-      <td>14</td>
-      <td>44.25</td>
-      <td>3.69%</td>
-    </tr>
-    <tr>
-      <td>95</td>
-      <td>2026-02-02 18:10</td>
-      <td>2026-02-02 19:50</td>
-      <td>20</td>
-      <td>43.64</td>
-      <td>3.97%</td>
-    </tr>
-    <tr>
-      <td>83</td>
-      <td>2026-01-28 11:05</td>
-      <td>2026-01-28 13:00</td>
-      <td>23</td>
-      <td>35.24</td>
-      <td>2.59%</td>
-    </tr>
-    <tr>
-      <td>197</td>
-      <td>2026-03-10 10:40</td>
-      <td>2026-03-10 11:10</td>
-      <td>6</td>
-      <td>32.78</td>
-      <td>3.59%</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-<div>
-<h3>Top losers</h3>
-<table border="1" class="dataframe tbl">
-  <thead>
-    <tr style="text-align: right;">
-      <th>trade_id</th>
-      <th>entry_time</th>
-      <th>exit_time</th>
-      <th>bars</th>
-      <th>pnl_net</th>
-      <th>trade_return</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>225</td>
-      <td>2026-03-19 05:35</td>
-      <td>2026-03-19 15:00</td>
-      <td>113</td>
-      <td>-239.17</td>
-      <td>-31.91%</td>
-    </tr>
-    <tr>
-      <td>229</td>
-      <td>2026-03-22 23:20</td>
-      <td>2026-03-23 09:10</td>
-      <td>118</td>
-      <td>-236.09</td>
-      <td>-59.72%</td>
-    </tr>
-    <tr>
-      <td>175</td>
-      <td>2026-03-03 05:40</td>
-      <td>2026-03-03 16:45</td>
-      <td>133</td>
-      <td>-227.04</td>
-      <td>-20.32%</td>
-    </tr>
-    <tr>
-      <td>92</td>
-      <td>2026-02-02 01:05</td>
-      <td>2026-02-02 07:55</td>
-      <td>82</td>
-      <td>-157.37</td>
-      <td>-13.52%</td>
-    </tr>
-    <tr>
-      <td>86</td>
-      <td>2026-01-29 15:00</td>
-      <td>2026-01-29 17:50</td>
-      <td>34</td>
-      <td>-137.65</td>
-      <td>-9.78%</td>
-    </tr>
-    <tr>
-      <td>228</td>
-      <td>2026-03-20 13:40</td>
-      <td>2026-03-22 22:30</td>
-      <td>94</td>
-      <td>-130.94</td>
-      <td>-24.88%</td>
-    </tr>
-    <tr>
-      <td>90</td>
-      <td>2026-01-30 15:00</td>
-      <td>2026-01-30 19:50</td>
-      <td>58</td>
-      <td>-116.85</td>
-      <td>-10.29%</td>
-    </tr>
-    <tr>
-      <td>104</td>
-      <td>2026-02-04 14:30</td>
-      <td>2026-02-04 19:05</td>
-      <td>55</td>
-      <td>-116.36</td>
-      <td>-9.04%</td>
-    </tr>
-    <tr>
-      <td>223</td>
-      <td>2026-03-18 08:30</td>
-      <td>2026-03-18 16:20</td>
-      <td>94</td>
-      <td>-112.42</td>
-      <td>-12.57%</td>
-    </tr>
-    <tr>
-      <td>87</td>
-      <td>2026-01-30 01:20</td>
-      <td>2026-01-30 05:25</td>
-      <td>49</td>
-      <td>-100.96</td>
-      <td>-7.95%</td>
-    </tr>
-  </tbody>
-</table>
-</div>
-</div>
-</div>
-</details>
-    </div>
-
-    <div class='section sub'>Generated by quantlab.reporting.generate_trades_report.report_periods_trades_html</div>
-  </div>
+    <div class="heading"><h2>Trades by period</h2><span class="note">Top 10 gains and losses · Times in UTC</span></div>
+    <div class="periods"><details class="card period">
+          <summary>2020-2022
+            <span class="note">3,590 trades · -$386.25</span>
+          </summary>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>204</td><td class="gain">21.68</td><td>2.00%</td><td>36</td><td>2020-03-06 15:30</td><td>2020-03-06 18:30</td></tr><tr><td>2126</td><td class="gain">19.36</td><td>2.41%</td><td>11</td><td>2021-10-13 12:45</td><td>2021-10-13 13:40</td></tr><tr><td>2597</td><td class="gain">18.67</td><td>2.46%</td><td>9</td><td>2022-03-08 17:55</td><td>2022-03-08 18:40</td></tr><tr><td>158</td><td class="gain">18.25</td><td>1.80%</td><td>10</td><td>2020-02-21 21:20</td><td>2020-02-23 23:10</td></tr><tr><td>1038</td><td class="gain">16.44</td><td>1.63%</td><td>24</td><td>2020-11-16 12:00</td><td>2020-11-16 14:00</td></tr><tr><td>220</td><td class="gain">16.20</td><td>1.51%</td><td>39</td><td>2020-03-13 01:25</td><td>2020-03-13 04:40</td></tr><tr><td>3281</td><td class="gain">16.17</td><td>2.56%</td><td>6</td><td>2022-09-21 18:10</td><td>2022-09-21 18:40</td></tr><tr><td>1611</td><td class="gain">15.87</td><td>1.70%</td><td>6</td><td>2021-05-07 12:10</td><td>2021-05-07 12:40</td></tr><tr><td>68</td><td class="gain">14.41</td><td>1.49%</td><td>25</td><td>2020-01-24 20:05</td><td>2020-01-26 23:10</td></tr><tr><td>234</td><td class="gain">14.32</td><td>1.45%</td><td>20</td><td>2020-03-18 22:10</td><td>2020-03-18 23:50</td></tr></tbody></table></div></div><div><h3>Largest losses</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1017</td><td class="loss">-92.74</td><td>-8.44%</td><td>91</td><td>2020-11-09 11:30</td><td>2020-11-09 19:05</td></tr><tr><td>723</td><td class="loss">-89.20</td><td>-7.24%</td><td>203</td><td>2020-08-11 04:40</td><td>2020-08-11 22:35</td></tr><tr><td>224</td><td class="loss">-64.22</td><td>-5.81%</td><td>76</td><td>2020-03-13 13:45</td><td>2020-03-13 20:05</td></tr><tr><td>2566</td><td class="loss">-51.67</td><td>-6.39%</td><td>98</td><td>2022-02-24 13:55</td><td>2022-02-24 23:05</td></tr><tr><td>227</td><td class="loss">-47.27</td><td>-4.47%</td><td>59</td><td>2020-03-16 09:35</td><td>2020-03-16 14:30</td></tr><tr><td>2600</td><td class="loss">-47.01</td><td>-5.91%</td><td>124</td><td>2022-03-09 06:00</td><td>2022-03-09 16:20</td></tr><tr><td>864</td><td class="loss">-46.57</td><td>-4.01%</td><td>114</td><td>2020-09-21 07:45</td><td>2020-09-21 17:15</td></tr><tr><td>1741</td><td class="loss">-44.01</td><td>-4.89%</td><td>148</td><td>2021-06-17 05:20</td><td>2021-06-17 17:40</td></tr><tr><td>2048</td><td class="loss">-39.49</td><td>-4.59%</td><td>168</td><td>2021-09-16 03:10</td><td>2021-09-16 17:10</td></tr><tr><td>1198</td><td class="loss">-36.28</td><td>-3.62%</td><td>86</td><td>2021-01-06 11:55</td><td>2021-01-06 19:05</td></tr></tbody></table></div></div></div>
+        </details><details class="card period">
+          <summary>2023-2025
+            <span class="note">3,383 trades · $24.15</span>
+          </summary>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>3179</td><td class="gain">44.23</td><td>5.18%</td><td>21</td><td>2025-10-22 14:55</td><td>2025-10-22 16:40</td></tr><tr><td>2658</td><td class="gain">32.66</td><td>3.30%</td><td>9</td><td>2025-05-06 00:25</td><td>2025-05-06 01:10</td></tr><tr><td>3189</td><td class="gain">25.25</td><td>2.88%</td><td>16</td><td>2025-10-27 04:10</td><td>2025-10-27 05:30</td></tr><tr><td>3325</td><td class="gain">24.65</td><td>2.39%</td><td>2</td><td>2025-12-10 19:50</td><td>2025-12-10 20:00</td></tr><tr><td>3177</td><td class="gain">23.51</td><td>2.69%</td><td>15</td><td>2025-10-22 00:00</td><td>2025-10-22 01:15</td></tr><tr><td>1551</td><td class="gain">22.73</td><td>2.54%</td><td>17</td><td>2024-04-25 13:15</td><td>2024-04-25 14:40</td></tr><tr><td>3201</td><td class="gain">22.68</td><td>2.85%</td><td>29</td><td>2025-10-30 11:35</td><td>2025-10-30 14:00</td></tr><tr><td>3324</td><td class="gain">21.99</td><td>2.17%</td><td>5</td><td>2025-12-10 18:45</td><td>2025-12-10 19:10</td></tr><tr><td>3176</td><td class="gain">19.81</td><td>2.32%</td><td>10</td><td>2025-10-21 19:25</td><td>2025-10-21 20:15</td></tr><tr><td>3170</td><td class="gain">19.80</td><td>1.74%</td><td>17</td><td>2025-10-17 01:35</td><td>2025-10-17 03:00</td></tr></tbody></table></div></div><div><h3>Largest losses</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>3175</td><td class="loss">-187.93</td><td>-18.02%</td><td>134</td><td>2025-10-21 07:35</td><td>2025-10-21 18:45</td></tr><tr><td>3171</td><td class="loss">-123.28</td><td>-10.63%</td><td>133</td><td>2025-10-17 07:10</td><td>2025-10-17 18:15</td></tr><tr><td>3374</td><td class="loss">-118.25</td><td>-10.54%</td><td>70</td><td>2025-12-29 13:30</td><td>2025-12-29 19:20</td></tr><tr><td>3239</td><td class="loss">-103.47</td><td>-11.74%</td><td>124</td><td>2025-11-14 05:35</td><td>2025-11-14 15:55</td></tr><tr><td>2622</td><td class="loss">-91.04</td><td>-7.76%</td><td>131</td><td>2025-04-22 12:45</td><td>2025-04-23 00:40</td></tr><tr><td>1669</td><td class="loss">-78.45</td><td>-8.90%</td><td>187</td><td>2024-06-07 06:25</td><td>2024-06-09 23:00</td></tr><tr><td>3199</td><td class="loss">-68.35</td><td>-8.05%</td><td>112</td><td>2025-10-29 13:10</td><td>2025-10-29 23:30</td></tr><tr><td>2646</td><td class="loss">-65.90</td><td>-6.37%</td><td>125</td><td>2025-04-30 18:30</td><td>2025-05-01 05:55</td></tr><tr><td>2578</td><td class="loss">-65.28</td><td>-6.10%</td><td>77</td><td>2025-04-04 12:45</td><td>2025-04-04 19:10</td></tr><tr><td>2672</td><td class="loss">-64.76</td><td>-6.78%</td><td>80</td><td>2025-05-09 18:40</td><td>2025-05-12 02:20</td></tr></tbody></table></div></div></div>
+        </details><details class="card period">
+          <summary>2019 <span class="badge">Holdout</span>
+            <span class="note">1,138 trades · -$103.61</span>
+          </summary>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>727</td><td class="gain">20.13</td><td>2.09%</td><td>6</td><td>2019-08-23 20:40</td><td>2019-08-25 22:10</td></tr><tr><td>591</td><td class="gain">13.45</td><td>1.42%</td><td>3</td><td>2019-07-10 12:25</td><td>2019-07-10 12:40</td></tr><tr><td>846</td><td class="gain">9.71</td><td>1.09%</td><td>18</td><td>2019-10-01 12:40</td><td>2019-10-01 14:10</td></tr><tr><td>536</td><td class="gain">9.69</td><td>1.01%</td><td>24</td><td>2019-06-25 05:40</td><td>2019-06-25 07:40</td></tr><tr><td>242</td><td class="gain">9.24</td><td>0.96%</td><td>40</td><td>2019-03-20 14:50</td><td>2019-03-20 18:10</td></tr><tr><td>876</td><td class="gain">7.50</td><td>0.82%</td><td>11</td><td>2019-10-09 20:30</td><td>2019-10-09 22:25</td></tr><tr><td>658</td><td class="gain">7.04</td><td>0.74%</td><td>2</td><td>2019-07-31 18:10</td><td>2019-07-31 18:20</td></tr><tr><td>676</td><td class="gain">6.47</td><td>0.68%</td><td>12</td><td>2019-08-08 01:40</td><td>2019-08-08 02:40</td></tr><tr><td>694</td><td class="gain">6.30</td><td>0.66%</td><td>15</td><td>2019-08-14 01:25</td><td>2019-08-14 02:40</td></tr><tr><td>291</td><td class="gain">6.29</td><td>0.66%</td><td>4</td><td>2019-04-05 12:45</td><td>2019-04-05 13:05</td></tr></tbody></table></div></div><div><h3>Largest losses</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>828</td><td class="loss">-21.67</td><td>-2.31%</td><td>78</td><td>2019-09-25 14:10</td><td>2019-09-25 20:40</td></tr><tr><td>691</td><td class="loss">-21.65</td><td>-2.23%</td><td>63</td><td>2019-08-13 12:10</td><td>2019-08-13 17:25</td></tr><tr><td>968</td><td class="loss">-20.66</td><td>-2.24%</td><td>105</td><td>2019-11-05 11:05</td><td>2019-11-05 19:50</td></tr><tr><td>264</td><td class="loss">-18.63</td><td>-1.92%</td><td>133</td><td>2019-03-28 07:55</td><td>2019-03-28 19:00</td></tr><tr><td>764</td><td class="loss">-18.18</td><td>-1.88%</td><td>68</td><td>2019-09-05 12:25</td><td>2019-09-05 18:05</td></tr><tr><td>593</td><td class="loss">-16.29</td><td>-1.70%</td><td>146</td><td>2019-07-11 11:05</td><td>2019-07-12 00:15</td></tr><tr><td>576</td><td class="loss">-15.23</td><td>-1.58%</td><td>47</td><td>2019-07-05 11:45</td><td>2019-07-05 15:40</td></tr><tr><td>883</td><td class="loss">-12.70</td><td>-1.38%</td><td>75</td><td>2019-10-11 09:50</td><td>2019-10-11 16:05</td></tr><tr><td>978</td><td class="loss">-12.63</td><td>-1.40%</td><td>53</td><td>2019-11-07 15:25</td><td>2019-11-07 19:50</td></tr><tr><td>659</td><td class="loss">-12.09</td><td>-1.27%</td><td>88</td><td>2019-07-31 18:45</td><td>2019-08-01 03:05</td></tr></tbody></table></div></div></div>
+        </details><details class="card period">
+          <summary>2026 <span class="badge">Holdout</span>
+            <span class="note">229 trades · -$840.79</span>
+          </summary>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>91</td><td class="gain">144.97</td><td>14.23%</td><td>13</td><td>2026-02-01 23:20</td><td>2026-02-02 00:25</td></tr><tr><td>93</td><td class="gain">93.34</td><td>9.27%</td><td>11</td><td>2026-02-02 13:45</td><td>2026-02-02 14:40</td></tr><tr><td>89</td><td class="gain">66.98</td><td>6.27%</td><td>14</td><td>2026-01-30 13:30</td><td>2026-01-30 14:40</td></tr><tr><td>79</td><td class="gain">48.24</td><td>3.73%</td><td>4</td><td>2026-01-27 00:55</td><td>2026-01-27 01:15</td></tr><tr><td>188</td><td class="gain">48.21</td><td>5.53%</td><td>7</td><td>2026-03-06 13:05</td><td>2026-03-06 13:40</td></tr><tr><td>96</td><td class="gain">47.01</td><td>4.12%</td><td>8</td><td>2026-02-03 11:25</td><td>2026-02-03 12:05</td></tr><tr><td>99</td><td class="gain">44.25</td><td>3.69%</td><td>14</td><td>2026-02-03 18:35</td><td>2026-02-03 19:45</td></tr><tr><td>95</td><td class="gain">43.64</td><td>3.97%</td><td>20</td><td>2026-02-02 18:10</td><td>2026-02-02 19:50</td></tr><tr><td>83</td><td class="gain">35.24</td><td>2.59%</td><td>23</td><td>2026-01-28 11:05</td><td>2026-01-28 13:00</td></tr><tr><td>197</td><td class="gain">32.78</td><td>3.59%</td><td>6</td><td>2026-03-10 10:40</td><td>2026-03-10 11:10</td></tr></tbody></table></div></div><div><h3>Largest losses</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>225</td><td class="loss">-239.17</td><td>-31.91%</td><td>113</td><td>2026-03-19 05:35</td><td>2026-03-19 15:00</td></tr><tr><td>229</td><td class="loss">-236.09</td><td>-59.72%</td><td>118</td><td>2026-03-22 23:20</td><td>2026-03-23 09:10</td></tr><tr><td>175</td><td class="loss">-227.04</td><td>-20.32%</td><td>133</td><td>2026-03-03 05:40</td><td>2026-03-03 16:45</td></tr><tr><td>92</td><td class="loss">-157.37</td><td>-13.52%</td><td>82</td><td>2026-02-02 01:05</td><td>2026-02-02 07:55</td></tr><tr><td>86</td><td class="loss">-137.65</td><td>-9.78%</td><td>34</td><td>2026-01-29 15:00</td><td>2026-01-29 17:50</td></tr><tr><td>228</td><td class="loss">-130.94</td><td>-24.88%</td><td>94</td><td>2026-03-20 13:40</td><td>2026-03-22 22:30</td></tr><tr><td>90</td><td class="loss">-116.85</td><td>-10.29%</td><td>58</td><td>2026-01-30 15:00</td><td>2026-01-30 19:50</td></tr><tr><td>104</td><td class="loss">-116.36</td><td>-9.04%</td><td>55</td><td>2026-02-04 14:30</td><td>2026-02-04 19:05</td></tr><tr><td>223</td><td class="loss">-112.42</td><td>-12.57%</td><td>94</td><td>2026-03-18 08:30</td><td>2026-03-18 16:20</td></tr><tr><td>87</td><td class="loss">-100.96</td><td>-7.95%</td><td>49</td><td>2026-01-30 01:20</td><td>2026-01-30 05:25</td></tr></tbody></table></div></div></div>
+        </details></div>
+    <details class="card"><summary>Execution costs</summary><div class='costs'><div class='costs-title'>Costs</div><div class='costs-row'><span class='costs-label'>Commission</span><b>$7.00 per lot</b><span class='costs-detail'>round turn ($3.50 per side)</span></div><div class='costs-row'><span class='costs-label'>Spread</span><b>$0.08/oz</b><span class='costs-detail'>fills at mid: half the spread per side, no extra slippage</span></div><div class='costs-row'><span class='costs-label'>Overnight swap</span><b>fed funds + 1.10%/yr</b><span class='costs-detail'>on longs at 17:00 New York, Wednesday ×3</span></div></div></details>
+  </main>
+  <script>// Sort only the table rows. The period charts keep their original order.
+for (const th of document.querySelectorAll("th[data-sort]")) {
+  const table = th.closest("table");
+  const button = document.createElement("button");
+  button.textContent = th.textContent;
+  th.replaceChildren(button);
+  button.onclick = () => {
+    const asc = th.getAttribute("aria-sort") === "descending";
+    table.querySelector("th[aria-sort]")?.removeAttribute("aria-sort");
+    th.setAttribute("aria-sort", asc ? "ascending" : "descending");
+    const body = table.tBodies[0];
+    const cell = row => row.cells[th.cellIndex].textContent;
+    const number = row => parseFloat(cell(row).replaceAll(",", ""));
+    const rows = Array.from(body.rows).sort((a, b) => {
+      if (th.dataset.sort === "text") return cell(a).localeCompare(cell(b)) * (asc ? 1 : -1);
+      const x = number(a), y = number(b);
+      if (isNaN(x) || isNaN(y)) return Number(isNaN(x)) - Number(isNaN(y));
+      return asc ? x - y : y - x;
+    });
+    body.append(...rows);
+  };
+}
+</script>
 </body>
 </html>

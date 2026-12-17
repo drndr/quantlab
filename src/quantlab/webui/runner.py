@@ -76,7 +76,8 @@ def run_backtest(
                 report_periods_trades_html(
                     periods=results,
                     out_path=trades_path,
-                    title=info.name + " — trade breakdown",
+                    title=info.name,
+                    symbol=cfg["symbol"],
                     score_exclude=holdout_names(cfg),
                     costs=costs,
                 )
