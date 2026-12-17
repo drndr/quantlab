@@ -39,35 +39,15 @@ def _toy_bt_two_trades() -> pd.DataFrame:
     )
 
 
-def test_build_trade_ledger_basic() -> None:
+def test_ledger_columns_and_sides_with_and_without_a_timezone() -> None:
     bt = _toy_bt_two_trades()
-    tl = build_trade_ledger(bt)
-
-    assert not tl.empty
-    assert len(tl) == 2
-
-    # Stable core columns
-    for col in [
-        "trade_id",
-        "entry_time",
-        "exit_time",
-        "bars",
-        "side",
-        "entry_equity",
-        "exit_equity",
-        "pnl_net",
-        "trade_return",
-        "costs_total",
-        "win",
-        "open",
-    ]:
-        assert col in tl.columns
-
-    # One long, one short
-    assert set(tl["side"].tolist()) == {"long", "short"}
-
-
-# (CSV trade breakdown artifacts removed)
+    for frame in (bt, bt.tz_localize("UTC")):
+        ledger = build_trade_ledger(frame)
+        assert ledger["side"].tolist() == ["long", "short"]
+        assert {
+            "trade_id", "entry_time", "exit_time", "bars", "entry_equity", "exit_equity",
+            "pnl_net", "trade_return", "costs_total", "win", "open",
+        } <= set(ledger.columns)
 
 
 def test_report_periods_trades_html_no_trades(tmp_path: Path) -> None:
@@ -75,7 +55,6 @@ def test_report_periods_trades_html_no_trades(tmp_path: Path) -> None:
     bt = pd.DataFrame({"position": 0.0, "returns_net": 0.0, "equity": 1000.0}, index=idx)
 
     out = report_periods_trades_html(periods={"P": bt}, out_path=tmp_path / "r.html", title="X")
-    assert out.exists()
     html = out.read_text(encoding="utf-8")
     assert "No trades" in html
 
@@ -83,18 +62,11 @@ def test_report_periods_trades_html_no_trades(tmp_path: Path) -> None:
 def test_report_periods_trades_html_smoke(tmp_path: Path) -> None:
     bt = _toy_bt_two_trades()
     out = report_periods_trades_html(periods={"P": bt}, out_path=tmp_path / "r2.html", title="Toy")
-    assert out.exists()
     html = out.read_text(encoding="utf-8")
     assert "Toy" in html
     assert "<table" in html and 'class="histogram"' in html
     # Both toy trades are profitable. Neither belongs in a second ranking as a loss.
     assert "Largest gains" in html and "No losing trades" in html
-
-
-def test_ledger_side_with_and_without_a_timezone() -> None:
-    bt = _toy_bt_two_trades()
-    assert build_trade_ledger(bt)["side"].tolist() == ["long", "short"]
-    assert build_trade_ledger(bt.tz_localize("UTC"))["side"].tolist() == ["long", "short"]  # like the real data
 
 
 def test_costs_total_includes_the_overnight_swap() -> None:
@@ -120,7 +92,8 @@ def test_month_and_duration_tables_leave_out_the_holdout(tmp_path: Path) -> None
             periods=periods, out_path=tmp_path / "t.html", score_exclude=exclude
         ).read_text(encoding="utf-8")
 
+    full, filtered = cells([]), cells(["2026"])
     for holdout_cell in ("<td>Mar</td>", f"<td>{html.escape(bins['2026'])}</td>"):
-        assert holdout_cell in cells([])
-        assert holdout_cell not in cells(["2026"])
-    assert "<td>Jan</td>" in cells(["2026"]) and "<td>2026</td>" in cells(["2026"])  # its own row stays
+        assert holdout_cell in full
+        assert holdout_cell not in filtered
+    assert "<td>Jan</td>" in filtered and "<td>2026</td>" in filtered  # its own row stays

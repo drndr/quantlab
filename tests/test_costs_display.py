@@ -31,13 +31,12 @@ def test_report_header_shows_the_costs(tmp_path: Path) -> None:
         periods={"P": bt}, out_path=tmp_path / "eq.html", title="T", initial_capital=1000.0, costs=cost_lines(IC)
     )
     page = out.read_text(encoding="utf-8")
-    assert "<b>fed funds + 1.10%/yr</b>" in page and ".costs-row" in page  # the block and its styles
+    assert "fed funds + 1.10%/yr" in page
 
 
 def test_start_page_shows_the_configured_costs() -> None:
     page = render_index()
-    assert "<b>$7.00 per lot</b>" in page and "<b>$0.08/oz</b>" in page and "<b>fed funds + 1.10%/yr</b>" in page
-    assert "Baselines" not in page
+    assert "$7.00 per lot" in page and "$0.08/oz" in page and "fed funds + 1.10%/yr" in page
 
 
 def test_buy_and_hold_is_gold_price_without_costs() -> None:

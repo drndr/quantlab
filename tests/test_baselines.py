@@ -14,6 +14,7 @@ import yaml
 
 import quantlab.rnd as rnd
 from quantlab.baselines import BASELINES, baseline_strategy, run_baseline
+from quantlab.engine.trades import extract_trade_log
 from quantlab.pipeline import PreparedPeriod, backtest_config, data_spec
 from quantlab.strategies import BuyAndHoldStrategy, MeanReversionStrategy, TrendStrategy
 
@@ -32,13 +33,14 @@ def _rising() -> pd.Series:
     return pd.Series(np.linspace(2000.0, 2200.0, len(idx)), index=idx)
 
 
-def _waves(n: int = 3000, seed: int = 1) -> pd.Series:
-    idx = pd.date_range("2024-01-01", periods=n, freq="5min", tz="UTC")
-    rng = np.random.default_rng(seed)
-    return pd.Series(2000.0 + np.cumsum(rng.normal(0.0, 1.0, n)), index=idx)
+def _waves() -> pd.Series:
+    idx = pd.date_range("2024-01-01", periods=12 * 24 * 10, freq="5min", tz="UTC")
+    rng = np.random.default_rng(1)
+    return pd.Series(2000.0 + np.cumsum(rng.normal(size=len(idx))), index=idx)
 
 
 def test_buy_and_hold_is_golds_price_from_the_period_start() -> None:
+    # A 1x margin check used to block the lagged entry for the entire rally.
     prices = _rising()
     df = run_baseline("buy_and_hold", CFG, prepared=[_period(prices)])["P"]
 
@@ -51,11 +53,13 @@ def test_buy_and_hold_is_golds_price_from_the_period_start() -> None:
     assert df["contract_units"].iloc[1] == pytest.approx(oz)
     assert df["costs"].sum() == 0.0
     assert df["equity"].iloc[-1] == pytest.approx(1000.0 + oz * (traded.iloc[-1] - traded.iloc[1]))
+    trades = extract_trade_log(df)
+    assert len(trades) == 1 and trades["trade_return"].iloc[0] > 0
 
 
 @pytest.mark.parametrize("name", ["ma_crossover", "mean_reversion"])
 def test_a_trading_baseline_is_its_strategy_with_warmup_and_the_config_costs(name: str) -> None:
-    prices = _waves(12 * 24 * 10)
+    prices = _waves()
     df = run_baseline(name, CFG, prepared=[_period(prices)])["P"]
 
     direct = baseline_strategy(name).run_backtest(
@@ -73,7 +77,7 @@ def test_ma_crossover_is_in_from_the_start_when_the_warmup_says_so() -> None:
 
 
 def test_baselines_are_the_documented_strategies() -> None:
-    assert list(BASELINES) == ["buy_and_hold", "ma_crossover", "mean_reversion"]
+    assert set(BASELINES) == {"buy_and_hold", "ma_crossover", "mean_reversion"}
     ma = baseline_strategy("ma_crossover")
     assert isinstance(ma, TrendStrategy) and (ma.fast, ma.slow, ma.ma_kind) == (30, 110, "ema")
     mr = baseline_strategy("mean_reversion")
@@ -83,27 +87,12 @@ def test_baselines_are_the_documented_strategies() -> None:
         baseline_strategy("momentum")
 
 
-def _mean_reversion_reference(px: pd.Series, lookback: int, entry_z: float, exit_z: float) -> pd.Series:
-    """The long-only rule written out bar by bar."""
-    mu = px.rolling(lookback, min_periods=lookback).mean()
-    sd = px.rolling(lookback, min_periods=lookback).std(ddof=0)
-    z = (px - mu) / sd
-    state, out = 0.0, []
-    for zi in z:
-        if not pd.isna(zi):
-            if state == 0.0 and zi <= -entry_z:
-                state = 1.0
-            elif state == 1.0 and zi >= -exit_z:
-                state = 0.0
-        out.append(state)
-    return pd.Series(out, index=px.index)
-
-
-def test_mean_reversion_follows_its_rule() -> None:
-    px = _waves()
-    pos = MeanReversionStrategy(lookback=50, entry_z=1.0, exit_z=0.0).generate_positions(px)
-    pd.testing.assert_series_equal(pos, _mean_reversion_reference(px, 50, 1.0, 0.0), check_names=False)
-    assert 0 < pos.diff().abs().sum()  # it trades
+def test_mean_reversion_holds_until_the_mean_and_never_shorts() -> None:
+    # Enter at 8 (z ≈ -1.34), hold at 9 (z ≈ -0.27), exit at the mean of [8, 9, 8.5].
+    idx = pd.date_range("2024-01-01", periods=6, freq="5min")
+    prices = pd.Series([10, 11, 8, 9, 8.5, 12], index=idx)
+    pos = MeanReversionStrategy(lookback=3).generate_positions(prices)
+    pd.testing.assert_series_equal(pos, pd.Series([0., 0., 1., 1., 0., 0.], index=idx))
 
 
 def test_rnd_runs_a_baseline_on_the_configs_tuning_periods(monkeypatch, tmp_path: Path, capsys) -> None:

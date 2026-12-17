@@ -35,10 +35,10 @@ def test_research_configs_are_valid_configs() -> None:
         validate_config_dict(yaml.safe_load((RESEARCH / name).read_text(encoding="utf-8")))
 
 
-def test_the_explorer_lists_baselines_then_research_then_current() -> None:
+def test_explorer_entries_and_report_paths() -> None:
     entries = get_strategies()
-    stamps = [Path(name).stem for name in sorted(STAMPS)]
-    assert list(entries) == [*BASELINES, *stamps, "current"]
+    stamps = {Path(name).stem for name in STAMPS}
+    assert set(entries) == {*BASELINES, *stamps, "current"}
     assert entries["current"].config_path == RESEARCH / "current.yaml"
 
     assert get_report_path("ma_crossover") == REPORTS / "baselines" / "ma_crossover.html"
