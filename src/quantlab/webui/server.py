@@ -87,13 +87,7 @@ class BacktestHandler(BaseHTTPRequestHandler):
             self.wfile.write(b"Invalid variant")
             return
 
-        record_exec = params.get("record_executions", [""])[0] in {"1", "true", "on", "yes"}
-
-        success, output, report_path = run_backtest(
-            strategy_id,
-            variant=variant,
-            record_executions=record_exec,
-        )
+        success, output, report_path = run_backtest(strategy_id, variant=variant)
 
         report_url = f"/report/{strategy_id}" + (f"?variant={variant}" if variant else "")
 

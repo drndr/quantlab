@@ -20,7 +20,6 @@ def run_backtest(
     strategy_id: str,
     *,
     variant: str | None = None,  # None | "robustness"
-    record_executions: bool = False,
 ) -> tuple[bool, str, Path]:
     """Run an entry of `get_strategies()` over its config's periods and write its reports.
 
@@ -47,7 +46,7 @@ def run_backtest(
 
         # The config's costs (commission, spread, overnight swap) for every entry that
         # trades; buy & hold runs without costs (see baselines.buy_and_hold_config).
-        config = backtest_config(cfg, record_executions=bool(record_executions))
+        config = backtest_config(cfg)
 
         if info.kind == "baseline":
             results = run_baseline(info.id, cfg, periods, bt_config=config)

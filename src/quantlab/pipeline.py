@@ -296,7 +296,7 @@ def decision_allow_mask(
 # ---------------------------------------------------------------------------
 
 
-def backtest_config(cfg: dict, *, record_executions: bool = False) -> BacktestConfig:
+def backtest_config(cfg: dict) -> BacktestConfig:
     """Engine settings from a config (costs); everything else uses BacktestConfig defaults."""
     costs = cfg.get("costs", {}) or {}
     swap = costs.get("swap") or {}
@@ -305,7 +305,6 @@ def backtest_config(cfg: dict, *, record_executions: bool = False) -> BacktestCo
         fee_per_lot=float(costs.get("fee_per_lot", 0.0) or 0.0),
         spread_per_lot=float(costs.get("spread_per_lot", 0.0) or 0.0),
         swap_long_over_fed_funds=float(swap["long_over_fed_funds"]) if swap_on else None,
-        record_executions=bool(record_executions),
     )
 
 

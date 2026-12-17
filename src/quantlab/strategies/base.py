@@ -9,16 +9,12 @@ import pandas as pd
 import numpy as np
 
 from ..engine.backtest import backtest_positions_account_margin
-from ..engine.trades import extract_executions
 
 @dataclass
 class BacktestResult:
     """Result of a backtest run. Metrics and trades are computed from `df` where they are needed."""
 
     df: pd.DataFrame  # Full backtest dataframe (equity, pnl, positions, etc.)
-
-    # Execution log (one row per position change)
-    executions: pd.DataFrame | None = None
 
 @dataclass
 class BacktestConfig:
@@ -41,7 +37,6 @@ class BacktestConfig:
     lag: int = 1
     max_size: float = 2.0
     margin_policy: str = "skip_entry"
-    record_executions: bool = False
 
     # Absolute costs per lot per side (recommended)
     fee_per_lot: float = 0.0       # $ per lot commission (per side)
@@ -209,9 +204,4 @@ class StrategyBase:
             swap_per_unit=swap,
         )
 
-        # Extract executions if requested
-        executions = None
-        if config.record_executions:
-            executions = extract_executions(df, prices, config)
-
-        return BacktestResult(df=df, executions=executions)
+        return BacktestResult(df=df)
