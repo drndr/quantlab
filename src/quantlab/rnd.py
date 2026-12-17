@@ -1,4 +1,4 @@
-"""quantlab-rnd: score, compare drawdowns or sweep strategy configs on the tuning periods.
+"""quantlab-rnd: score, compare drawdowns, split out timing or sweep strategy configs on the tuning periods.
 
 Output is JSON by default (strict: no NaN) with the details a result depends on: commit,
 config fingerprint, price data fingerprint and last bar, calendar and rates fingerprint.
@@ -25,9 +25,16 @@ import pandas as pd
 import yaml
 
 from . import neighbourhood
-from .engine.metrics import attribute_window, drawdown_episodes, max_drawdown_percent, sharpe, sharpe_bootstrap
+from .engine.metrics import (
+    attribute_window,
+    drawdown_episodes,
+    exposure_timing,
+    max_drawdown_percent,
+    sharpe,
+    sharpe_bootstrap,
+)
 from .paths import EVENT_CALENDAR, FED_FUNDS, WORKSPACE
-from .strategies.base import BacktestConfig
+from .strategies import BacktestConfig, BuyAndHoldStrategy, TrendStrategy
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
 from .baselines import BASELINES, baseline_strategy, run_baseline
@@ -595,6 +602,84 @@ def cmd_drawdown(args: argparse.Namespace) -> int:
     return 0
 
 
+def _year_windows(index: pd.DatetimeIndex) -> dict[str, slice]:
+    """Each calendar year's bars, opened by the close before them: every price change falls in one year."""
+    years = index.year
+    return {
+        str(y): slice(max(years.searchsorted(y) - 1, 0), years.searchsorted(y, side="right")) for y in years.unique()
+    }
+
+
+def timing_period(runs: dict[str, pd.DataFrame], prices: pd.Series, config: BacktestConfig) -> dict:
+    """Split each run's gross P&L over the period and its years, next to a passive holding.
+
+    The runs' gross, costs and net add up across the years. The passive row does not: each window has its
+    own holding, resized to the strategy's average ounces there (flat time included). It is already held at
+    the opening close and stays held, so it pays swap but no commission or spread.
+    """
+    index = runs["strategy"].index
+    prices = prices.loc[index]
+    windows = {}
+    for label, bars in {"total": slice(None), **_year_windows(index)}.items():
+        px = prices.iloc[bars]
+        rows = {run: exposure_timing(bt.iloc[bars], px, config) for run, bt in runs.items()}
+        lots = rows["strategy"]["avg_units"] / config.contract_size_per_lot
+        constant = replace(config, lag=0, leverage=None, lot_per_size=lots)
+        held = BuyAndHoldStrategy().run_backtest(px, config=constant).df
+        windows[label] = {**rows, "passive": exposure_timing(held, px, config)}
+    total, *years = windows.values()
+    # Each year has its own average, so holding more in stronger years is timing only at period level.
+    between = {run: total[run]["timing_pnl"] - sum(y[run]["timing_pnl"] for y in years) for run in runs}
+    return {"windows": windows, "timing_between_years": between}
+
+
+def _timing_text(payload: dict) -> str:
+    columns = {
+        "avg_units": "avg oz", "exposure_percent": "long%", "price_change": "gold $", "exposure_pnl": "exposure",
+        "timing_pnl": "timing", "gross_pnl": "gross", "commission": "comm.", "spread": "spread", "swap": "swap",
+        "net_pnl": "net", "trades": "trades",
+    }
+    lines = [
+        "USD. Gross = exposure (average oz x price change) + timing. Net = gross - commission - spread - swap.",
+        "Passive is resized to the strategy's average oz in each window, so its years do not add up to the total.",
+        "Timing is descriptive: the average oz and the price change are only known afterwards.",
+    ]
+    for name, period in payload["periods"].items():
+        rows = {(label, run): row for label, window in period["windows"].items() for run, row in window.items()}
+        table = pd.DataFrame.from_dict(rows, orient="index")[list(columns)].rename(columns=columns)
+        table = table.round(2) + 0  # no "-0.00"
+        between = ", ".join(f"{run} {usd:.2f}" for run, usd in period["timing_between_years"].items())
+        lines += [f"\n{name}", table.to_string(float_format=lambda x: f"{x:.2f}"), f"Timing between years: {between}"]
+    return "\n".join(lines) + "\n\n" + _details_line(payload["run"])
+
+
+def cmd_timing(args: argparse.Namespace) -> int:
+    """Average exposure and timing of the strategy, the strategy at 1 oz and its ungated signal."""
+    cfg = _load_config(args.config)
+    periods = _tuning_periods(cfg, with_holdout=[])
+    if not periods:
+        raise ValueError("No tuning periods")
+    prepared = prepare_periods(cfg, periods)
+    settings = backtest_config(cfg)
+    runs = {
+        "strategy": run_config_periods(cfg, prepared=prepared, bt_config=settings),
+        "gated 1 oz": run_config_periods(cfg, prepared=prepared, bt_config=replace(settings, max_size=1.0)),
+        "MA crossover": run_config_periods(
+            cfg, prepared=prepared, bt_config=settings, strategy=TrendStrategy(**cfg["trend"])
+        ),
+    }
+    payload = {
+        "kind": "timing", "config_path": str(args.config), "run": _run_details(cfg, [prepared]),
+        "score_exclude": holdout_names(cfg), "with_holdout": [],
+        "periods": {
+            p.name: timing_period({run: frames[p.name] for run, frames in runs.items()}, p.prices, settings)
+            for p in prepared
+        },
+    }
+    _emit(args, payload=payload, text=_timing_text(payload) if args.format == "text" else "")
+    return 0
+
+
 SWEEP_KEYS = {"base", "mode", "kind", "grid", "n_candidates", "seed", "dd_cap_percent", "top_k", "initial_capital"}
 
 
@@ -905,6 +990,11 @@ def main(argv: list[str] | None = None) -> int:
     ap_dd.add_argument("--initial-capital", type=_positive_number, default=1000.0, help="Starting balance per period")
     ap_dd.add_argument("--format", default="json", choices=["json", "text"])
     ap_dd.set_defaults(func=cmd_drawdown)
+
+    ap_t = sub.add_parser("timing", help="Split gross P&L into average exposure and timing, on tuning periods only")
+    ap_t.add_argument("--config", required=True, help="Path to YAML config")
+    ap_t.add_argument("--format", default="json", choices=["json", "text"])
+    ap_t.set_defaults(func=cmd_timing)
 
     ap_sw = sub.add_parser(
         "sweep",

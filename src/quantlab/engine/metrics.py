@@ -226,6 +226,26 @@ def attribute_window(window: pd.DataFrame, config: BacktestConfig) -> dict:
     }
 
 
+def exposure_timing(window: pd.DataFrame, prices: pd.Series, config: BacktestConfig) -> dict:
+    """Split a window's gross P&L into average exposure and timing, next to its costs.
+
+        sum(q[t-1] * dP[t]) = mean(q) * sum(dP) + sum((q[t-1] - mean(q)) * dP[t])
+
+    q is the executed position in ounces over every price interval, flat ones included. The
+    window starts with its opening close, as in `attribute_window`. Timing describes this
+    window: mean(q) and the price changes are only known at its end.
+    """
+    parts = attribute_window(window, config)
+    oz = window["contract_units"].to_numpy()[:-1]
+    moves = np.diff(prices.loc[window.index].to_numpy())
+    mean_oz, change = oz.mean(), moves.sum()
+    exposure, timing = mean_oz * change, ((oz - mean_oz) * moves).sum()
+    # Gross comes from the engine's bookings, the split from positions and prices.
+    if not np.isclose(exposure + timing, parts["gross_pnl"], atol=1e-6, rtol=1e-9):
+        raise ValueError("Exposure and timing do not add up to the engine's gross P&L")
+    return {**parts, "avg_units": mean_oz, "price_change": change, "exposure_pnl": exposure, "timing_pnl": timing}
+
+
 # --- Exposure metrics ---
 
 

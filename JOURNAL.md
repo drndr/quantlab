@@ -53,9 +53,11 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 - **Simpler v2:** constant 2 oz instead of `ema_strength_sizing`? Drop the FOMC windows and `shock_exit`
   (about zero each)?
 - **One good year:** 2025 made 64% of the 2020–25 profit ($2,501 of $3,934; 2021 and 2022 made $75 together).
-  How much is the strategy, and how much is gold's rally?
+  How much is the strategy, and how much is gold's rally? The accounting split is done (17 December);
+  it can't separate skill from a market that suited trend rules.
 - **June block:** picked from the tuning years; the Junes of the holdouts are the real test.
-- **Buy & hold at matched exposure:** v1 holds 1–2 oz part of the time, buy & hold is unlevered.
+- **Is the timing real?** Timing is 65–69% of v1's 2020–25 gross profit, measured on the years its gates were chosen
+  on. Not tested yet: v1's positions shifted along the price history, and v1 on mirrored prices.
 
 ## How the total got here
 
@@ -71,6 +73,36 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-17 · How much of v1's profit is exposure, and how much is timing?
+*Author: Opus 5.5*
+
+Split gross P&L exactly: average ounces (flat time included) × gold's price change, plus timing (the rest).
+USD, each period from $1,000. Passive holds v1's average ounces all the time and pays swap only. It is resized for
+each window, so its years do not add up to the period. The other runs' gross, costs and net do.
+
+| | Avg oz | Exposure | Timing | Gross | Costs + swap | Net |
+|---|---|---|---|---|---|---|
+| v1, 2020–22 | 0.43 | 130 | 433 | 563 | 177 | 386 |
+| v1, 2023–25 | 0.52 | 1,287 | 2,668 | 3,955 | 407 | 3,548 |
+| Gated 1 oz | 0.22 / 0.26 | 68 / 658 | 226 / 1,318 | 294 / 1,977 | 92 / 207 | 202 / 1,769 |
+| MA crossover, no gates | 0.52 / 0.55 | 157 / 1,376 | −46 / 658 | 111 / 2,034 | 226 / 404 | −115 / 1,630 |
+| Passive | 0.43 / 0.52 | 130 / 1,287 | 0 | 130 / 1,287 | 41 / 235 | 88 / 1,052 |
+
+- **Timing is 68.6% of v1's 2020–25 gross** against its average position in each period, 65.1% against each year's.
+- **The $3,162 gap between the periods:** +$1,158 exposure, +$2,235 timing, −$231 costs. Exposure grew because
+  gold's price change was eight times larger; v1's average holding rose by only a fifth.
+- **The gates improved timing in all six years,** by $24 to $306 a year at 1 oz. Without them it is negative in 2020,
+  2021 and 2023.
+- **Sizing mostly multiplies.** Against gated 1 oz scaled to v1's average ounces, its own timing contribution is small and
+  inconsistent: −$2 in 2020–22, +$89 in 2023–25, from −$25 to +$43 by year.
+- **Not evidence of predictive ability.** The split uses averages known only afterwards, has no error bar, and the
+  gates were chosen on these years. 2025 alone supplied $1,623 of the timing. The ungated signal's timing
+  also rose in 2023–25, so part of the gain may be a market that suited trend rules.
+- Decision: none; v1 unchanged. The other experiments on the source of v1's profit are deferred.
+- [Report with yearly tables](reports/research/v1_exposure_timing.md). Code: `6794d95` plus the `timing` command, committed
+  with this entry. Prices `70519237b93a`, calendar and rates `ab886828771b`.
+- Rerun: `quantlab-rnd timing --config src/quantlab/configs/research/trend_based_gates_v1.yaml --format text`
 
 ## 2026-12-17 · Does 2019 need a warm-up?
 *Author: Opus 5.5*

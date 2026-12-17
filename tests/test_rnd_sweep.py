@@ -234,6 +234,19 @@ def test_neighbourhood_cannot_drop_invalid_point(tmp_path, capsys):
         _sweep(tmp_path, capsys, kind="neighbourhood", grid={"trend.fast": {"step": 10, "radius": 1}})
 
 
+def test_timing_agrees_with_run_and_never_loads_holdouts(loads, tmp_path, capsys):
+    run = _run(CFG, tmp_path, capsys)
+    loads.clear()
+    rnd.main(["timing", "--config", str(tmp_path / "run.yaml")])
+    out = _strict_json(capsys.readouterr().out)
+    assert [p[0] for spec in loads for p in spec.periods] == list(out["periods"]) == ["A", "B"]
+    for row in run["periods"][:2]:
+        total = out["periods"][row["period"]]["windows"]["total"]
+        assert total["strategy"]["net_pnl"] == pytest.approx(row["pnl_percent"] * 10)  # $1,000 balance
+        # Without gates the strategy is its own signal at 1 oz.
+        assert total["strategy"] == total["gated 1 oz"] == total["MA crossover"]
+
+
 def test_samples_follow_the_seed() -> None:
     grid = {"a": list(range(10)), "b": list(range(10))}
     one = rnd._sample_combos(grid, 5, seed=1)

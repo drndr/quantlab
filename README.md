@@ -79,6 +79,9 @@ quantlab-rnd run --config src/quantlab/configs/research/current.yaml --format te
 # What drove the worst drawdown in each period?
 quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --top 1 --format text
 
+# How much gross profit is average exposure, and how much is timing?
+quantlab-rnd timing --config src/quantlab/configs/research/current.yaml --format text
+
 # How sensitive is frozen v1 to nearby parameter values and wider spreads?
 quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
 ```
