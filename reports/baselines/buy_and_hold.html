@@ -219,7 +219,7 @@ function gridLine(plot, bottom, text, zero = false) {
   plot.append(line);
 }
 
-function showCurve(chart, points, label, holdout) {
+function showCurve(chart, points, label, holdout, second) {
   if (!points?.length) {
     chart.innerHTML = '<p class="empty">No saved curve for this period. A performance run will create one.</p>';
     return;
@@ -227,7 +227,8 @@ function showCurve(chart, points, label, holdout) {
   const plot = document.createElement("div");
   plot.className = holdout ? "plot curve holdout" : "plot curve";
   chart.append(plot);
-  const values = points.map(p => p[1]);
+  const series = second ? [points, second] : [points];
+  const values = series.flatMap(line => line.map(p => p[1]));
   const min = Math.min(...values), max = Math.max(...values);
   const step = tickStep(max - min || 1);
   const low = Math.floor(min / step) * step - (max === min ? step : 0);
@@ -250,34 +251,48 @@ function showCurve(chart, points, label, holdout) {
     plot.append(label);
   }
   const wash = "wash-" + chart.id;
-  const path = points.map(([t], i) => x(t).toFixed(3) + "," + y(values[i]).toFixed(3)).join(" ");
+  const paths = series.map(line => line.map(([t,v]) => x(t).toFixed(3) + "," + y(v).toFixed(3)).join(" "));
   plot.insertAdjacentHTML("beforeend", `
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id="${wash}" x1="0" x2="0" y1="0" y2="1">
         <stop stop-color="currentColor" stop-opacity=".29"/><stop offset="1" stop-color="currentColor" stop-opacity=".025"/>
       </linearGradient></defs>
-      <polygon fill="url(#${wash})" stroke="none" points="0,100 ${path} 100,100"/>
-      <polyline vector-effect="non-scaling-stroke" points="${path}"/>
+      ${second ? "" : `<polygon fill="url(#${wash})" stroke="none" points="0,100 ${paths[0]} 100,100"/>`}
+      ${paths.map(path => `<polyline vector-effect="non-scaling-stroke" points="${path}"/>`).join("")}
     </svg>
-    <div class="guide" hidden><i></i></div><div class="tip" hidden></div>`);
+    ${'<div class="guide" hidden><i></i></div>'.repeat(series.length)}<div class="tip" hidden></div>`);
 
-  const guide = plot.querySelector(".guide"), tip = plot.querySelector(".tip");
-  let index = points.length - 1;
+  const guides = plot.querySelectorAll(".guide"), tip = plot.querySelector(".tip");
+  function nearest(line, t) {
+    const i = line.findIndex(point => point[0] >= t);
+    if (i < 0) return line.length - 1;
+    return i > 0 && t - line[i-1][0] < line[i][0] - t ? i-1 : i;
+  }
+  // Each line was sampled independently. Inspect real observations on a shared time axis.
+  const timeline = second ? [...points, ...second].sort((a,b) => a[0]-b[0])
+    .filter((p,i,all) => !i || p[0] !== all[i-1][0]) : points;
+  let index = timeline.length - 1;
   function inspect(i) {
     index = i;
-    const [t, equity, dd] = points[i];
-    const date = new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ");
-    const text = date + " UTC\n$" + equity.toLocaleString("en-US", {minimumFractionDigits:2}) +
-      "  ·  DD " + dd.toFixed(2) + "%";
-    guide.hidden = tip.hidden = false;
-    guide.style.left = x(t) + "%";
-    guide.firstElementChild.style.top = y(values[i]) + "%";
-    tip.textContent = text;
+    const [t, value] = timeline[i];
+    tip.hidden = false;
+    tip.replaceChildren();
+    series.forEach((line, j) => {
+      const [time, equity, dd] = line[second ? nearest(line, t) : i];
+      const date = new Date(time * 1000).toISOString().slice(0, 16).replace("T", " ");
+      const sample = document.createElement("div");
+      sample.textContent = date + " UTC\n$" + equity.toLocaleString("en-US", {minimumFractionDigits:2}) +
+        "  ·  DD " + dd.toFixed(2) + "%";
+      tip.append(sample);
+      guides[j].hidden = false;
+      guides[j].style.left = x(time) + "%";
+      guides[j].firstElementChild.style.top = y(equity) + "%";
+    });
     const left = plot.clientWidth * x(t) / 100 - tip.offsetWidth / 2;
     tip.style.left = Math.min(plot.clientWidth - tip.offsetWidth, Math.max(0, left)) + "px";
-    tip.style.top = y(values[i]) < 40 ? "65%" : "4%";
+    tip.style.top = y(value) < 40 ? plot.clientHeight - tip.offsetHeight + "px" : "4%";
     plot.setAttribute("aria-valuenow", i);
-    plot.setAttribute("aria-valuetext", text);
+    plot.setAttribute("aria-valuetext", tip.innerText);
   }
   plot.tabIndex = 0;
   plot.setAttribute("role", "slider");
@@ -288,20 +303,17 @@ function showCurve(chart, points, label, holdout) {
   plot.onpointerdown = plot.onpointermove = event => {
     const rect = plot.getBoundingClientRect();
     const t = start + (event.clientX - rect.left) / rect.width * span;
-    let i = points.findIndex(point => point[0] >= t);
-    if (i < 0) i = points.length - 1;
-    else if (i > 0 && t - points[i-1][0] < points[i][0] - t) i--;
-    inspect(i);
+    inspect(nearest(timeline, t));
   };
   plot.onfocus = () => inspect(index);
-  plot.onblur = () => { guide.hidden = tip.hidden = true; };
+  plot.onblur = () => { for (const guide of guides) guide.hidden = true; tip.hidden = true; };
   plot.onpointerleave = event => { if (event.pointerType !== "touch") plot.onblur(); };
   plot.onkeydown = event => {
     const keys = {ArrowLeft:index-1, ArrowRight:index+1, ArrowDown:index-1, ArrowUp:index+1,
-                  Home:0, End:points.length-1};
+                  Home:0, End:timeline.length-1};
     if (!Object.hasOwn(keys, event.key)) return;
     event.preventDefault();
-    inspect(Math.max(0, Math.min(points.length - 1, keys[event.key])));
+    inspect(Math.max(0, Math.min(timeline.length - 1, keys[event.key])));
   };
 }
 

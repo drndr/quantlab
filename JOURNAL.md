@@ -27,7 +27,7 @@ Last run 2026-12-17, v1:
 
 | Holdout | Return | Max drawdown | Sharpe |
 |---|---|---|---|
-| 2019 (no warm-up: data starts 1 January) | −6.46% | −22.23% | −0.34 |
+| 2019 | −5.58% | −22.06% | −0.28 |
 | 2026 (to 13 Dec) | +153.49% | −18.27% | 1.72 |
 
 ## Configuration
@@ -71,6 +71,26 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-17 · Does 2019 need a warm-up?
+*Author: Opus 5.5*
+
+2019 was the only period starting with cold indicators, because the data began on 1 January 2019. Measured the
+cost of that on the tuning years, run one by one: without warm-up all six did worse, by $4 to $48 ($89 in total),
+and no position differed after 17 January. 14, 21 and 60 days of warm-up gave identical positions.
+
+Downloaded 11–31 December 2018 and reran v1 on 2019 (user asked):
+
+| 2019 | Return | Max drawdown | Sharpe |
+|---|---|---|---|
+| Cold start | −6.46% | −22.23% | −0.34 |
+| 21 days of warm-up | −5.58% | −22.06% | −0.28 |
+
+- The $8.82 difference comes from trades on 2–7 January. 2019 is still a losing year.
+- Decision: keep the 21 days. No strategy change; the tuning periods already had their warm-up.
+- Data: `quantlab-download --symbols XAUUSD --start 2018-12-11 --end 2018-12-31`. Code `5245376`.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v1.yaml --with-holdout 2019 --format text`.
+  Warm-up comparison: a sweep of that config with `periods.mode: [yearly]` and `periods.warmup_days: [0, 7, 14, 21, 60]`.
 
 ## 2026-12-16 · Are the extra losses at 23 and 27 closes concentrated?
 *Author: Astra 6.3*

@@ -117,7 +117,7 @@ quantlab-download --symbols XAUUSD --days 3
 python -m quantlab.data.validate
 ```
 
-For a full Explorer run, download from 2019-01-01 through the latest available day.
+For a full Explorer run, download from 2018-12-11 (the 2019 warm-up) through the latest available day.
 Backtests read 5m and 15m midpoint OHLC bars. The loader rejects invalid bars and
 warns about missing weekdays and intraday gaps, which can include market closures.
 
