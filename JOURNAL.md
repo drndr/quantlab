@@ -57,7 +57,8 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
   it can't separate skill from a market that suited trend rules.
 - **June block:** picked from the tuning years; the Junes of the holdouts are the real test.
 - **Is the timing real?** Timing is 65–69% of v1's 2020–25 gross profit, measured on the years its gates were chosen
-  on. Not tested yet: v1's positions shifted along the price history, and v1 on mirrored prices.
+  on. Against shifted positions it stands out in 2023–25 but not in 2020–22 (17 December). Not tested yet: v1 on
+  mirrored prices.
 
 ## How the total got here
 
@@ -73,6 +74,33 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-17 · Does v1's timing beat its own positions, shifted?
+*Author: Opus 5.5*
+
+Slid the executed positions circularly along the price history, with the same shifts for every run. Primary: an
+independent shift in each calendar year, 10,000 random combinations (seed 42). Global percentiles use every offset, so
+they are exact. Timing in USD, gross; percentile = share of shifts below actual.
+
+| Annual shifts | Actual | Median | P5 | P95 | P99 | Percentile | Exceedance |
+|---|---|---|---|---|---|---|---|
+| v1, 2020–22 | 414 | −20 | −712 | 709 | 1,198 | 83.7 | 0.163 |
+| v1, 2023–25 | 2,527 | −35 | −1,104 | 1,166 | 1,959 | 99.4 | 0.006 |
+| MA crossover, 2020–22 | −60 | −9 | −422 | 406 | 647 | 41.9 | 0.581 |
+| MA crossover, 2023–25 | 613 | −9 | −643 | 635 | 1,022 | 94.5 | 0.055 |
+| Gate increment, 2020–22 | 278 | 3 | −381 | 380 | 536 | 88.7 | 0.113 |
+| Gate increment, 2023–25 | 635 | 0 | −576 | 598 | 894 | 96.0 | 0.040 |
+
+- **Exceptional in 2023–25, not in 2020–22.** Global (exact) and quarterly shifts agree: 85.33 and 77.8 in 2020–22,
+  99.76 and 99.1 in 2023–25. The bar set beforehand was 95% in both periods, so v1 does not clear it.
+- **The gates** beat their median shift in every year, but only 2023 stands out. Sizing barely matters: gated 1 oz ranks like v1.
+- **Not p-values.** The rules were chosen on these years, which shifting can't correct. In the other direction, shifts to a few
+  hours earlier look ahead and stretch the upper tail. Without them v1's annual percentiles are 86.0 and 100.0.
+  Fixed 276-bar steps, a sensitivity check that does not keep trading times, give 84.8 and 100.0.
+- Decision: none; v1 unchanged. Its timing has not been shown to transfer between markets.
+- [Report](reports/research/v1_shifted_timing.md). Code: `9ce83b7` plus `--shifts`, committed with this entry.
+  Prices `70519237b93a`, calendar and rates `ab886828771b`.
+- Rerun: `quantlab-rnd timing --config src/quantlab/configs/research/trend_based_gates_v1.yaml --shifts 10000 --seed 42 --format text`
 
 ## 2026-12-17 · How much of v1's profit is exposure, and how much is timing?
 *Author: Opus 5.5*

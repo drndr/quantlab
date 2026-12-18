@@ -246,6 +246,49 @@ def exposure_timing(window: pd.DataFrame, prices: pd.Series, config: BacktestCon
     return {**parts, "avg_units": mean_oz, "price_change": change, "exposure_pnl": exposure, "timing_pnl": timing}
 
 
+def circular_timing(oz: np.ndarray, moves: np.ndarray) -> np.ndarray:
+    """Timing P&L of every circular shift: element k = sum((oz[t-k] - mean(oz)) * moves[t]), k = 0 unshifted.
+
+    One FFT cross-correlation gives all shifts. Rounding to 1e-6 USD removes its noise, so equal shifts tie.
+    """
+    spectrum = np.fft.rfft(moves) * np.conj(np.fft.rfft(oz - oz.mean()))
+    return np.fft.irfft(spectrum, len(moves)).round(6)
+
+
+def shifted_timing(
+    oz: pd.DataFrame, moves: np.ndarray, blocks: np.ndarray, shifts: int | None, rng: np.random.Generator | None
+) -> dict[str, dict[str, dict]]:
+    """Place each column's actual timing among circular shifts, per block and in total.
+
+    oz holds the ounces carried into each price change, one column per run. Every replicate draws one
+    offset per block from its full cycle, independently of the other blocks, and applies it to all
+    columns. So columns are paired, and a column holding a difference gives the paired difference.
+    A shift keeps each block's ounces, flat time included: gross P&L ranks exactly as timing does.
+    shifts=None takes every offset once instead: the exact distribution, for a single block only.
+
+    The percentile is the share of shifts strictly below the actual timing, the exceedance the rest.
+    They describe this sample. They are not p-values (see reports/research/v1_shifted_timing.md).
+    """
+    if shifts is None and len(set(blocks)) > 1:
+        raise ValueError("shifts=None (every offset) needs a single block")
+    actual, shifted = {}, {}
+    for block in dict.fromkeys(blocks):
+        rows = blocks == block
+        offsets = np.arange(rows.sum()) if shifts is None else rng.integers(rows.sum(), size=shifts)
+        cycles = {run: circular_timing(oz.loc[rows, run].to_numpy(), moves[rows]) for run in oz}
+        actual[str(block)] = pd.Series({run: cycle[0] for run, cycle in cycles.items()})
+        shifted[str(block)] = pd.DataFrame({run: cycle[offsets] for run, cycle in cycles.items()})
+    actual["total"], shifted["total"] = sum(actual.values()), sum(shifted.values())
+
+    result = {}
+    for label, draws in shifted.items():
+        exceedance = (draws >= actual[label]).mean()
+        table = draws.quantile([0.5, 0.05, 0.95, 0.99]).set_axis(["median", "p5", "p95", "p99"]).T
+        table = table.assign(actual=actual[label], percentile=100 * (1 - exceedance), exceedance=exceedance)
+        result[label] = table.to_dict(orient="index")
+    return result
+
+
 # --- Exposure metrics ---
 
 

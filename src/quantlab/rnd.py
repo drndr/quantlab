@@ -32,6 +32,7 @@ from .engine.metrics import (
     max_drawdown_percent,
     sharpe,
     sharpe_bootstrap,
+    shifted_timing,
 )
 from .paths import EVENT_CALENDAR, FED_FUNDS, WORKSPACE
 from .strategies import BacktestConfig, BuyAndHoldStrategy, TrendStrategy
@@ -633,6 +634,45 @@ def timing_period(runs: dict[str, pd.DataFrame], prices: pd.Series, config: Back
     return {"windows": windows, "timing_between_years": between}
 
 
+def shift_period(runs: dict[str, pd.DataFrame], prices: pd.Series, shifts: int, rng: np.random.Generator) -> dict:
+    """Compare the runs' timing with circular shifts inside the period, each year and each quarter.
+
+    The period is one block, so it takes every offset (exact). Years and quarters draw `shifts` random
+    combinations of their own offsets.
+    """
+    index = runs["strategy"].index
+    oz = pd.DataFrame({run: bt["contract_units"].to_numpy()[:-1] for run, bt in runs.items()})
+    oz["gate increment"] = oz["gated 1 oz"] - oz["MA crossover"]
+    moves = np.diff(prices.loc[index].to_numpy())
+    ends = index[1:]  # a price change belongs to the block in which it ends
+    years = ends.year.to_numpy()
+    glob = shifted_timing(oz, moves, np.zeros(len(ends), int), None, None)
+    annual = shifted_timing(oz, moves, years, shifts, rng)
+    quarterly = shifted_timing(oz, moves, 10 * years + ends.quarter, shifts, rng)
+    return {"global": {"total": glob["total"]}, "annual": annual, "quarterly": {"total": quarterly["total"]}}
+
+
+def _shift_text(study: dict) -> str:
+    columns = ["actual", "median", "p5", "p95", "p99", "percentile", "exceedance"]
+    lines = [
+        "\nTiming against circular shifts of the executed positions, USD. Global: every offset (exact).",
+        f"Annual and quarterly: {study['replicates']} random combinations of each block's offsets (seed {study['seed']}).",
+        "Each scope measures timing from its own blocks' average oz. Gate increment = gated 1 oz - MA crossover.",
+        "Descriptive: the rules were chosen on these years, so a high percentile is not a p-value.",
+    ]
+    for name, scopes in study["periods"].items():
+        rows = {
+            (scope, label, run): row
+            for scope, blocks in scopes.items()
+            for label in sorted(blocks, key=lambda b: (b != "total", b))
+            for run, row in blocks[label].items()
+        }
+        table = pd.DataFrame.from_dict(rows, orient="index")[columns].round(4) + 0
+        formats = dict.fromkeys(columns, "{:.2f}".format) | {"exceedance": "{:.4f}".format}
+        lines += [f"\n{name}", table.to_string(formatters=formats)]
+    return "\n".join(lines)
+
+
 def _timing_text(payload: dict) -> str:
     columns = {
         "avg_units": "avg oz", "exposure_percent": "long%", "price_change": "gold $", "exposure_pnl": "exposure",
@@ -650,11 +690,18 @@ def _timing_text(payload: dict) -> str:
         table = table.round(2) + 0  # no "-0.00"
         between = ", ".join(f"{run} {usd:.2f}" for run, usd in period["timing_between_years"].items())
         lines += [f"\n{name}", table.to_string(float_format=lambda x: f"{x:.2f}"), f"Timing between years: {between}"]
+    if "shifts" in payload:
+        lines.append(_shift_text(payload["shifts"]))
     return "\n".join(lines) + "\n\n" + _details_line(payload["run"])
 
 
 def cmd_timing(args: argparse.Namespace) -> int:
-    """Average exposure and timing of the strategy, the strategy at 1 oz and its ungated signal."""
+    """Average exposure and timing of the strategy, the strategy at 1 oz and its ungated signal.
+
+    --shifts adds how their timing ranks among circular shifts of the same positions.
+    """
+    if args.shifts is not None and args.shifts < 1:
+        raise ValueError("--shifts must be positive")
     cfg = _load_config(args.config)
     periods = _tuning_periods(cfg, with_holdout=[])
     if not periods:
@@ -668,14 +715,18 @@ def cmd_timing(args: argparse.Namespace) -> int:
             cfg, prepared=prepared, bt_config=settings, strategy=TrendStrategy(**cfg["trend"])
         ),
     }
+    by_period = {p.name: {run: frames[p.name] for run, frames in runs.items()} for p in prepared}
     payload = {
         "kind": "timing", "config_path": str(args.config), "run": _run_details(cfg, [prepared]),
         "score_exclude": holdout_names(cfg), "with_holdout": [],
-        "periods": {
-            p.name: timing_period({run: frames[p.name] for run, frames in runs.items()}, p.prices, settings)
-            for p in prepared
-        },
+        "periods": {p.name: timing_period(by_period[p.name], p.prices, settings) for p in prepared},
     }
+    if args.shifts is not None:
+        rng = np.random.default_rng(args.seed)
+        payload["shifts"] = {
+            "replicates": args.shifts, "seed": args.seed,
+            "periods": {p.name: shift_period(by_period[p.name], p.prices, args.shifts, rng) for p in prepared},
+        }
     _emit(args, payload=payload, text=_timing_text(payload) if args.format == "text" else "")
     return 0
 
@@ -993,6 +1044,10 @@ def main(argv: list[str] | None = None) -> int:
 
     ap_t = sub.add_parser("timing", help="Split gross P&L into average exposure and timing, on tuning periods only")
     ap_t.add_argument("--config", required=True, help="Path to YAML config")
+    ap_t.add_argument("--shifts", type=int, metavar="N",
+                      help="Also rank timing among circular shifts of the positions: all of them over each "
+                      "period, N random combinations by year and by quarter, e.g. 10000")
+    ap_t.add_argument("--seed", type=int, default=42, help="Seed for --shifts (default 42)")
     ap_t.add_argument("--format", default="json", choices=["json", "text"])
     ap_t.set_defaults(func=cmd_timing)
 

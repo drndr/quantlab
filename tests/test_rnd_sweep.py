@@ -246,6 +246,15 @@ def test_timing_agrees_with_run_and_never_loads_holdouts(loads, tmp_path, capsys
         # Without gates the strategy is its own signal at 1 oz.
         assert total["strategy"] == total["gated 1 oz"] == total["MA crossover"]
 
+    def shifted(seed: str) -> dict:
+        rnd.main(["timing", "--config", str(tmp_path / "run.yaml"), "--shifts", "50", "--seed", seed])
+        return _strict_json(capsys.readouterr().out)
+
+    study = shifted("1")
+    assert study["periods"] == out["periods"] and "shifts" not in out  # the flags only add to the output
+    assert study["shifts"] == shifted("1")["shifts"] != shifted("2")["shifts"]
+    assert list(study["shifts"]["periods"]) == ["A", "B"]
+
 
 def test_samples_follow_the_seed() -> None:
     grid = {"a": list(range(10)), "b": list(range(10))}
