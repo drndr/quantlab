@@ -69,16 +69,22 @@ You only need to [download price data](#data) to run new backtests.
 
 ### Research CLI
 
+| Command | What it does |
+|---|---|
+| `run` | Scores a strategy or baseline and reports Sharpe confidence intervals |
+| `sweep` | Ranks a grid or random sample, or tests nearby settings under different costs |
+| `drawdown` | Breaks down peak-to-trough losses and compares variants over the same dates |
+| `timing` | Splits gross P&L into exposure and timing, with optional position shifts and mirrored prices |
+
 Change one setting in [current.yaml](src/quantlab/configs/research/current.yaml) between runs.
 Compare **2020–22** and **2023–25** separately, giving more weight to 2023–25.
 
 ```bash
 quantlab-rnd run --config src/quantlab/configs/research/current.yaml --format text
+
+# Test frozen v1's neighbourhood under two cost scenarios
 quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
 ```
-
-Replace `run` with `drawdown` to explain losses or `timing` to split gross P&L into exposure and timing.
-`sweep` ranks parameter combinations or, as above, tests nearby settings for **frozen v1** under two cost scenarios.
 
 The CLI defaults to JSON and skips the **2019 and 2026** holdouts. Record decisions in [JOURNAL.md](JOURNAL.md).
 
