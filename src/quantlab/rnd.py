@@ -30,7 +30,7 @@ from .engine.metrics import (
     max_drawdown_percent,
     sharpe,
     sharpe_bootstrap,
-    shifted_timing,
+    shift_period,
 )
 from .paths import EVENT_CALENDAR, FED_FUNDS, WORKSPACE
 from .strategies import BacktestConfig, BuyAndHoldStrategy, TrendStrategy
@@ -38,7 +38,7 @@ from .sweep import CandidateScore, IncompleteScore
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
 from .baselines import BASELINES, baseline_strategy, run_baseline
-from .periods import build_periods, holdout_names
+from .periods import build_periods, holdout_names, tuning_periods as _tuning_periods
 from .pipeline import (
     DataSpec,
     Period,
@@ -48,20 +48,6 @@ from .pipeline import (
     prepare_periods,
     run_config_periods,
 )
-
-
-def _tuning_periods(cfg: dict[str, Any], *, with_holdout: list[str]) -> list[Period]:
-    """The config's periods, without the holdouts except those named in `with_holdout`.
-
-    Holdout periods are not even run while tuning, so their results can't steer
-    decisions. --with-holdout is for the final check of a frozen candidate; holdouts
-    are named one by one, so checking one never spends another.
-    """
-    holdout = holdout_names(cfg)
-    unknown = [name for name in with_holdout if name not in holdout]
-    if unknown:
-        raise ValueError(f"Unknown holdout {unknown} (holdouts in this config: {holdout})")
-    return [p for p in build_periods(cfg) if p[0] not in holdout or p[0] in with_holdout]
 
 
 def _period_stats(
@@ -524,24 +510,6 @@ def mirror_period(p: PreparedPeriod) -> PreparedPeriod:
         flip = {"open": "open", "high": "low", "low": "high", "close": "close"}
         context["bars_15m"] = bars.assign(**{new: p0**2 / bars[old] for new, old in flip.items()})
     return replace(p, prices=p0**2 / p.prices, context=context)
-
-
-def shift_period(runs: dict[str, pd.DataFrame], prices: pd.Series, shifts: int, rng: np.random.Generator) -> dict:
-    """Compare the runs' timing with circular shifts inside the period, each year and each quarter.
-
-    The period is one block, so it takes every offset (exact). Years and quarters draw `shifts` random
-    combinations of their own offsets.
-    """
-    index = runs["strategy"].index
-    oz = pd.DataFrame({run: bt["contract_units"].to_numpy()[:-1] for run, bt in runs.items()})
-    oz["gate increment"] = oz["gated 1 oz"] - oz["MA crossover"]
-    moves = np.diff(prices.loc[index].to_numpy())
-    ends = index[1:]  # a price change belongs to the block in which it ends
-    years = ends.year.to_numpy()
-    glob = shifted_timing(oz, moves, np.zeros(len(ends), int), None, None)
-    annual = shifted_timing(oz, moves, years, shifts, rng)
-    quarterly = shifted_timing(oz, moves, 10 * years + ends.quarter, shifts, rng)
-    return {"global": {"total": glob["total"]}, "annual": annual, "quarterly": {"total": quarterly["total"]}}
 
 
 def _shift_text(study: dict) -> str:

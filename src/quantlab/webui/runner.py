@@ -4,16 +4,32 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 
 from .config import StrategyInfo, get_strategies
-from ..baselines import run_baseline
+from ..baselines import baseline_strategy, run_baseline
 from ..configs.schema import validate_config_dict
-from ..periods import build_periods, holdout_names
-from ..pipeline import backtest_config, cost_lines, run_config_periods
+from ..engine.metrics import shift_period
+from ..periods import build_periods, holdout_names, tuning_periods
+from ..pipeline import backtest_config, cost_lines, prepare_periods, run_config_periods
 from .. import report_periods_equity_only, report_robustness
 from ..reporting.generate_trades_report import report_periods_trades_html
+
+
+def position_shifts(cfg: dict, baseline: str | None = None) -> dict:
+    """Use the same continuous tuning blocks and random offsets as the timing CLI."""
+    if baseline == "buy_and_hold":
+        return {}
+    strategy = baseline_strategy(baseline) if baseline else None
+    periods = prepare_periods(cfg, tuning_periods(cfg), strategy=strategy)
+    frames = run_config_periods(cfg, prepared=periods, strategy=strategy)
+    rng = np.random.default_rng(42)
+    return {
+        p.name: shift_period({"strategy": frames[p.name]}, p.prices, 10_000, rng, bins=48)["annual"]["total"]["strategy"]
+        for p in periods
+    }
 
 
 def run_backtest(
@@ -36,10 +52,12 @@ def run_backtest(
         # A config entry runs its own file; a baseline takes the periods and costs from current.yaml.
         cfg = validate_config_dict(yaml.safe_load(info.config_path.read_text(encoding="utf-8")) or {})
 
-        # Robustness: the same run, one period per year.
+        # Run timing on the original blocks before switching to annual resets.
+        shifts = None
         if variant not in {None, "robustness"}:
             raise ValueError(f"Invalid variant: {variant!r}")
         if variant == "robustness":
+            shifts = position_shifts(cfg, info.id if info.kind == "baseline" else None)
             cfg = {**cfg, "periods": {**(cfg.get("periods") or {}), "mode": "yearly"}}
 
         periods = build_periods(cfg)
@@ -66,7 +84,8 @@ def run_backtest(
         else:
             costs = cost_lines(config)
         _generate_report(
-            results, info, report_path, cfg=cfg, baseline_results=baseline_results, variant=variant, costs=costs
+            results, info, report_path, cfg=cfg, baseline_results=baseline_results, variant=variant, costs=costs,
+            shifts=shifts,
         )
 
         # Only the performance run also writes the trade breakdown.
@@ -104,6 +123,7 @@ def _generate_report(
     baseline_results: dict[str, pd.DataFrame] | None = None,
     variant: str | None = None,
     costs: list[tuple[str, str, str]] | None = None,
+    shifts: dict | None = None,
 ) -> None:
     """Write the performance (or robustness) report."""
     report_fn = report_robustness if (variant == "robustness") else report_periods_equity_only
@@ -114,9 +134,8 @@ def _generate_report(
         title=info.name,
         initial_capital={name: 1000.0 for name in results},
         score_exclude=holdout_names(cfg),
-        costs=costs,
         symbol=cfg["symbol"],
-        **({"save_preview": True} if variant is None else {}),
+        **({"save_preview": True, "costs": costs} if variant is None else {"shifts": shifts}),
     )
 
 

@@ -13,7 +13,7 @@ We intentionally keep this small and dependency-free.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import Any
 
 
@@ -82,6 +82,20 @@ def build_periods(cfg: dict[str, Any] | None) -> list[tuple[str, dt.date, dt.dat
     if (cfg or {}).get("periods", {}).get("mode", "three_block") == "three_block":
         periods.sort(key=lambda p: p[0] in never_scored)
     return periods
+
+
+def tuning_periods(cfg: dict[str, Any], *, with_holdout: Collection[str] = ()) -> list[tuple[str, dt.date, dt.date]]:
+    """The config's periods, without the holdouts except those named in `with_holdout`.
+
+    Holdout periods are not even run while tuning, so their results can't steer
+    decisions. --with-holdout is for the final check of a frozen candidate; holdouts
+    are named one by one, so checking one never spends another.
+    """
+    holdout = holdout_names(cfg)
+    unknown = [name for name in with_holdout if name not in holdout]
+    if unknown:
+        raise ValueError(f"Unknown holdout {unknown} (holdouts in this config: {holdout})")
+    return [p for p in build_periods(cfg) if p[0] not in holdout or p[0] in with_holdout]
 
 
 def _mode_periods(cfg: dict[str, Any] | None) -> list[tuple[str, dt.date, dt.date]]:

@@ -65,6 +65,7 @@ def _concentration(stats: dict) -> str:
         {_without("day", days, stats["pnl_without_best_days"])}
       </dl>
       <dl>
+        <div><dt>Best year’s share of profit</dt><dd>{_percent(stats["best_year_share"])}</dd></div>
         <div><dt>Profitable months</dt><dd>{stats["profitable_months"]} / {stats["months"]}</dd></div>
         <div><dt>Longest losing streak</dt><dd>{stats["longest_losing_streak"]} trades</dd></div>
       </dl>
@@ -72,8 +73,45 @@ def _concentration(stats: dict) -> str:
     <p class="note">Each check subtracts the selected contribution separately, without replaying trades. Losing streaks reset each year.</p>"""
 
 
-def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_title: str) -> str:
-    annual, heat, daily = [], [], []
+def _distribution(name: str, shift: dict) -> str:
+    title = f'<h3>{escape(name)}</h3>'
+    if "histogram" not in shift:
+        return f'<div class="chart">{title}<p class="note">All shifts give the same timing P&amp;L.</p></div>'
+    counts, edges = shift["histogram"]
+    width, peak = 480 / len(counts), max(counts)
+    bars = []
+    for i, count in enumerate(counts):
+        if count:
+            h = max(1, 100 * count / peak)
+            bars.append(f'<rect x="{i*width:g}" y="{104-h:.2f}" width="{width-1:g}" height="{h:.2f}" rx="1">'
+                        f'<title>{_money(edges[i])} to {_money(edges[i+1])} · {count:,} shifts</title></rect>')
+    marker = 480 * (shift["actual"] - edges[0]) / (edges[-1] - edges[0])
+    return f"""<div class="chart">
+      <div class="heading">{title}<span>Beat <b>{shift["percentile"]:.1f}%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for {escape(name)}">
+        {''.join(bars)}<path d="M{marker:.2f} 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>{_money(edges[0])}</span><span>{_money(edges[-1])}</span></div>
+      <div class="heading"><span class="actual">Actual {_money(shift['actual'])}</span>
+        <span class="note">Middle 90% &nbsp; {_money(shift['p5'])} to {_money(shift['p95'])}</span></div>
+    </div>"""
+
+
+def _shifts(shifts: dict | None) -> str:
+    if not shifts:
+        return ""
+    charts = "".join(_distribution(name, row) for name, row in shifts.items())
+    return f"""
+    <section class="card">
+      <div class="heading table-heading"><h2>Position shifts</h2><span class="note">Continuous tuning periods · Seed 42</span></div>
+      <div class="charts shifts">{charts}</div>
+      <p class="note">Each of 10,000 trials shifts the position sequence within each year, keeping average exposure fixed.
+      The gold line marks actual gross timing P&amp;L. The percentage shows how often shifted positions earned less.</p>
+    </section>"""
+
+
+def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_title: str, shifts: dict | None) -> str:
+    annual, heat = [], []
     for r in rows:
         marker = ' class="holdout"' if r.period in exclude else ""
         start = f'<tr{marker}><td>{escape(r.period)}</td>'
@@ -87,42 +125,24 @@ def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_tit
         months = stats["monthly"][r.period]
         cells = "".join(_heat(months.get(i)) for i in range(1, 13))
         heat.append(f'{start}{cells}<td class="{tone(r.pnl)}">{_percent(r.pnl)}</td></tr>')
-        d = stats["daily"][r.period]
-        daily.append(f"""{start}<td>{d["win_days"]}</td><td>{d["loss_days"]}</td><td>{number(d["ratio"], "×")}</td>
-          <td>{_percent(d["p90_win"])}</td><td>{_percent(d["p10_loss"])}</td>
-          <td>{_percent(d["top5_share"])}</td><td>{_percent(d["worst5_share"])}</td></tr>""")
 
     columns = ["Period", "PnL", "Buy & hold", "vs B&H", "Max DD", "Sharpe", "Sharpe CI",
                "Win Rate", "Avg Win", "Avg Loss", "Exposure%", "# Trades"]
-    tails = ["Period", "Win days", "Loss days", "Win / loss", "P90 win", "P10 loss", "Top 5 share", "Worst 5 share"]
     legend = '<span class="note"><span class="legend">Holdouts</span> excluded from summaries</span>' if exclude else ""
-    median, worst = stats["median_year"], stats["worst_year"]
     through = f' Last close {stats["through"]:%d %b %Y, %H:%M} UTC.' if stats["through"] is not None else ""
-    return f"""<dl class="card summary">
-      <div><dt>Profitable years</dt><dd>{stats["profitable_years"]} / {stats["years"]}</dd></div>
-      <div><dt>Median annual return</dt><dd class="{tone(median)}">{_percent(median)}</dd></div>
-      <div><dt>Worst annual return</dt><dd class="{tone(worst)}">{_percent(worst)}</dd></div>
-      <div><dt>Best year’s share of profit</dt><dd>{_percent(stats["best_year_share"])}</dd></div>
-    </dl>
-    <section class="card">
-      <div class="heading table-heading"><h2>Monthly returns</h2>{legend}</div>
-      {_table("heatmap", ["Year", *_MONTHS, "Total"], heat, sortable=False)}
-      <p class="note">Monthly equity changes include open positions and use the year’s starting capital. A dash means no data.{through}</p>
-    </section>
-    <section class="card">
+    return f"""<section class="card">
       <div class="heading table-heading"><h2>{escape(table_title)}</h2><span class="note">Each year starts independently</span></div>
       {_table("perf-table", columns, annual)}
     </section>
     <section class="card">
+      <div class="heading table-heading"><h2>Monthly breakdown</h2>{legend}</div>
+      {_table("heatmap", ["Year", *_MONTHS, "Total"], heat, sortable=False)}
+      <p class="note">Each month shows the change in equity from the same yearly run, as a percentage of that year’s starting balance. A dash means no data.{through}</p>
+    </section>
+    <section class="card">
       <div class="heading table-heading"><h2>Profit concentration</h2><span class="note">Tuning years only</span></div>
       {_concentration(stats)}
-    </section>
-    <details class="card">
-      <summary>Daily gains and losses</summary>
-      {_table("wl-table", tails, daily)}
-      <p class="note">P90 and P10 show daily gains and losses at the 90th and 10th percentiles as a percentage of starting capital.
-      The five best and worst days are measured against all winning and losing days respectively.</p>
-    </details>"""
+    </section>{_shifts(shifts)}"""
 
 
 def report_robustness(
@@ -138,10 +158,11 @@ def report_robustness(
     costs: list[tuple[str, str, str]] | None = None,
     table_title: str = "Yearly breakdown",
     symbol: str = "",
+    shifts: dict | None = None,
 ) -> Path:
     rows = period_metrics(periods, initial_capital, baseline_periods, equity_col=equity_col, returns_col=returns_col)
     exclude = set(score_exclude or [])
-    body = _render(rows, robustness_metrics(rows, exclude), exclude, table_title)
+    body = _render(rows, robustness_metrics(rows, exclude), exclude, table_title, shifts)
     page = report_page(title=title, kind="Robustness report", symbol=symbol, body=body,
                        costs=costs, css=asset("robustness.css"))
     out_path = Path(out_path)

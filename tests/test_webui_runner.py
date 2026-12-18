@@ -4,10 +4,33 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import pytest
 
 import quantlab.webui.config as config
 import quantlab.webui.runner as runner
+from quantlab.configs.schema import validate_config_file
+from quantlab.pipeline import PreparedPeriod
+
+
+def test_robustness_shifts_only_the_tuning_blocks(monkeypatch, tmp_path):
+    cfg = validate_config_file(config.CONFIG_PATH)
+
+    def prepare(cfg, periods, **kwargs):
+        assert [p[0] for p in periods] == ["2020-2022", "2023-2025"]
+        idx = pd.date_range("2020-01-02", periods=500, freq="5min", tz="UTC")
+        prices = pd.Series(1500 + np.sin(np.arange(len(idx)) / 20), index=idx)
+        return [PreparedPeriod(*periods[0], prices, {})]
+
+    monkeypatch.setattr(runner, "prepare_periods", prepare)
+    data = runner.position_shifts(cfg, "ma_crossover")
+    assert data["2020-2022"]["histogram"][0].sum() == 10_000
+    html = runner.report_robustness(periods={}, out_path=tmp_path / "report.html", title="Test",
+                                    initial_capital=1000, shifts=data).read_text(encoding="utf-8")
+    headings = [part.split("</h2>")[0] for part in html.split("<h2>")[1:]]
+    assert headings == ["Yearly breakdown", "Monthly breakdown", "Profit concentration", "Position shifts"]
+    assert f'{data["2020-2022"]["percentile"]:.1f}%' in html
 
 
 @pytest.mark.parametrize("fails", [False, True])

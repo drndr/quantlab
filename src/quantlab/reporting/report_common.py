@@ -29,7 +29,7 @@ def report_page(
 ) -> str:
     costs_block = ""
     if costs:
-        costs_block = f'<details class="card"><summary>Execution costs</summary>{costs_html(costs)}</details>'
+        costs_block = f'\n    <details class="card"><summary>Execution costs</summary>{costs_html(costs)}</details>'
     instrument = f'<span class="instrument">{escape(symbol)} <b>5m</b></span>' if symbol else ""
     return f"""<!doctype html>
 <html lang="en">
@@ -46,8 +46,7 @@ def report_page(
   </div></header>
   <main class="wrap">
     <h1>{escape(title)}</h1>
-    {body}
-    {costs_block}
+    {body}{costs_block}
   </main>
   <script>{asset("report.js")}{script}</script>
 </body>

@@ -133,7 +133,8 @@ includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
 
 - **Equity** shows period metrics and interactive curves. Drawdowns use the full equity series.
 - **Trades** breaks down returns by holding duration and entry month, with each period's largest gains and losses.
-- **Robustness** compares independent yearly runs, shows monthly contributions to each year's return and checks how much profit depends on the biggest gains.
+- **Robustness** breaks each independent yearly run into monthly contributions, shows profit concentration
+  and compares timing on continuous tuning periods with 10,000 within-year position shifts.
 
 ### Baselines
 

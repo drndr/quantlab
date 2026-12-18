@@ -256,7 +256,8 @@ def circular_timing(oz: np.ndarray, moves: np.ndarray) -> np.ndarray:
 
 
 def shifted_timing(
-    oz: pd.DataFrame, moves: np.ndarray, blocks: np.ndarray, shifts: int | None, rng: np.random.Generator | None
+    oz: pd.DataFrame, moves: np.ndarray, blocks: np.ndarray, shifts: int | None, rng: np.random.Generator | None,
+    *, bins: int = 0,
 ) -> dict[str, dict[str, dict]]:
     """Place each column's actual timing among circular shifts, per block and in total.
 
@@ -286,7 +287,34 @@ def shifted_timing(
         table = draws.quantile([0.5, 0.05, 0.95, 0.99]).set_axis(["median", "p5", "p95", "p99"]).T
         table = table.assign(actual=actual[label], percentile=100 * (1 - exceedance), exceedance=exceedance)
         result[label] = table.to_dict(orient="index")
+        if bins and label == "total":
+            for run, row in result[label].items():
+                values = draws[run]
+                lo, hi = min(values.min(), row["actual"]), max(values.max(), row["actual"])
+                if lo < hi:
+                    row["histogram"] = np.histogram(values, bins=bins, range=(lo, hi))
     return result
+
+
+def shift_period(
+    runs: dict[str, pd.DataFrame], prices: pd.Series, shifts: int, rng: np.random.Generator, *, bins: int = 0,
+) -> dict:
+    """Compare the runs' timing with circular shifts inside the period, each year and each quarter.
+
+    The period is one block, so it takes every offset (exact). Years and quarters draw `shifts` random
+    combinations of their own offsets.
+    """
+    index = runs["strategy"].index
+    oz = pd.DataFrame({run: bt["contract_units"].to_numpy()[:-1] for run, bt in runs.items()})
+    if "gated 1 oz" in runs:
+        oz["gate increment"] = oz["gated 1 oz"] - oz["MA crossover"]
+    moves = np.diff(prices.loc[index].to_numpy())
+    ends = index[1:]  # a price change belongs to the block in which it ends
+    years = ends.year.to_numpy()
+    glob = shifted_timing(oz, moves, np.zeros(len(ends), int), None, None)
+    annual = shifted_timing(oz, moves, years, shifts, rng, bins=bins)
+    quarterly = shifted_timing(oz, moves, 10 * years + ends.quarter, shifts, rng)
+    return {"global": {"total": glob["total"]}, "annual": annual, "quarterly": {"total": quarterly["total"]}}
 
 
 # --- Exposure metrics ---
