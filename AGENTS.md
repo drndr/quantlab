@@ -5,6 +5,10 @@ $1,000, IC Markets Raw Spread, 0.01 lot = 1 oz, up to 2 oz, 1:20 margin. **Fixed
 intentional**; don't switch to %-of-equity sizing.
 
 ## Research protocol
+- Before an experiment, state the hypothesis, what would disprove it and which decision the result
+  could change. If no decision changes, reconsider whether the experiment is worth running.
+- Prefer independent evidence over further tuning on familiar data. Consider execution realism,
+  account survivability and whether the strategy's behaviour has a plausible economic explanation.
 - Tune and decide on **2020–22 and 2023–25 only** (2023–25 weighs more).
 - **Holdouts: 2019 and 2026.** `quantlab-rnd` skips them; don't run them (`--with-holdout NAME`) or
   quote their results unless the user asks. When one is run, update "Current holdouts" in
