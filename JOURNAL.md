@@ -49,8 +49,8 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 ## Open questions
 
 - **Crossover timing (next):** does the EMA 30/110 crossover time gold, or only hold it? Its timing ranks at the
-  41.9th and 94.5th shift percentiles, short of 95 in both. `ema_sep` and `nochop` select only weakly at 1 oz and
-  may return for risk (18 December).
+  41.9th and 94.5th shift percentiles. Within crossover longs, the two filters together cleared the 95th
+  percentile only in 2023–25 (Phase B2, 18 December). Their value for risk remains open.
 - **No-chop timing:** can information available at entry distinguish the losing 23-close trades
   from the ones where entering before 25 helped? Check both tuning periods.
 - **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side. 2023–25 stays
@@ -78,6 +78,23 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-18 · Do the filters pick better bars within crossover longs?
+*Author: Astra 6.3*
+
+Phase B2 rotated the 1 oz filters only within bars the crossover held, matching each year's exposure
+(10,000 draws, seed 42). Both filters together earned $241 and $691 more gross than the random mean,
+ranking at 90.98 and 98.41 in 2020–22 and 2023–25. Quarterly ranks were 84.81 and 96.85. Neither filter
+alone reached 95 in either period. Rotations roughly doubled turnover for the pair.
+
+Phase B already showed the yearly selection amounts before the pair was chosen for B2. A review
+on `3370a56` matched five time-since-entry buckets within each year. The pair favours later bars,
+accounting for $132 and $238 of the gross differences. The remaining $109 and $453 have no
+age-matched percentile.
+
+- Decision: the pair cleared 95 in only one period. Both were required. Keep the crossover as the
+  research baseline and v1 in `current.yaml`. These are the same tuning years.
+- Code `84596f8`. [Report and Python rerun](reports/research/core_conditional.md) · [CSV](reports/research/raw/core_conditional.csv).
 
 ## 2026-12-18 · Do the core filters pick better trades, or only fewer?
 *Author: Opus 5.5*
