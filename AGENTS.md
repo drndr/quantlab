@@ -31,8 +31,10 @@ intentional**; don't switch to %-of-equity sizing.
   and use no data after the bar's close.
   A new gate needs a case in `tests/test_gate_truncation.py`, which checks the second part.
 - Costs come from the config (`costs:`): commission, spread, overnight swap. Don't hard-code them.
-- Run `./check.sh` before committing. Update the golden file (`python tests/regression/test_golden.py --update`)
-  only for an intended behaviour change, and say which one in the commit message.
+- Run `./check.sh` before committing. The pre-commit hook runs it when code is staged (enable once per clone:
+  `git config core.hooksPath .githooks`). Never bypass it with `--no-verify`.
+  Update the golden file (`python tests/regression/test_golden.py --update`) only for an intended behaviour change,
+  and say which one in the commit message.
 
 Backtests use the config's OHLC `roots` (relative to the repo). Check warnings for missing weekdays
 and intraday gaps. They can include market closures.

@@ -56,6 +56,7 @@ Use Python 3.12+ and run commands from the repository root.
 python -m venv .venv
 source .venv/bin/activate          # PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"  # Use ".[dev,fast]" for Numba acceleration
+git config core.hooksPath .githooks  # Run ./check.sh before commits that touch code
 ```
 
 ### Explorer
@@ -172,6 +173,9 @@ tests/               Unit and regression tests
 ./check.sh --unit-only        # Unit tests
 ./check.sh --regression-only  # Golden regression
 ```
+
+The pre-commit hook in [.githooks](.githooks/pre-commit) runs `./check.sh` when a commit stages `src/`, `tests/`,
+`check.sh`, `pyproject.toml` or the hook itself. Other commits, such as reports and the journal, skip it.
 
 The [golden regression](tests/regression/README.md) compares positions and equity bar by bar.
 It needs local XAUUSD 5m and 15m data for 24 July–9 August 2024.

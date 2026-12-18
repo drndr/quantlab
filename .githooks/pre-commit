@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run ./check.sh before any commit that stages code. Commits of only docs, reports or raw results skip it.
+# Enable once per clone: git config core.hooksPath .githooks
+# It tests the working tree, so unstaged edits count too.
+set -euo pipefail
+
+code=$(git diff --cached --name-only | grep -E '^(src/|tests/|\.githooks/|check\.sh$|pyproject\.toml$)' || true)
+if [[ -z "$code" ]]; then
+  echo "pre-commit: no code staged, skipping ./check.sh"
+  exit 0
+fi
+echo "pre-commit: code staged, running ./check.sh"
+exec ./check.sh
