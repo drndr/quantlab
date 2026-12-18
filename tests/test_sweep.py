@@ -1,32 +1,34 @@
+"""Parameter paths and ranking, independent of the CLI and market data."""
+
 from __future__ import annotations
 
-import quantlab.rnd as rnd
+from quantlab import sweep
 
 
 def test_set_in_get_in_roundtrip() -> None:
     cfg: dict = {}
-    rnd._set_in(cfg, "a.b.c", 123)
+    sweep.set_in(cfg, "a.b.c", 123)
     assert cfg == {"a": {"b": {"c": 123}}}
-    assert rnd._get_in(cfg, "a.b.c") == 123
-    assert rnd._get_in(cfg, "a.b") == {"c": 123}
-    assert rnd._get_in(cfg, "a.x") is None
+    assert sweep.get_in(cfg, "a.b.c") == 123
+    assert sweep.get_in(cfg, "a.b") == {"c": 123}
+    assert sweep.get_in(cfg, "a.x") is None
 
 
 def test_set_in_supports_list_indices() -> None:
     cfg: dict = {}
-    rnd._set_in(cfg, "pipeline.0.gate", "ema_sep")
-    rnd._set_in(cfg, "pipeline.0.params.sep_k", 0.05)
-    assert rnd._get_in(cfg, "pipeline.0.gate") == "ema_sep"
-    assert rnd._get_in(cfg, "pipeline.0.params.sep_k") == 0.05
+    sweep.set_in(cfg, "pipeline.0.gate", "ema_sep")
+    sweep.set_in(cfg, "pipeline.0.params.sep_k", 0.05)
+    assert sweep.get_in(cfg, "pipeline.0.gate") == "ema_sep"
+    assert sweep.get_in(cfg, "pipeline.0.params.sep_k") == 0.05
     assert isinstance(cfg["pipeline"], list)
 
 
-def _score(ok: bool, pnl: float, sharpe: float = 1.0, violation: float = 0.0) -> rnd.CandidateScore:
-    return rnd.CandidateScore(ok=ok, sum_pnl=pnl, worst_maxdd=-10, avg_sharpe=sharpe, maxdd_violation=violation)
+def _score(ok: bool, pnl: float, sharpe: float = 1.0, violation: float = 0.0) -> sweep.CandidateScore:
+    return sweep.CandidateScore(ok=ok, sum_pnl=pnl, worst_maxdd=-10, avg_sharpe=sharpe, maxdd_violation=violation)
 
 
-def _best_first(*scores: rnd.CandidateScore) -> list[rnd.CandidateScore]:
-    return sorted(scores, key=rnd._rank_key)
+def _best_first(*scores: sweep.CandidateScore) -> list[sweep.CandidateScore]:
+    return sorted(scores, key=sweep.rank_key)
 
 
 def test_rank_feasible_beats_infeasible() -> None:

@@ -67,27 +67,20 @@ quantlab-ui --port 8080
 Open [localhost:8080](http://localhost:8080) to browse and compare saved reports.
 You only need to [download price data](#data) to run new backtests.
 
-### CLI R&D loop
+### Research CLI
 
-Run the current strategy, change one setting in [current.yaml](src/quantlab/configs/research/current.yaml)
-and run it again. Compare **2020–22** and **2023–25** separately, giving more weight to 2023–25.
+Change one setting in [current.yaml](src/quantlab/configs/research/current.yaml) between runs.
+Compare **2020–22** and **2023–25** separately, giving more weight to 2023–25.
 
 ```bash
-# How did the strategy perform in each period?
 quantlab-rnd run --config src/quantlab/configs/research/current.yaml --format text
-
-# What drove the worst drawdown in each period?
-quantlab-rnd drawdown --config src/quantlab/configs/research/current.yaml --top 1 --format text
-
-# How much gross profit is average exposure, and how much is timing?
-quantlab-rnd timing --config src/quantlab/configs/research/current.yaml --format text
-
-# How sensitive is frozen v1 to nearby parameter values and wider spreads?
 quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v1_neighbourhood.yaml --format text
 ```
 
-Omit `--format text` for JSON. Record results and decisions in [JOURNAL.md](JOURNAL.md).
-The CLI skips **2019 and 2026** by default. Reserve these holdouts for final checks of frozen candidates.
+Replace `run` with `drawdown` to explain losses or `timing` to split gross P&L into exposure and timing.
+`sweep` ranks parameter combinations or, as above, tests nearby settings for **frozen v1** under two cost scenarios.
+
+The CLI defaults to JSON and skips the **2019 and 2026** holdouts. Record decisions in [JOURNAL.md](JOURNAL.md).
 
 ## Configuration
 
@@ -152,10 +145,12 @@ src/quantlab/
 ├── data/            Download, resampling and validation
 ├── strategies/      Signals and gates
 ├── time_filter/     Event and calendar restrictions
-├── engine/          Execution, accounting, metrics and trades
+├── engine/          Execution, margin, overnight swap (swap.py), metrics and trades
+├── periods.py       Evaluation dates and holdouts
 ├── pipeline.py      Shared backtest pipeline
 ├── baselines.py     Reference strategies
-├── rnd.py           Research CLI
+├── rnd.py           Research CLI, scoring and diagnostics
+├── sweep.py         Grid search, sampling and neighbourhood studies
 ├── reporting/       Standalone HTML reports
 └── webui/           Explorer
 data/                Local prices, event calendar and rates

@@ -11,12 +11,10 @@ import copy
 import hashlib
 import json
 import math
-import random
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
-from dataclasses import asdict, dataclass, replace
-from itertools import product
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +22,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from . import neighbourhood
+from . import sweep
 from .engine.metrics import (
     attribute_window,
     drawdown_episodes,
@@ -36,6 +34,7 @@ from .engine.metrics import (
 )
 from .paths import EVENT_CALENDAR, FED_FUNDS, WORKSPACE
 from .strategies import BacktestConfig, BuyAndHoldStrategy, TrendStrategy
+from .sweep import CandidateScore, IncompleteScore
 
 # Same run pipeline as the webapp and the regression tests (see quantlab/pipeline.py).
 from .baselines import BASELINES, baseline_strategy, run_baseline
@@ -63,119 +62,6 @@ def _tuning_periods(cfg: dict[str, Any], *, with_holdout: list[str]) -> list[Per
     if unknown:
         raise ValueError(f"Unknown holdout {unknown} (holdouts in this config: {holdout})")
     return [p for p in build_periods(cfg) if p[0] not in holdout or p[0] in with_holdout]
-
-
-def _check_holdouts_unmoved(
-    periods: list[Period], *, unscored: list[str], holdouts: list[Period], with_holdout: list[str]
-) -> None:
-    """Raise if a sweep candidate's `periods` run the base config's holdout dates.
-
-    Opening a holdout (--with-holdout) shows its result and nothing more: its dates may run only in
-    a period the candidate doesn't score (`unscored`). Closed holdout dates may not run at all.
-    """
-    for name, start, end in periods:
-        for h_name, h_start, h_end in holdouts:
-            shown_only = h_name in with_holdout and name in unscored
-            if start <= h_end and h_start <= end and not shown_only:
-                raise ValueError(
-                    f"A candidate would run {name} ({start}..{end}), inside the holdout {h_name} "
-                    f"({h_start}..{h_end}); a sweep can't move the holdouts"
-                )
-
-
-@dataclass(frozen=True)
-class CandidateScore:
-    ok: bool
-    sum_pnl: float
-    worst_maxdd: float
-    avg_sharpe: float
-    # If constraint violated, how far over the cap (positive number)
-    maxdd_violation: float
-
-
-def _rank_key(score: CandidateScore) -> tuple[bool, float, float, float]:
-    """Sweep order, best first: within the drawdown cap, then the smallest overshoot of it,
-    then the highest total return, then the highest average Sharpe (none last)."""
-    avg_sharpe = score.avg_sharpe if math.isfinite(score.avg_sharpe) else -math.inf
-    return (not score.ok, score.maxdd_violation, -score.sum_pnl, -avg_sharpe)
-
-
-def _set_in(cfg: dict[str, Any], dotted_key: str, value: Any) -> None:
-    """Set a value in a nested dict/list structure using dotted path.
-
-    Supports both dict keys and list indices.
-
-    Examples
-    --------
-    _set_in(cfg, "a.b.c", 1)
-    _set_in(cfg, "pipeline.0.params.sep_k", 0.05)
-    """
-
-    parts = dotted_key.split(".")
-    cur: Any = cfg
-
-    for i, k in enumerate(parts[:-1]):
-        nxt = parts[i + 1]
-        # List indexing
-        if isinstance(cur, list):
-            if not k.isdigit():
-                raise TypeError(f"Expected list index at {'.'.join(parts[:i+1])}, got key {k!r}")
-            idx = int(k)
-            while len(cur) <= idx:
-                cur.append({})
-            if cur[idx] is None:
-                cur[idx] = {}
-            cur = cur[idx]
-            continue
-
-        # Dict key
-        if not isinstance(cur, dict):
-            raise TypeError(f"Cannot descend into non-container at {'.'.join(parts[:i])}: {type(cur)}")
-
-        if k not in cur or not isinstance(cur[k], (dict, list)):
-            # Decide whether next container should be list or dict
-            cur[k] = [] if str(nxt).isdigit() else {}
-
-        cur = cur[k]
-
-    last = parts[-1]
-    if isinstance(cur, list):
-        if not last.isdigit():
-            raise TypeError(f"Expected list index at {dotted_key!r}, got {last!r}")
-        idx = int(last)
-        while len(cur) <= idx:
-            cur.append(None)
-        cur[idx] = value
-        return
-
-    if not isinstance(cur, dict):
-        raise TypeError(f"Cannot set value on non-dict at {dotted_key!r}: {type(cur)}")
-
-    cur[last] = value
-
-
-def _get_in(cfg: dict[str, Any], dotted_key: str) -> Any:
-    """Get a value from a nested dict/list structure using dotted path."""
-    parts = dotted_key.split(".")
-    cur: Any = cfg
-    for k in parts:
-        if isinstance(cur, list):
-            if not str(k).isdigit():
-                return None
-            idx = int(k)
-            if idx < 0 or idx >= len(cur):
-                return None
-            cur = cur[idx]
-            continue
-
-        if not isinstance(cur, dict) or k not in cur:
-            return None
-        cur = cur[k]
-    return cur
-
-
-class IncompleteScore(ValueError):
-    """A missing or invalid scored period would make the candidate incomparable."""
 
 
 def _period_stats(
@@ -269,24 +155,12 @@ def _score_candidate(
         maxdd_violation=float(violation),
     )
 
-    df = pd.DataFrame(rows)
-
-    # Totals row is the *score total* (i.e. excludes holdout periods).
-    df_tot = pd.DataFrame(
-        [
-            {
-                "period": "TOTAL",
-                "pnl_percent": score.sum_pnl,
-                "maxdd_percent": score.worst_maxdd,
-                "sharpe": score.avg_sharpe,
-                "sharpe_ci_lo": float("nan"),
-                "sharpe_ci_hi": float("nan"),
-                "scored": True,
-            }
-        ]
-    )
-    df = pd.concat([df, df_tot], ignore_index=True)
-    return score, df
+    rows.append({
+        "period": "TOTAL", "scored": True, "pnl_percent": score.sum_pnl,
+        "maxdd_percent": score.worst_maxdd, "sharpe": score.avg_sharpe,
+        "sharpe_ci_lo": math.nan, "sharpe_ci_hi": math.nan,
+    })
+    return score, pd.DataFrame(rows)
 
 
 def _run_and_score(
@@ -319,18 +193,20 @@ def _run_and_score(
 
 
 def _positive_number(value: Any) -> float:
+    if type(value) not in (int, float, str):
+        raise ValueError(f"must be a positive number, got {value!r}")
     x = float(value)
     if not 0 < x < math.inf:
         raise ValueError(f"must be a positive number, got {value!r}")
     return x
 
 
-def _load_config(path: str | Path, mode: str = "") -> dict[str, Any]:
+def _load_config(path: str | Path, mode: str | None = None) -> dict[str, Any]:
     """Read and validate a config; `mode` (three_block|yearly) overrides periods.mode."""
     from .configs.schema import validate_config_dict
 
     cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    if mode in {"three_block", "yearly"}:
+    if mode is not None:
         cfg = {**cfg, "periods": {**(cfg.get("periods") or {}), "mode": mode}}
     return validate_config_dict(cfg)
 
@@ -456,13 +332,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         "mode": (cfg.get("periods", {}) or {}).get("mode"),
         "dd_cap_percent": float(args.dd_cap),
         "initial_capital": float(args.initial_capital),
-        "score": {
-            "ok": bool(score.ok),
-            "sum_pnl": float(score.sum_pnl),
-            "worst_maxdd": float(score.worst_maxdd),
-            "avg_sharpe": float(score.avg_sharpe),
-            "maxdd_violation": float(score.maxdd_violation),
-        },
+        "score": asdict(score),
         "periods": results_df.to_dict(orient="records"),
         "score_exclude": list(score_exclude),
         "with_holdout": list(args.with_holdout),
@@ -541,7 +411,7 @@ def _drawdown_overrides(cfg: dict, items: list[str]) -> dict:
     overrides = {}
     for item in items:
         path, _, raw = item.partition("=")
-        current = _get_in(cfg, path)
+        current = sweep.get_in(cfg, path)
         if (
             not path.startswith(("trend.", "pipeline.", "time_filter.", "costs."))
             or type(current) not in (int, float, bool, str)
@@ -576,7 +446,7 @@ def cmd_drawdown(args: argparse.Namespace) -> int:
     if overrides:
         variant = copy.deepcopy(cfg)
         for path, value in overrides.items():
-            _set_in(variant, path, value)
+            sweep.set_in(variant, path, value)
         configs["variant"] = validate_config_dict(variant)
         if data_spec(configs["variant"], periods) != data_spec(cfg, periods):
             raise ValueError("Drawdown overrides must use the same market data")
@@ -764,254 +634,60 @@ def cmd_timing(args: argparse.Namespace) -> int:
     return 0
 
 
-SWEEP_KEYS = {"base", "mode", "kind", "grid", "n_candidates", "seed", "dd_cap_percent", "top_k", "initial_capital"}
-
-
-def _period_rows(stats: pd.DataFrame) -> list[dict]:
-    columns = ["period", "pnl_percent", "maxdd_percent", "sharpe", "scored"]
-    return stats.loc[stats["period"] != "TOTAL", columns].to_dict(orient="records")
-
-
-def _neighbourhood_sweep(args: argparse.Namespace, sweep: dict, cfg: dict) -> int:
-    """Run every setting under the same costs in each scenario, in grid order."""
-    from .configs.schema import validate_config_dict
-
-    if args.with_holdout:
-        raise ValueError("Neighbourhood sweeps use tuning periods only")
-    if "mode" in sweep and sweep["mode"] not in ("three_block", "yearly"):
-        raise ValueError("Unknown neighbourhood period mode")
-    log = _logger(args)
-    dd_cap = _positive_number(sweep.get("dd_cap_percent", args.dd_cap))
-    capital = _positive_number(sweep.get("initial_capital", 1000.0))
-    axes = sweep.get("grid")
-    if not isinstance(axes, dict) or not axes or not all(isinstance(k, str) for k in axes):
-        raise ValueError("Neighbourhood grid must map parameter paths to step and radius")
-    centre = {k: _get_in(cfg, k) for k in sorted(axes)}
-    grid = neighbourhood.expand_axes(axes, centre)
-    extras = sweep.get("scenarios", {})
-    if not isinstance(extras, dict) or "base" in extras:
-        raise ValueError("Use named cost scenarios. The base scenario is included automatically")
-    scenarios = {"base": {}, **extras}
-    for name, changes in extras.items():
-        if not isinstance(name, str) or not name.strip() or not isinstance(changes, dict) or not changes:
-            raise ValueError("Each scenario needs a name and cost overrides")
-        for path, value in changes.items():
-            if not isinstance(path, str) or not path.startswith("costs.") or type(_get_in(cfg, path)) not in (int, float):
-                raise ValueError(f"{name}: {path} must be an existing numeric cost")
-            if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
-                raise ValueError(f"{name}: {path} must be a nonnegative finite cost")
-
-    # Only numeric strategy settings and costs vary. Verify that every point
-    # uses the same inputs before reusing the prepared periods.
-    periods = _tuning_periods(cfg, with_holdout=[])
-    spec = data_spec(cfg, periods)
-    size = math.prod(map(len, grid.values()))
-    count = size * len(scenarios)
-    log(f"Running {size} settings x {len(scenarios)} cost scenarios...")
-    prepared = prepare_periods(cfg, periods)
-    results = {}
-    for name, overrides in scenarios.items():
-        points = []
-        for i, combo in enumerate(product(*grid.values()), 1):
-            params = dict(zip(grid, combo, strict=True))
-            candidate = copy.deepcopy(cfg)
-            for path, value in {**params, **overrides}.items():
-                _set_in(candidate, path, value)
-            # Never silently change the denominator by skipping a bad point.
-            try:
-                candidate = validate_config_dict(candidate)
-                if data_spec(candidate, periods) != spec:
-                    raise ValueError("Neighbourhood parameters changed the data requirements")
-                score, stats = _run_and_score(
-                    candidate, prepared, initial_capital=capital, dd_cap_percent=dd_cap, bootstrap=False
-                )
-            except ValueError as exc:
-                raise ValueError(f"{name} point {i} {params}: {exc}") from exc
-            points.append({"i": i, **params, **asdict(score), "by_period": _period_rows(stats)})
-            if args.progress and i % int(args.progress) == 0:
-                log(f"{name}: {i}/{size} done")
-        results[name] = {"overrides": overrides, "points": points, "summary": neighbourhood.summarise(points, dd_cap)}
-
-    paired = zip(*(s["points"] for s in results.values()), strict=True)
-    passed = sum(all(point["ok"] for point in group) for group in paired)
-    run = _run_details(cfg, [prepared])
-    payload = {
-        "kind": "sweep", "sweep_kind": "neighbourhood", "sweep_path": str(args.sweep),
-        "base": sweep["base"], "mode": cfg["periods"]["mode"], "run": run,
-        "dd_cap_percent": dd_cap, "initial_capital": capital, "score_exclude": holdout_names(cfg),
-        "with_holdout": [], "axes": axes, "grid": grid, "centre": centre, "centre_id": size // 2 + 1,
-        "candidates": count, "points_per_scenario": size, "passed_all_scenarios": passed,
-        "scenarios": results,
-    }
-    _emit(args, payload=payload, text=neighbourhood.summary_text(payload) + "\n\n" + _details_line(run))
-    return 0
-
-
-def _sample_combos(grid: dict[str, list[Any]], n: int, *, seed: int) -> list[tuple[Any, ...]]:
-    """`n` distinct random combinations of the grid's values (all of them if there are fewer).
-
-    The same grid, n and seed give the same combinations, in the order of sorted(grid): the
-    keys' order in the sweep file doesn't matter, so a sample replays from the JSON output
-    (which sorts keys).
-    """
-    keys = sorted(grid)
-    total = math.prod(len(grid[k]) for k in keys)
-    combos = []
-    for flat in random.Random(seed).sample(range(total), min(n, total)):
-        combo = []
-        for k in reversed(keys):  # flat index -> one index per key (the last key varies fastest)
-            flat, i = divmod(flat, len(grid[k]))
-            combo.append(grid[k][i])
-        combos.append(tuple(reversed(combo)))
-    return combos
+def _sweep_text(payload: dict) -> str:
+    if payload["sweep_kind"] == "neighbourhood":
+        return sweep.summary_text(payload)
+    topk = payload["topk"]
+    text = pd.DataFrame(topk).drop(columns="by_period", errors="ignore").to_string(index=False)
+    if "by_period" in topk[0]:
+        rows = [{"i": row["i"], **p} for row in topk for p in row["by_period"]]
+        text += "\n\n" + pd.DataFrame(rows).to_string(index=False)
+    return text
 
 
 def cmd_sweep(args: argparse.Namespace) -> int:
-    from pydantic import ValidationError
-
-    from .configs.schema import validate_config_dict
-
+    spec = yaml.safe_load(Path(args.sweep).read_text(encoding="utf-8"))
+    kind = sweep.validate_spec(spec)
+    neighbourhood = kind == "neighbourhood"
+    if neighbourhood and args.with_holdout:
+        raise ValueError("Neighbourhood sweeps use tuning periods only")
+    cfg = _load_config(spec["base"], spec.get("mode"))
+    dd_cap = _positive_number(spec.get("dd_cap_percent", args.dd_cap))
+    capital = _positive_number(spec.get("initial_capital", 1000.0))
+    periods = _tuning_periods(cfg, with_holdout=args.with_holdout)
     log = _logger(args)
-    sweep = yaml.safe_load(Path(args.sweep).read_text(encoding="utf-8")) or {}
-    kind = str(sweep.get("kind") or "grid").strip().lower()
-    is_neighbourhood = kind in {"neighbourhood", "neighborhood"}
-    allowed = SWEEP_KEYS
-    if is_neighbourhood:
-        allowed = (SWEEP_KEYS - {"top_k", "seed", "n_candidates"}) | {"scenarios"}
-    unknown = sorted(set(sweep) - allowed)
-    if unknown:
-        raise ValueError(f"Unknown sweep keys {unknown} (allowed: {sorted(allowed)})")
-
-    base_path = sweep.get("base")
-    if not base_path:
-        raise ValueError("The sweep file must include 'base' pointing to a config yaml")
-    base_cfg = _load_config(base_path, sweep.get("mode", ""))
-    if is_neighbourhood:
-        return _neighbourhood_sweep(args, sweep, base_cfg)
-
-    dd_cap = float(sweep.get("dd_cap_percent", args.dd_cap))
-    top_k = int(sweep.get("top_k", 10))
-    if top_k <= 0:
-        raise ValueError("top_k must be positive")
-    initial_capital = _positive_number(sweep.get("initial_capital", 1000.0))
-
-    grid: dict[str, list[Any]] = sweep.get("grid") or {}
-    if not grid:
-        raise ValueError("The sweep's grid is empty")
-    not_lists = [k for k, v in grid.items() if not (isinstance(v, list) and v)]
-    if not_lists:
-        raise ValueError(f"Grid values must be non-empty lists: {not_lists}")
-    keys = sorted(grid)  # as in _sample_combos: candidates don't depend on the file's key order
-
-    seed = None
-    if kind == "grid":
-        combos = list(product(*(grid[k] for k in keys)))
-    elif kind in {"sample", "random"}:
-        n = int(sweep.get("n_candidates", 0) or 0)
-        if n <= 0:
-            raise ValueError("For kind=sample, set n_candidates > 0")
-        seed = int(sweep.get("seed", 0))
-        combos = _sample_combos(grid, n, seed=seed)
-        if len(combos) < n:
-            log(f"The grid has only {len(combos)} combinations; running all of them")
-    else:
-        raise ValueError(f"Unknown sweep kind: {kind!r} (use grid|sample|neighbourhood)")
-
-    # Candidates may change the periods, but the base config's holdout dates stay out of every score.
-    holdouts = [p for p in build_periods(base_cfg) if p[0] in holdout_names(base_cfg)]
-    # Each candidate gets the data its own config reads; candidates that read the same share it.
     cache: dict[DataSpec, list[PreparedPeriod]] = {}
-    results: list[tuple[CandidateScore, dict[str, Any]]] = []
-    skipped_invalid = 0
-    log(f"Running {len(combos)} candidates...")
+    base_spec = data_spec(cfg, periods) if neighbourhood else None
 
-    for idx, combo in enumerate(combos, 1):
-        cfg = copy.deepcopy(base_cfg)
-        for k, v in zip(keys, combo, strict=True):
-            _set_in(cfg, k, v)
-
-        # Validate mutated config (fail-fast on invalid candidates).
-        try:
-            cfg = validate_config_dict(cfg)
-        except ValidationError as exc:
-            log(f"Candidate {idx} skipped: {exc.errors()[0]['msg']}")
-            skipped_invalid += 1
-            continue
-
-        periods = _tuning_periods(cfg, with_holdout=args.with_holdout)
-        _check_holdouts_unmoved(
-            periods, unscored=holdout_names(cfg), holdouts=holdouts, with_holdout=args.with_holdout
+    def evaluate(candidate: dict) -> tuple[CandidateScore, list[dict]]:
+        inputs = data_spec(candidate, periods)
+        if neighbourhood and inputs != base_spec:
+            raise ValueError("Neighbourhood parameters changed the data requirements")
+        if inputs not in cache:
+            if not neighbourhood:
+                log(f"Loading data: {len(periods)} periods, {inputs.warmup_days} days of warm-up...")
+            cache[inputs] = prepare_periods(candidate, periods)
+        score, stats = _run_and_score(
+            candidate, cache[inputs], initial_capital=capital, dd_cap_percent=dd_cap, bootstrap=False
         )
-        spec = data_spec(cfg, periods)
-        if spec not in cache:
-            log(f"Loading data: {len(periods)} periods, {spec.warmup_days} days of warm-up...")
-            cache[spec] = prepare_periods(cfg, periods)
+        if not (neighbourhood or args.per_period):
+            return score, []
+        columns = ["period", "pnl_percent", "maxdd_percent", "sharpe", "scored"]
+        return score, stats.loc[stats["period"] != "TOTAL", columns].to_dict(orient="records")
 
-        try:
-            score, stats = _run_and_score(
-                cfg, cache[spec], initial_capital=initial_capital, dd_cap_percent=dd_cap, bootstrap=False
-            )
-        except IncompleteScore as exc:
-            log(f"Candidate {idx} skipped: {exc}")
-            skipped_invalid += 1
-            continue
-        detail = {}
-        if args.per_period:
-            detail["by_period"] = _period_rows(stats)
-        results.append(
-            (
-                score,
-                {
-                    "i": idx,
-                    **dict(zip(keys, combo, strict=True)),
-                    "ok": score.ok,
-                    "sum_pnl": score.sum_pnl,
-                    "worst_maxdd": score.worst_maxdd,
-                    "avg_sharpe": score.avg_sharpe,
-                    "maxdd_violation": score.maxdd_violation,
-                    **detail,
-                },
-            )
-        )
-
-        if args.progress and (idx % int(args.progress) == 0):
-            log(f"{idx}/{len(combos)} done...")
-
-    if skipped_invalid:
-        log(f"Skipped {skipped_invalid} invalid candidates")
-    if not results:
-        raise ValueError("Sweep has no valid candidates")
-
-    results.sort(key=lambda r: _rank_key(r[0]))  # stable: ties keep the candidate order
-    topk = [row for _, row in results[:top_k]]
-    run = _run_details(base_cfg, cache.values())
-
-    text = pd.DataFrame(topk).drop(columns="by_period", errors="ignore").to_string(index=False)
-    if args.per_period:
-        rows = [{"i": row["i"], **p} for row in topk for p in row["by_period"]]
-        text += "\n\n" + pd.DataFrame(rows).to_string(index=False)
-    text += "\n\n" + _details_line(run)
+    if neighbourhood:
+        result = sweep.neighbourhood(cfg, spec, evaluate, dd_cap=dd_cap, log=log, progress=args.progress)
+    else:
+        result = sweep.ranked(cfg, spec, kind, evaluate, log=log, progress=args.progress)
+    run = _run_details(cfg, cache.values())
     payload = {
-        "kind": "sweep",
-        "sweep_path": str(args.sweep),
-        "base": str(base_path),
-        "mode": (base_cfg.get("periods", {}) or {}).get("mode"),
-        "sweep_kind": kind,
-        "grid": grid,
-        "seed": seed,
-        "candidates": len(combos),
-        "skipped_invalid": skipped_invalid,
-        "dd_cap_percent": float(dd_cap),
-        "initial_capital": initial_capital,
-        "top_k": int(top_k),
-        "topk": topk,
-        "score_exclude": holdout_names(base_cfg),
-        "with_holdout": list(args.with_holdout),
-        "run": run,
+        "kind": "sweep", "sweep_kind": kind, "sweep_path": str(args.sweep),
+        "base": spec["base"], "mode": cfg["periods"]["mode"], "run": run,
+        "dd_cap_percent": dd_cap, "initial_capital": capital, "score_exclude": holdout_names(cfg),
+        "with_holdout": args.with_holdout, **result,
     }
-
+    text = _sweep_text(payload) + "\n\n" + _details_line(run) if args.format == "text" else ""
     _emit(args, payload=payload, text=text)
-
     return 0
 
 
@@ -1033,7 +709,8 @@ Sweep file (YAML):
   top_k: 10                   # optional
   initial_capital: 1000       # optional
   mode: three_block           # optional; three_block or yearly
-Ranking: within the drawdown cap first, then total return, then average Sharpe.
+All candidates use the same scored periods and holdouts. Warm-up may vary.
+Ranking: smallest drawdown cap violation, then total return, then average Sharpe.
 
 For a complete sensitivity study use kind: neighbourhood and replace each
 list in grid with {step: 2, radius: 2}. The centre comes from the base config.
@@ -1042,7 +719,7 @@ See src/quantlab/configs/sweeps/v1_neighbourhood.yaml for a runnable example."""
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="quantlab.rnd", description="Run, diagnose or sweep a strategy config")
+    ap = argparse.ArgumentParser(prog="quantlab-rnd", description="Run, diagnose or sweep a strategy config")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     ap_run = sub.add_parser("run", help="Run a config once and print summary")
@@ -1052,8 +729,8 @@ def main(argv: list[str] | None = None) -> int:
         choices=sorted(BASELINES),
         help="Run this baseline (baselines.py) instead of the config's strategy, on the config's periods and costs (buy_and_hold: no costs)",
     )
-    ap_run.add_argument("--mode", default="", help="Override periods.mode (three_block|yearly)")
-    ap_run.add_argument("--dd-cap", type=float, default=20.0, help="MaxDD cap in percent (default 20)")
+    ap_run.add_argument("--mode", choices=["three_block", "yearly"], help="Override periods.mode")
+    ap_run.add_argument("--dd-cap", type=_positive_number, default=20.0, help="MaxDD cap in percent (default 20)")
     ap_run.add_argument(
         "--initial-capital", type=_positive_number, default=1000.0, help="Starting balance per period (default 1000)"
     )
@@ -1093,14 +770,14 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap_sw.add_argument("--sweep", required=True, help="Path to the sweep file (YAML)")
-    ap_sw.add_argument("--dd-cap", type=float, default=20.0, help="Default MaxDD cap if not set in YAML")
+    ap_sw.add_argument("--dd-cap", type=_positive_number, default=20.0, help="Default MaxDD cap if not set in YAML")
     ap_sw.add_argument(
         "--format",
         default="json",
         choices=["json", "text"],
         help="Output format (default: json)",
     )
-    ap_sw.add_argument("--progress", default="", help="Print progress every N combos")
+    ap_sw.add_argument("--progress", type=int, default=0, help="Print progress every N combos")
     ap_sw.add_argument("--per-period", action="store_true", help="Include each finalist's return, drawdown and Sharpe by period")
     ap_sw.add_argument("--with-holdout", nargs="+", default=[], metavar="NAME", help=WITH_HOLDOUT_HELP)
     ap_sw.set_defaults(func=cmd_sweep)

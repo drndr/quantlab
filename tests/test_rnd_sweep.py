@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 import quantlab.rnd as rnd
-from quantlab import neighbourhood
+from quantlab import sweep
 from quantlab.paths import WORKSPACE
 from quantlab.pipeline import DataSpec, PreparedPeriod, data_spec
 
@@ -181,8 +181,8 @@ def test_roots_change_the_cache_key(loads, tmp_path, capsys):
 def test_v1_neighbourhood_uses_exact_decimal_and_integer_steps():
     spec = yaml.safe_load((WORKSPACE / "src/quantlab/configs/sweeps/v1_neighbourhood.yaml").read_text(encoding="utf-8"))
     cfg = rnd._load_config(WORKSPACE / spec["base"])
-    centre = {key: rnd._get_in(cfg, key) for key in spec["grid"]}
-    assert neighbourhood.expand_axes(spec["grid"], centre) == {
+    centre = {key: sweep.get_in(cfg, key) for key in spec["grid"]}
+    assert sweep.expand_axes(spec["grid"], centre) == {
         "pipeline.0.params.sep_k": [0.03, 0.05, 0.07, 0.09, 0.11],
         "pipeline.1.params.min_closes": [21, 23, 25, 27, 29],
     }
@@ -212,7 +212,7 @@ def test_neighbourhood_summary_includes_the_centre_and_over_cap_points():
         ]}
         for x, dd in [(-10, -20), (3, -21), (1, -3)]
     ]
-    summary = neighbourhood.summarise(points, 20)
+    summary = sweep.summarise(points, 20)
     assert summary["passed"] == 2 and summary["count"] == 3
     assert summary["median_pnl"] == 6 and summary["centre_pnl"] == 8
     assert summary["by_period"]["A"]["median_pnl"] == 1
@@ -278,25 +278,18 @@ def test_mirrored_timing_is_labelled_and_reflects_each_period_in_its_first_close
 
 def test_samples_follow_the_seed() -> None:
     grid = {"a": list(range(10)), "b": list(range(10))}
-    one = rnd._sample_combos(grid, 5, seed=1)
-    assert one == rnd._sample_combos(grid, 5, seed=1)
-    assert one != rnd._sample_combos(grid, 5, seed=2)
+    one = sweep.sample_combos(grid, 5, seed=1)
+    assert one == sweep.sample_combos(grid, 5, seed=1)
+    assert one != sweep.sample_combos(grid, 5, seed=2)
     assert len(set(one)) == 5 and set(one) <= set(product(grid["a"], grid["b"]))
     small = {"a": [1, 2], "b": ["x", "y"]}
-    assert sorted(rnd._sample_combos(small, 99, seed=0)) == sorted(product([1, 2], ["x", "y"]))  # fewer: all
-
-
-def test_sample_sweep_records_and_repeats_its_seed(tmp_path: Path, capsys) -> None:
-    sweep = {"grid": {"trend.slow": [30, 40, 50, 60]}, "kind": "sample", "n_candidates": 2, "seed": 7}
-    one, two = _sweep(tmp_path, capsys, **sweep), _sweep(tmp_path, capsys, **sweep)
-    assert one["seed"] == 7 and one["candidates"] == 2
-    assert one["topk"] == two["topk"]
+    assert sorted(sweep.sample_combos(small, 99, seed=0)) == sorted(product([1, 2], ["x", "y"]))  # fewer: all
 
 
 def test_samples_ignore_the_order_of_the_grid_keys() -> None:
     grid = {"b": ["x", "y", "z"], "a": [1, 2, 3, 4, 5]}
-    sample = rnd._sample_combos(grid, 6, seed=3)
-    assert sample == rnd._sample_combos(dict(sorted(grid.items())), 6, seed=3)
+    sample = sweep.sample_combos(grid, 6, seed=3)
+    assert sample == sweep.sample_combos(dict(sorted(grid.items())), 6, seed=3)
     assert all(isinstance(a, int) and isinstance(b, str) for a, b in sample)  # in sorted key order: a, b
 
 
@@ -304,6 +297,7 @@ def test_a_sample_replays_from_its_json_output(tmp_path: Path, capsys) -> None:
     # The grid is written slow-before-fast; the JSON output lists it sorted. Same seed, same candidates.
     grid = {"trend.slow": [30, 40, 50, 60], "trend.fast": [4, 6, 8]}
     one = _sweep(tmp_path, capsys, grid=grid, kind="sample", n_candidates=5, seed=7, top_k=5)
+    assert one["seed"] == 7 and one["candidates"] == 5
     assert list(one["grid"]) == ["trend.fast", "trend.slow"]
     replay = _sweep(
         tmp_path, capsys, grid=one["grid"], kind=one["sweep_kind"], n_candidates=one["candidates"],
@@ -312,9 +306,17 @@ def test_a_sample_replays_from_its_json_output(tmp_path: Path, capsys) -> None:
     assert replay["topk"] == one["topk"]
 
 
-def test_unknown_sweep_keys_raise(tmp_path: Path, capsys) -> None:
-    with pytest.raises(ValueError, match="Unknown sweep keys"):
-        _sweep(tmp_path, capsys, grid={"trend.slow": [30]}, kind="sample", n_candidates=1, seeds=3)
+@pytest.mark.parametrize("spec,match", [
+    ({"seeds": 3}, "Unknown sweep keys"),
+    ({"mode": "yeary"}, "mode"),
+    ({"dd_cap_percent": float("nan")}, "positive number"),
+    ({"grid": {"periods.score_exclude": [["B", "C"]]}}, "same scored periods"),
+    ({"grid": {"periods.three_block.p2.end": ["2024-02-20"]}}, "same scored periods"),
+])
+def test_invalid_sweeps_fail_before_loading_prices(spec, match, loads, tmp_path, capsys):
+    with pytest.raises(ValueError, match=match):
+        _sweep(tmp_path, capsys, **{"grid": {"trend.slow": [30]}, **spec})
+    assert not loads
 
 
 def test_output_is_strict_json_with_run_details(tmp_path: Path, capsys) -> None:
