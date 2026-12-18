@@ -256,6 +256,26 @@ def test_timing_agrees_with_run_and_never_loads_holdouts(loads, tmp_path, capsys
     assert list(study["shifts"]["periods"]) == ["A", "B"]
 
 
+def test_mirrored_timing_is_labelled_and_reflects_each_period_in_its_first_close(tmp_path, capsys):
+    path = tmp_path / "run.yaml"
+    path.write_text(yaml.safe_dump(CFG), encoding="utf-8")
+
+    def timing(*flags: str) -> dict:
+        rnd.main(["timing", "--config", str(path), *flags])
+        return _strict_json(capsys.readouterr().out)
+
+    plain, mirrored = timing(), timing("--mirror", "--shifts", "20")
+    assert "mirror" not in plain["run"] and plain["run"]["data_sha256"] == mirrored["run"]["data_sha256"]
+    for name, start in (("A", dt.date(2024, 1, 1)), ("B", dt.date(2024, 2, 1))):
+        prices = _prices(start, 2000.0)
+        p0, last = prices.iloc[0], prices.iloc[-1]
+        assert mirrored["run"]["mirror"][name] == {"time": prices.index[0].isoformat(), "close": p0}
+        gold = {key: out["periods"][name]["windows"]["total"]["strategy"]["price_change"] for key, out in
+                (("plain", plain), ("mirrored", mirrored))}
+        assert gold == pytest.approx({"plain": last - p0, "mirrored": p0**2 / last - p0})
+    assert list(mirrored["shifts"]["periods"]) == ["A", "B"]
+
+
 def test_samples_follow_the_seed() -> None:
     grid = {"a": list(range(10)), "b": list(range(10))}
     one = rnd._sample_combos(grid, 5, seed=1)

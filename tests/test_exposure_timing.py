@@ -1,4 +1,8 @@
-"""Gross P&L = average exposure + timing, and timing against circular shifts, with hand-computed answers."""
+"""Gross P&L = average exposure + timing, timing against circular shifts, and mirrored gold, with hand-computed
+answers."""
+
+import datetime as dt
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -6,7 +10,8 @@ import pytest
 
 from quantlab.engine.backtest import backtest_positions_account_margin
 from quantlab.engine.metrics import circular_timing, exposure_timing, shifted_timing
-from quantlab.rnd import shift_period, timing_period
+from quantlab.pipeline import PreparedPeriod
+from quantlab.rnd import mirror_period, shift_period, timing_period
 from quantlab.strategies.base import BacktestConfig
 
 CFG = BacktestConfig(fee_per_lot=10, spread_per_lot=20)
@@ -100,3 +105,22 @@ def test_runs_share_offsets_so_the_gate_increment_is_paired():
         for run in runs:
             assert study["global"]["total"][run]["actual"] == pytest.approx(split["total"][run]["timing_pnl"], abs=1e-5)
             assert study["annual"]["2024"][run]["actual"] == pytest.approx(split["2024"][run]["timing_pnl"], abs=1e-5)
+
+
+def test_mirror_reflects_warm_up_and_15m_bars_in_the_first_evaluation_close():
+    # Two warm-up bars on 31 December; the period starts on 1 January at 100, so P0 = 100.
+    idx = pd.DatetimeIndex(["2023-12-31 23:50", "2023-12-31 23:55", "2024-01-01 00:00", "2024-01-01 00:05"], tz="UTC")
+    bars = pd.DataFrame({"open": [50.0, 125], "high": [200.0, 125], "low": [40.0, 80], "close": [125.0, 100],
+                         "vol": [7, 8]}, index=idx[[0, 2]])
+    period = PreparedPeriod(
+        name="A", start=dt.date(2024, 1, 1), end=dt.date(2024, 1, 31), load_start=dt.date(2023, 12, 31),
+        prices=pd.Series([50.0, 200, 100, 125], index=idx), context={"bars_15m": bars, "prices_xag": None},
+    )
+    mirrored = mirror_period(period)
+    assert mirrored.prices.tolist() == [200, 50, 100, 80] and mirrored.prices.index.equals(idx)
+    assert mirrored.context["bars_15m"].to_dict("list") == {
+        "open": [200, 80], "high": [250, 125], "low": [50, 80], "close": [80, 100], "vol": [7, 8]
+    }
+    assert mirrored.context["bars_15m"].index.equals(bars.index) and period.prices.iloc[0] == 50  # copy, not in place
+    with pytest.raises(ValueError, match="other assets"):
+        mirror_period(replace(period, context={**period.context, "prices_xag": period.prices}))

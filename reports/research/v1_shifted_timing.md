@@ -119,7 +119,7 @@ The research proposal had set the bar at beating 95% of shifts in both periods. 
 A high percentile says the positions fitted these prices unusually well. It does not say the fit came from skill rather than
 from choosing the rules on these prices, or that it will last. 2023–25 was also one strong rise in gold, so it is
 closer to one favourable case than to three. The cleaner tests are data that played no part in the choice, and v1
-on mirrored prices, which is still deferred.
+on [mirrored prices](v1_mirrored_timing.md).
 
 ## Reproduction
 

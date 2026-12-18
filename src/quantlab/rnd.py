@@ -391,7 +391,7 @@ def _details_line(run: dict[str, Any]) -> str:
         commit += " (uncommitted changes)"
     return (
         f"commit {commit} | config {run['config_sha256']} | data {run['data_sha256']}, to {run['data_end']}"
-        f" | calendar+rates {run['calendar_rates_sha256']}"
+        f" | calendar+rates {run['calendar_rates_sha256']}" + (" | gold mirrored" if "mirror" in run else "")
     )
 
 
@@ -634,6 +634,28 @@ def timing_period(runs: dict[str, pd.DataFrame], prices: pd.Series, config: Back
     return {"windows": windows, "timing_between_years": between}
 
 
+def _first_evaluation_bar(p: PreparedPeriod) -> pd.Series:
+    """The period's first close after its warm-up, as a one-row series."""
+    return p.prices[p.prices.index >= pd.Timestamp(p.start, tz="UTC")].head(1)
+
+
+def mirror_period(p: PreparedPeriod) -> PreparedPeriod:
+    """The period's gold mirrored in its first evaluation close P0: every price P becomes P0^2 / P.
+
+    Warm-up included, so log returns change sign everywhere and the period opens at the same price.
+    A 15m bar's new high is the mirrored low and its new low the mirrored high. Timestamps and other
+    columns stay. A gate reading silver or EUR/USD would see them unmirrored, so that is refused.
+    """
+    if any(p.context.get(k) is not None for k in ("prices_xag", "prices_eur")):
+        raise ValueError(f"{p.name}: can't mirror gold for gates that read other assets")
+    p0 = float(_first_evaluation_bar(p).iloc[0])
+    context = dict(p.context)
+    if (bars := context.get("bars_15m")) is not None:
+        flip = {"open": "open", "high": "low", "low": "high", "close": "close"}
+        context["bars_15m"] = bars.assign(**{new: p0**2 / bars[old] for new, old in flip.items()})
+    return replace(p, prices=p0**2 / p.prices, context=context)
+
+
 def shift_period(runs: dict[str, pd.DataFrame], prices: pd.Series, shifts: int, rng: np.random.Generator) -> dict:
     """Compare the runs' timing with circular shifts inside the period, each year and each quarter.
 
@@ -684,6 +706,9 @@ def _timing_text(payload: dict) -> str:
         "Passive is resized to the strategy's average oz in each window, so its years do not add up to the total.",
         "Timing is descriptive: the average oz and the price change are only known afterwards.",
     ]
+    if "mirror" in payload["run"]:
+        anchors = ", ".join(f"{name} {a['close']:.10g} at {a['time']}" for name, a in payload["run"]["mirror"].items())
+        lines.insert(0, f"MIRRORED GOLD: every price P is P0^2 / P, P0 = each period's first evaluation close ({anchors}).")
     for name, period in payload["periods"].items():
         rows = {(label, run): row for label, window in period["windows"].items() for run, row in window.items()}
         table = pd.DataFrame.from_dict(rows, orient="index")[list(columns)].rename(columns=columns)
@@ -699,6 +724,7 @@ def cmd_timing(args: argparse.Namespace) -> int:
     """Average exposure and timing of the strategy, the strategy at 1 oz and its ungated signal.
 
     --shifts adds how their timing ranks among circular shifts of the same positions.
+    --mirror runs them on gold mirrored in each period's first evaluation close (see mirror_period).
     """
     if args.shifts is not None and args.shifts < 1:
         raise ValueError("--shifts must be positive")
@@ -707,6 +733,13 @@ def cmd_timing(args: argparse.Namespace) -> int:
     if not periods:
         raise ValueError("No tuning periods")
     prepared = prepare_periods(cfg, periods)
+    details = _run_details(cfg, [prepared])  # fingerprints the data as loaded
+    if args.mirror:
+        details["mirror"] = {
+            p.name: {"time": bar.index[0].isoformat(), "close": float(bar.iloc[0])}
+            for p in prepared for bar in [_first_evaluation_bar(p)]
+        }
+        prepared = [mirror_period(p) for p in prepared]
     settings = backtest_config(cfg)
     runs = {
         "strategy": run_config_periods(cfg, prepared=prepared, bt_config=settings),
@@ -717,7 +750,7 @@ def cmd_timing(args: argparse.Namespace) -> int:
     }
     by_period = {p.name: {run: frames[p.name] for run, frames in runs.items()} for p in prepared}
     payload = {
-        "kind": "timing", "config_path": str(args.config), "run": _run_details(cfg, [prepared]),
+        "kind": "timing", "config_path": str(args.config), "run": details,
         "score_exclude": holdout_names(cfg), "with_holdout": [],
         "periods": {p.name: timing_period(by_period[p.name], p.prices, settings) for p in prepared},
     }
@@ -1048,6 +1081,8 @@ def main(argv: list[str] | None = None) -> int:
                       help="Also rank timing among circular shifts of the positions: all of them over each "
                       "period, N random combinations by year and by quarter, e.g. 10000")
     ap_t.add_argument("--seed", type=int, default=42, help="Seed for --shifts (default 42)")
+    ap_t.add_argument("--mirror", action="store_true",
+                      help="Run on gold mirrored in each period's first evaluation close (P0^2 / P)")
     ap_t.add_argument("--format", default="json", choices=["json", "text"])
     ap_t.set_defaults(func=cmd_timing)
 

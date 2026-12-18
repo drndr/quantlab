@@ -57,8 +57,8 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
   it can't separate skill from a market that suited trend rules.
 - **June block:** picked from the tuning years; the Junes of the holdouts are the real test.
 - **Is the timing real?** Timing is 65–69% of v1's 2020–25 gross profit, measured on the years its gates were chosen
-  on. Against shifted positions it stands out in 2023–25 but not in 2020–22 (17 December). Not tested yet: v1 on
-  mirrored prices.
+  on. Against shifted positions it stands out in 2023–25 but not in 2020–22 (17 December). On mirrored gold the
+  periods swap, and the gates' contribution turns negative in 2023–25 (18 December). Mixed: no edge shown to transfer.
 
 ## How the total got here
 
@@ -74,6 +74,35 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-18 · Does v1's timing survive on mirrored gold?
+*Author: Opus 5.5*
+
+Ran unchanged v1 on gold mirrored in each period's first evaluation close (every price P becomes P0²/P, warm-up
+included), so falls become rises. Same shift study: 10,000 annual combinations, seed 42. Annual percentiles:
+
+| | 2020–22 gold | mirrored | 2023–25 gold | mirrored |
+|---|---|---|---|---|
+| v1 | 83.7 | 96.9 | 99.4 | 69.2 |
+| MA crossover | 41.9 | 44.9 | 94.5 | 78.6 |
+| Gate increment | 88.7 | 97.0 | 96.0 | 34.2 |
+| v1 timing, USD | +433 | +561 | +2,668 | +143 |
+| v1 net, USD | +386 | +330 | +3,548 | −357 |
+
+- **The periods swap.** By year, v1 beats 95% of shifts only in 2023 and 2025 on gold and in 2022 on the mirror.
+  Gold ended 2022 almost flat ($6 down), so mirrored 2022's $289 is nearly all timing.
+- **It tests the gates.** The ungated crossover is long almost exactly when it was flat on gold, so its timing barely
+  changes (yearly percentiles within 5 points). The gates' increment is negative in mirrored 2024 and 2025 (3.7th
+  percentile in 2025). Still, they cut the crossover's mirrored 2023–25 net loss by $442 ($624 to $182): $313 from
+  holding less of a falling asset and $190 from costs, while timing $61 worse. That is not timing ability.
+- **Dollars can mislead:** mirrored 2023–25 ends at $773, and fixed lots weight each year by its price, the likely
+  reason the crossover's total moves more than its years. Yearly percentiles compare more fairly.
+- Against the proposal's bar: mirrored timing is positive in both periods, but neither version beats 95% in both.
+  Mixed, as before.
+- Decision: none; v1 unchanged. Same paths upside down, not new data, and the mirror is not exact (EMAs, ATR, costs).
+- [Report](reports/research/v1_mirrored_timing.md). Code: `78ad113` plus `--mirror`, committed with this entry.
+  Prices `70519237b93a` (before mirroring), calendar and rates `ab886828771b`.
+- Rerun: `quantlab-rnd timing --config src/quantlab/configs/research/trend_based_gates_v1.yaml --mirror --shifts 10000 --seed 42 --format text`
 
 ## 2026-12-17 · Does v1's timing beat its own positions, shifted?
 *Author: Opus 5.5*
