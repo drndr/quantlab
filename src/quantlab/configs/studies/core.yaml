@@ -1,0 +1,57 @@
+# Trend-following core study (18 December 2026), reports/research/core_filters.md. v1 stripped to
+# the EMA 30/110 crossover with ema_sep and nochop at v1's settings,
+# 1 oz on every trade (no sizing gate), v1's costs and periods. No time filter (no FOMC windows, no June block)
+# and no shock exit. Not a stamp.
+symbol: XAUUSD
+corr_symbol: XAGUSD
+corr2_symbol: EURUSD
+roots:
+  root_5m_ohlc: data/dukascopy_5m_ohlc
+  root_15m_ohlc: data/dukascopy_15m_ohlc
+periods:
+  mode: three_block
+  # Indicator warm-up before each period (slowest: EMA 300 on 15m bars).
+  warmup_days: 21
+  score_exclude:
+  - '2026'
+  # Second holdout (never scored, like score_exclude; may not overlap other periods).
+  holdout:
+  - name: '2019'
+    start: '2019-01-01'
+    end: '2019-12-31'
+  three_block:
+    p1:
+      name: 2020-2022
+      start: '2020-01-01'
+      end: '2022-12-31'
+    p2:
+      name: 2023-2025
+      start: '2023-01-01'
+      end: '2025-12-31'
+    p3:
+      name: '2026'
+      start: '2026-01-01'
+      end: today
+costs:  # IC Markets Raw Spread, XAUUSD (checked Nov 2026)
+  fee_per_lot: 3.5  # $7 per lot round turn
+  spread_per_lot: 4.0  # $0.08 average spread x 100 oz, half per side (fills at mid)
+  swap:  # overnight swap on longs at the 17:00 New York rollover (3 nights on Wednesday)
+    enabled: true
+    long_over_fed_funds: 1.10  # long swap -$48.97/lot/night = fed funds 3.88% + 1.10% a year
+trend:
+  fast: 30
+  slow: 110
+  ma_kind: ema
+pipeline:
+  - gate: ema_sep
+    params:
+      ema_fast: 50
+      ema_slow: 300
+      atr_n: 20
+      sep_k: 0.07
+  - gate: nochop
+    params:
+      ema: 20
+      lookback: 40
+      min_closes: 25
+      entry_held: false

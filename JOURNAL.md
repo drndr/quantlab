@@ -48,6 +48,9 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 ## Open questions
 
+- **Crossover timing (next):** does the EMA 30/110 crossover time gold, or only hold it? Its timing ranks at the
+  41.9th and 94.5th shift percentiles, short of 95 in both. `ema_sep` and `nochop` select only weakly at 1 oz and
+  may return for risk (18 December).
 - **No-chop timing:** can information available at entry distinguish the losing 23-close trades
   from the ones where entering before 25 helped? Check both tuning periods.
 - **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side. 2023–25 stays
@@ -75,6 +78,37 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-18 · Do the core filters pick better trades, or only fewer?
+*Author: Opus 5.5*
+
+Phases A and B of the trend-following core. The core is v1 stripped to the EMA 30/110 crossover, `ema_sep` and
+`nochop` at v1's settings, 1 oz on every trade and the configured costs. It has no time filter, no sizing gate and
+no shock exit. The hypothesis, measures and decision rule were written down before any run.
+
+| 1 oz | 2020–22 | 2023–25 | Time long |
+|---|---|---|---|
+| Crossover alone | −11.46% (−46.36%) | +163.00% (−37.43%) | 52% / 55% |
+| + `ema_sep` | +8.45% (−26.32%) | +156.20% (−20.73%) | 34% / 38% |
+| + `nochop` | +13.34% (−16.77%) | +153.36% (−23.68%) | 34% / 38% |
+| Core (both) | +20.15% (−10.39%) | +159.92% (−15.36%) | 24% / 28% |
+
+- **Selection** S = a filter's timing − share kept × the crossover's timing. It is what the filter adds beyond
+  keeping the same share of crossover bars at random: `ema_sep` +$153 and +$448 (positive in 4 of 6 years),
+  `nochop` +$204 and +$432 (6 of 6).
+- **Shift rank** of the gate increment: 79 and 78 for `ema_sep`, 87 and 76 for `nochop`. The bar was 95 in both
+  periods, so both are **weak**.
+- **Where the core's net gain comes from**, split into thinning + selection + costs saved: in 2020–22,
+  +$316 = −$59 + $248 + $127; in 2023–25, −$31 = −$986 + $772 + $183. Holding less gives up much of the 2023–25 rally.
+- The core is profitable in all 6 years; the crossover alone in 3. The crossover's 2020–22 costs ($226) exceed its
+  gross ($111).
+- Decision: by the rule fixed beforehand, neither filter stays. The core for the next phase is the crossover alone,
+  and that phase asks whether it times gold or only holds it. The filters may return for risk, decided later with
+  drawdown. `current.yaml` stays v1.
+- [Report](reports/research/core_filters.md). Code `53c4557` plus the configs in `configs/studies/`. Prices
+  `70519237b93a`, calendar and rates `ab886828771b`.
+- Rerun: `quantlab-rnd timing --config src/quantlab/configs/studies/core.yaml --shifts 10000 --seed 42 --format text`
+  (the other commands are in the report)
 
 ## 2026-12-18 · Can v1 lose settings without losing its results?
 *Author: Opus 5.5*
