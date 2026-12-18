@@ -1,0 +1,11 @@
+# The v1 filter sensitivity study (v1_neighbourhood.yaml), run on the v2 simplification finalist.
+base: src/quantlab/configs/studies/v2_finalist.yaml
+kind: neighbourhood
+grid:
+  pipeline.0.params.sep_k: {step: 0.02, radius: 2}       # ema_sep
+  pipeline.1.params.min_closes: {step: 2, radius: 2}    # nochop
+dd_cap_percent: 20
+scenarios:
+  # Base costs are always included. Add $10/lot per side ($0.10/oz) to the configured $4.
+  stress:
+    costs.spread_per_lot: 14.0

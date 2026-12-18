@@ -91,7 +91,8 @@ The CLI defaults to JSON and skips the **2019 and 2026** holdouts. Record decisi
 ## Configuration
 
 Edit [current.yaml](src/quantlab/configs/research/current.yaml) for research. The other
-YAML files in [configs/research](src/quantlab/configs/research/) are frozen versions.
+YAML files in [configs/research](src/quantlab/configs/research/) are frozen versions. Study configs that reports
+reproduce from are in [configs/studies](src/quantlab/configs/studies/). They are neither stamps nor candidates.
 
 - `pipeline` applies [gates](GATES.md) in order. The current strategy trades 1 or 2 oz from a $1,000 starting balance.
 - `periods` sets the evaluation dates and a 21-day indicator warm-up. Trading starts after warm-up.

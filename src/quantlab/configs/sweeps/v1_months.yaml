@@ -1,0 +1,7 @@
+# Month diagnostic: v1 blocking no month, or exactly one (v1 itself blocks June).
+base: src/quantlab/configs/research/trend_based_gates_v1.yaml
+kind: grid
+grid:
+  time_filter.months.block: [[], [1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12]]
+top_k: 13
+dd_cap_percent: 20

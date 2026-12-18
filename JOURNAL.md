@@ -23,12 +23,13 @@ Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 ## Current holdouts
 
 Not used for tuning; run only when the user asks (the explorer shows them in every report).
-Last run 2026-12-17, v1:
+Last run 2026-12-18, on the same data for v1 and the v2 simplification finalist (not adopted).
+Return (max drawdown), Sharpe:
 
-| Holdout | Return | Max drawdown | Sharpe |
-|---|---|---|---|
-| 2019 | −5.58% | −22.06% | −0.28 |
-| 2026 (to 13 Dec) | +153.49% | −18.27% | 1.72 |
+| Holdout | v1 | v2 finalist |
+|---|---|---|
+| 2019 | −5.58% (−22.06%), −0.28 | −8.36% (−24.53%), −0.43 |
+| 2026 (to 13 Dec) | +153.49% (−18.27%), 1.72 | +94.42% (−29.17%), 1.28 |
 
 ## Configuration
 
@@ -49,13 +50,13 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 - **No-chop timing:** can information available at entry distinguish the losing 23-close trades
   from the ones where entering before 25 helped? Check both tuning periods.
-- **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side.
-- **Simpler v2:** constant 2 oz instead of `ema_strength_sizing`? Drop the FOMC windows and `shock_exit`
-  (about zero each)?
+- **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side. 2023–25 stays
+  profitable to +$1.00 and turns negative before +$1.50 (18 December).
 - **One good year:** 2025 made 64% of the 2020–25 profit ($2,501 of $3,934; 2021 and 2022 made $75 together).
   How much is the strategy, and how much is gold's rally? The accounting split is done (17 December);
   it can't separate skill from a market that suited trend rules.
-- **June block:** picked from the tuning years; the Junes of the holdouts are the real test.
+- **June block:** picked from the tuning years; the Junes of the holdouts are the real test. Blocking June
+  ranks second of 12 months in both periods and is the only single block within the cap in both (18 December).
 - **Is the timing real?** Timing is 65–69% of v1's 2020–25 gross profit, measured on the years its gates were chosen
   on. Against shifted positions it stands out in 2023–25 but not in 2020–22 (17 December). On mirrored gold the
   periods swap, and the gates' contribution turns negative in 2023–25 (18 December). Mixed: no edge shown to transfer.
@@ -74,6 +75,40 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-18 · Can v1 lose settings without losing its results?
+*Author: Opus 5.5*
+
+All eight combinations of three removals from v1: constant 2 oz, no shock exit and no FOMC windows. The selection
+order (simplest first), screen, robustness checks and June rule were written down before any run; runners-up are
+not tried.
+
+| | 2020–22 | 2023–25 | Settings |
+|---|---|---|---|
+| v1 | +38.58% (−17.13%) | +354.78% (−14.97%) | 19 |
+| Finalist: all three removed | +50.46% (−15.40%) | +340.53% (−17.69%) | 11 |
+| Finalist at +$0.10/oz per side | +32.08% | +321.61% | |
+
+- **Screen:** all seven candidates passed (≥ 90% of v1's return, drawdown ≤ 20%, positive under stress), so the
+  order picked the simplest.
+- **Robustness:** all 25 neighbouring settings profitable in both periods, and within the cap in 15/25 and 25/25
+  (v1: 6/25 and 25/25). As a diagnostic, at +$0.10/oz only 18/25 stay within the cap in 2023–25 (v1: 25/25).
+  Dropping the shock exit moves risk into 2023–25.
+- **June:** blocking it ranks second of 12 months in both periods and is the only single block within the cap in
+  both. Not distinct by the rule, but blocking no month misses the floor and the cap, so the block stays.
+- **Diagnostics:** the 2020–22 slippage breakeven is $0.27/oz per side (v1: $0.22). In 2023–25 both turn
+  negative between +$1.00 and +$1.50; the "about $1.90" of 15 December was a straight-line estimate. Timing is
+  unchanged: shift percentiles 88.6 and 99.3, mirrored 89.5 and 69.3.
+- **Holdouts**, opened afterwards at the user's request, on the same data for both: worse than v1 in both. 2019
+  −8.36% (−24.53%) against −5.58% (−22.06%); 2026 to 13 December +94.42% (−29.17%) against +153.49% (−18.27%).
+- Decision: **not adopted, and v1 stays** in `current.yaml`. Not stamped. The rules fixed beforehand adopted the
+  finalist, but they did not cover the holdouts. Rejecting it on them uses the holdouts once to choose between
+  v1 and the finalist. The finalist is kept as `configs/studies/v2_finalist.yaml`, to reproduce the report.
+- [Report](reports/research/v2_simplification.md). Code `69d209f` plus this study's sweep files. The finalist's
+  runs were reproduced at `53c4557` from `configs/studies/v2_finalist.yaml`, with identical results. Prices
+  `70519237b93a`, calendar and rates `ab886828771b`.
+- Rerun: `quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v2_simplification.yaml --per-period --format text`
+  (the other commands are in the report)
 
 ## 2026-12-18 · Does v1's timing survive on mirrored gold?
 *Author: Opus 5.5*

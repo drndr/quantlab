@@ -1,0 +1,418 @@
+{
+  "base": "src/quantlab/configs/research/trend_based_gates_v1.yaml",
+  "candidates": 13,
+  "dd_cap_percent": 20.0,
+  "grid": {
+    "time_filter.months.block": [
+      [],
+      [
+        1
+      ],
+      [
+        2
+      ],
+      [
+        3
+      ],
+      [
+        4
+      ],
+      [
+        5
+      ],
+      [
+        6
+      ],
+      [
+        7
+      ],
+      [
+        8
+      ],
+      [
+        9
+      ],
+      [
+        10
+      ],
+      [
+        11
+      ],
+      [
+        12
+      ]
+    ]
+  },
+  "initial_capital": 1000.0,
+  "kind": "sweep",
+  "mode": "three_block",
+  "run": {
+    "calendar_rates_sha256": "ab886828771b",
+    "commit": "69d209f",
+    "config_sha256": "fa59ab3aa307",
+    "data_end": "2025-12-31T22:00:00+00:00",
+    "data_sha256": "70519237b93a",
+    "dirty": true
+  },
+  "score_exclude": [
+    "2019",
+    "2026"
+  ],
+  "seed": null,
+  "skipped_invalid": 0,
+  "sweep_kind": "grid",
+  "sweep_path": "src/quantlab/configs/sweeps/v1_months.yaml",
+  "top_k": 13,
+  "topk": [
+    {
+      "avg_sharpe": 1.3624939937136014,
+      "by_period": [
+        {
+          "maxdd_percent": -17.12566588991119,
+          "period": "2020-2022",
+          "pnl_percent": 38.58141067256122,
+          "scored": true,
+          "sharpe": 0.5970463189210267
+        },
+        {
+          "maxdd_percent": -14.973165594098091,
+          "period": "2023-2025",
+          "pnl_percent": 354.77955654042364,
+          "scored": true,
+          "sharpe": 2.127941668506176
+        }
+      ],
+      "i": 7,
+      "maxdd_violation": 0.0,
+      "ok": true,
+      "sum_pnl": 393.36096721298486,
+      "time_filter.months.block": [
+        6
+      ],
+      "worst_maxdd": -17.12566588991119
+    },
+    {
+      "avg_sharpe": 1.1981339715258064,
+      "by_period": [
+        {
+          "maxdd_percent": -17.754919497497735,
+          "period": "2020-2022",
+          "pnl_percent": 33.073489835144976,
+          "scored": true,
+          "sharpe": 0.5347523644965201
+        },
+        {
+          "maxdd_percent": -20.99421275188159,
+          "period": "2023-2025",
+          "pnl_percent": 314.61222643106044,
+          "scored": true,
+          "sharpe": 1.8615155785550925
+        }
+      ],
+      "i": 8,
+      "maxdd_violation": 0.9942127518815909,
+      "ok": false,
+      "sum_pnl": 347.6857162662054,
+      "time_filter.months.block": [
+        7
+      ],
+      "worst_maxdd": -20.99421275188159
+    },
+    {
+      "avg_sharpe": 1.0790738004710212,
+      "by_period": [
+        {
+          "maxdd_percent": -23.41979269431993,
+          "period": "2020-2022",
+          "pnl_percent": 13.999503847922256,
+          "scored": true,
+          "sharpe": 0.28462577851704707
+        },
+        {
+          "maxdd_percent": -22.290173445061722,
+          "period": "2023-2025",
+          "pnl_percent": 285.27936277989375,
+          "scored": true,
+          "sharpe": 1.8735218224249954
+        }
+      ],
+      "i": 5,
+      "maxdd_violation": 3.4197926943199306,
+      "ok": false,
+      "sum_pnl": 299.278866627816,
+      "time_filter.months.block": [
+        4
+      ],
+      "worst_maxdd": -23.41979269431993
+    },
+    {
+      "avg_sharpe": 1.2510813185876704,
+      "by_period": [
+        {
+          "maxdd_percent": -14.39891069472602,
+          "period": "2020-2022",
+          "pnl_percent": 47.148401300880785,
+          "scored": true,
+          "sharpe": 0.6937353016303479
+        },
+        {
+          "maxdd_percent": -23.58708507855368,
+          "period": "2023-2025",
+          "pnl_percent": 291.1599734449764,
+          "scored": true,
+          "sharpe": 1.8084273355449927
+        }
+      ],
+      "i": 10,
+      "maxdd_violation": 3.587085078553681,
+      "ok": false,
+      "sum_pnl": 338.3083747458572,
+      "time_filter.months.block": [
+        9
+      ],
+      "worst_maxdd": -23.58708507855368
+    },
+    {
+      "avg_sharpe": 1.1826854241814815,
+      "by_period": [
+        {
+          "maxdd_percent": -19.279686317502787,
+          "period": "2020-2022",
+          "pnl_percent": 27.23692590699116,
+          "scored": true,
+          "sharpe": 0.44860912717971846
+        },
+        {
+          "maxdd_percent": -23.72912093550823,
+          "period": "2023-2025",
+          "pnl_percent": 336.5635207135616,
+          "scored": true,
+          "sharpe": 1.9167617211832446
+        }
+      ],
+      "i": 1,
+      "maxdd_violation": 3.729120935508231,
+      "ok": false,
+      "sum_pnl": 363.80044662055275,
+      "time_filter.months.block": [],
+      "worst_maxdd": -23.72912093550823
+    },
+    {
+      "avg_sharpe": 1.1055653655860016,
+      "by_period": [
+        {
+          "maxdd_percent": -22.497774855096196,
+          "period": "2020-2022",
+          "pnl_percent": 20.632376978325627,
+          "scored": true,
+          "sharpe": 0.37376788292262936
+        },
+        {
+          "maxdd_percent": -23.72912093550823,
+          "period": "2023-2025",
+          "pnl_percent": 313.5121121831997,
+          "scored": true,
+          "sharpe": 1.837362848249374
+        }
+      ],
+      "i": 13,
+      "maxdd_violation": 3.729120935508231,
+      "ok": false,
+      "sum_pnl": 334.1444891615253,
+      "time_filter.months.block": [
+        12
+      ],
+      "worst_maxdd": -23.72912093550823
+    },
+    {
+      "avg_sharpe": 1.1695685702125789,
+      "by_period": [
+        {
+          "maxdd_percent": -18.29566456189613,
+          "period": "2020-2022",
+          "pnl_percent": 34.59659272726962,
+          "scored": true,
+          "sharpe": 0.5522994733107228
+        },
+        {
+          "maxdd_percent": -23.72912093550823,
+          "period": "2023-2025",
+          "pnl_percent": 299.04445393278223,
+          "scored": true,
+          "sharpe": 1.786837667114435
+        }
+      ],
+      "i": 12,
+      "maxdd_violation": 3.729120935508231,
+      "ok": false,
+      "sum_pnl": 333.64104666005187,
+      "time_filter.months.block": [
+        11
+      ],
+      "worst_maxdd": -23.72912093550823
+    },
+    {
+      "avg_sharpe": 1.07654686516047,
+      "by_period": [
+        {
+          "maxdd_percent": -20.633776755900346,
+          "period": "2020-2022",
+          "pnl_percent": 25.07005951036705,
+          "scored": true,
+          "sharpe": 0.43447443775367056
+        },
+        {
+          "maxdd_percent": -23.96434910126932,
+          "period": "2023-2025",
+          "pnl_percent": 262.2507031996716,
+          "scored": true,
+          "sharpe": 1.7186192925672692
+        }
+      ],
+      "i": 11,
+      "maxdd_violation": 3.9643491012693204,
+      "ok": false,
+      "sum_pnl": 287.32076271003865,
+      "time_filter.months.block": [
+        10
+      ],
+      "worst_maxdd": -23.96434910126932
+    },
+    {
+      "avg_sharpe": 1.0947735570073023,
+      "by_period": [
+        {
+          "maxdd_percent": -25.447916040333418,
+          "period": "2020-2022",
+          "pnl_percent": 8.058416639936228,
+          "scored": true,
+          "sharpe": 0.20384724426161252
+        },
+        {
+          "maxdd_percent": -23.2142463139255,
+          "period": "2023-2025",
+          "pnl_percent": 336.40828107267333,
+          "scored": true,
+          "sharpe": 1.9856998697529922
+        }
+      ],
+      "i": 3,
+      "maxdd_violation": 5.447916040333418,
+      "ok": false,
+      "sum_pnl": 344.4666977126096,
+      "time_filter.months.block": [
+        2
+      ],
+      "worst_maxdd": -25.447916040333418
+    },
+    {
+      "avg_sharpe": 1.0307910540847902,
+      "by_period": [
+        {
+          "maxdd_percent": -25.88659579657061,
+          "period": "2020-2022",
+          "pnl_percent": 11.291849856186476,
+          "scored": true,
+          "sharpe": 0.24469867722687
+        },
+        {
+          "maxdd_percent": -24.272987144662338,
+          "period": "2023-2025",
+          "pnl_percent": 312.3233631432284,
+          "scored": true,
+          "sharpe": 1.8168834309427104
+        }
+      ],
+      "i": 2,
+      "maxdd_violation": 5.88659579657061,
+      "ok": false,
+      "sum_pnl": 323.6152129994149,
+      "time_filter.months.block": [
+        1
+      ],
+      "worst_maxdd": -25.88659579657061
+    },
+    {
+      "avg_sharpe": 1.0635739156469262,
+      "by_period": [
+        {
+          "maxdd_percent": -26.110790043583943,
+          "period": "2020-2022",
+          "pnl_percent": 16.489393755880656,
+          "scored": true,
+          "sharpe": 0.3139607311923385
+        },
+        {
+          "maxdd_percent": -20.14997529145166,
+          "period": "2023-2025",
+          "pnl_percent": 302.82304915381025,
+          "scored": true,
+          "sharpe": 1.8131871001015138
+        }
+      ],
+      "i": 6,
+      "maxdd_violation": 6.110790043583943,
+      "ok": false,
+      "sum_pnl": 319.3124429096909,
+      "time_filter.months.block": [
+        5
+      ],
+      "worst_maxdd": -26.110790043583943
+    },
+    {
+      "avg_sharpe": 1.2190885678541545,
+      "by_period": [
+        {
+          "maxdd_percent": -22.0032676875515,
+          "period": "2020-2022",
+          "pnl_percent": 21.787611114102923,
+          "scored": true,
+          "sharpe": 0.38643710651929725
+        },
+        {
+          "maxdd_percent": -26.243042332183485,
+          "period": "2023-2025",
+          "pnl_percent": 359.8022904348551,
+          "scored": true,
+          "sharpe": 2.0517400291890118
+        }
+      ],
+      "i": 9,
+      "maxdd_violation": 6.243042332183485,
+      "ok": false,
+      "sum_pnl": 381.589901548958,
+      "time_filter.months.block": [
+        8
+      ],
+      "worst_maxdd": -26.243042332183485
+    },
+    {
+      "avg_sharpe": 0.9682245341849882,
+      "by_period": [
+        {
+          "maxdd_percent": -18.828951811246554,
+          "period": "2020-2022",
+          "pnl_percent": 26.536929417491816,
+          "scored": true,
+          "sharpe": 0.47111502333015837
+        },
+        {
+          "maxdd_percent": -33.99861934359198,
+          "period": "2023-2025",
+          "pnl_percent": 270.41497079092534,
+          "scored": true,
+          "sharpe": 1.465334045039818
+        }
+      ],
+      "i": 4,
+      "maxdd_violation": 13.998619343591983,
+      "ok": false,
+      "sum_pnl": 296.95190020841716,
+      "time_filter.months.block": [
+        3
+      ],
+      "worst_maxdd": -33.99861934359198
+    }
+  ],
+  "with_holdout": []
+}

@@ -1,0 +1,12 @@
+# v2 simplification: v1 with every combination of three removals, at configured and stressed costs.
+base: src/quantlab/configs/research/trend_based_gates_v1.yaml
+kind: grid
+grid:
+  pipeline.3.params.size_base: [1.0, 2.0]             # 2.0: every trade 2 oz, ema_strength_sizing's EMAs and ATR unused
+  pipeline.4.params.shock_exit_abs_ret: [0.007, 0.0]  # 0.0: no shock exit (its sigma rule is already off)
+  time_filter.events:                                  # {}: no FOMC windows; the June block stays
+    - {FOMC: {pre_hours: 2.0, post_hours: 0.5}}
+    - {}
+  costs.spread_per_lot: [4.0, 14.0]                   # 14: +$0.10/oz per side
+top_k: 16
+dd_cap_percent: 20

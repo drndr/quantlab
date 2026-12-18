@@ -1,0 +1,8 @@
+# Slippage breakeven for frozen v1: spread_per_lot 4 is the configured $0.04/oz per side,
+# each extra 10 adds $0.10/oz per side.
+base: src/quantlab/configs/research/trend_based_gates_v1.yaml
+kind: grid
+grid:
+  costs.spread_per_lot: [4.0, 8.0, 14.0, 24.0, 34.0, 54.0, 104.0, 154.0, 204.0, 254.0]
+top_k: 10
+dd_cap_percent: 20
