@@ -28,7 +28,7 @@ Results of switching gates on and off are in [JOURNAL.md](JOURNAL.md).
 | `time_filter` | force flat | yes | Flat around calendar events (FOMC) and in blocked months (June) |
 | `ema_strength_sizing` | sizing, 15m | yes | Size 2 instead of 1 when the trend is strong at entry |
 | `seasonality_cap` | sizing | no | Cap the size in chosen months |
-| `churn` | entry control | no | Wait N bars before entering; cooldown after an exit |
+| `churn` | entry control | no | Enter only once the signal has been on for N bars; cooldown after an exit |
 | `shock_exit` | exit | yes | Exit when one 5m bar moves more than a threshold |
 | `mid_loss_limiter` | exit | no | Exit losing trades in a mid-duration band |
 | `no_recovery_exit` | exit | no | Exit if a trade isn't above a return after N bars |
@@ -109,7 +109,9 @@ in `time_filter`.
 ### `churn`
 **Purpose:** cut quick in-and-out trades.
 **How:** an entry waits until the signal has been on for `min_on_bars` bars; after an exit, new entries
-are blocked for `cooldown_bars` bars (the whole would-be trade is dropped).
+are blocked for `cooldown_bars` bars (the whole would-be trade is dropped). So `min_on_bars: D + 1` enters D bars
+late, and a signal on for fewer bars never trades. Exits are unchanged. Bars are counted, not clock time.
+Used as a fixed entry delay in [the delay study](reports/research/core_delay.md).
 
 ## Exits
 

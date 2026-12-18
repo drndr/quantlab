@@ -50,7 +50,8 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 
 - **Crossover timing (next):** does the EMA 30/110 crossover time gold, or only hold it? Its timing ranks at the
   41.9th and 94.5th shift percentiles. Within crossover longs, the two filters together cleared the 95th
-  percentile only in 2023–25 (Phase B2, 18 December). Their value for risk remains open.
+  percentile only in 2023–25 (Phase B2, 18 December). At the same exposure, a blend of the 6h and 12h entry delays
+  gets 75% and 53% of their selection (Phase B3). The filters and a delay both remain candidates for risk, still open.
 - **No-chop timing:** can information available at entry distinguish the losing 23-close trades
   from the ones where entering before 25 helped? Check both tuning periods.
 - **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side. 2023–25 stays
@@ -78,6 +79,36 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-18 · Can a fixed entry delay do what the core filters do?
+*Author: Opus 5.5*
+
+Phase B3. The EMA 30/110 crossover with its entry delayed 1, 3, 6 or 12 trading hours (`churn` with `min_on_bars`
+13, 37, 73 and 145, no cooldown; exits unchanged), against the core (both filters). 1 oz, configured costs. The rule
+was written before any run. It compares the core's selection S with the delays' S interpolated at the core's share
+of crossover exposure, which lies between 6h and 12h in every window, so no delay is picked.
+
+| 1 oz | 2020–22 | 2023–25 | Selection S |
+|---|---|---|---|
+| Crossover alone | −11.46% (−46.36%) | +163.00% (−37.43%) | |
+| Delay 1h | −4.65% (−39.78%) | +161.29% (−32.36%) | +$47 / +$150 |
+| Delay 3h | +10.79% (−25.60%) | +154.79% (−22.82%) | +$174 / +$360 |
+| Delay 6h | +14.45% (−14.15%) | +129.70% (−24.07%) | +$192 / +$427 |
+| Delay 12h | +13.49% (−11.01%) | +75.86% (−15.30%) | +$159 / +$271 |
+| Core (both filters) | +20.15% (−10.39%) | +159.92% (−15.36%) | +$248 / +$772 |
+
+- An exposure-matched blend of the 6h and 12h delays earns +$187 and +$412 of selection, 75% and 53% of the
+  core's. Its interpolated trades and costs, which are estimates, are close to the core's. The filters' advantage A
+  is +$61 and +$360, and positive in 5 of 6 years (2024: −$7).
+- Decision: by the rule, the filters add beyond a delay. Both the filters and a fixed delay go forward as
+  candidates for the later risk decision. No delay length is chosen. The crossover stays the research baseline, and
+  `current.yaml` stays v1.
+- Caveats: the 2020–22 margin is small (+$35, +$6 and +$28 by year) and has no noise yardstick; neighbouring
+  delays differ by $100 or more in a single year. The filters' settings were chosen on these years; the delay
+  lengths were not.
+- [Report](reports/research/core_delay.md). Code `7a89c7b` plus the configs in `configs/studies/`.
+- Rerun: `quantlab-rnd timing --config src/quantlab/configs/studies/core_delay_6h.yaml --shifts 10000 --seed 42 --format json`
+  (the other delays, and the Python for the tables, are in the report)
 
 ## 2026-12-18 · Do the filters pick better bars within crossover longs?
 *Author: Astra 6.3*
