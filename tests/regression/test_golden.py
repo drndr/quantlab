@@ -10,6 +10,7 @@ Update (ONLY when a behaviour change is intended), from the repo root:
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import sys
 from dataclasses import dataclass, replace
@@ -30,6 +31,7 @@ GOLDEN = Path(__file__).resolve().parent / "golden.csv.gz"
 PERIOD = ("golden", dt.date(2024, 7, 29), dt.date(2024, 8, 9))
 
 NOT_COVERED = {"corr"}  # needs XAGUSD and EURUSD data
+MARGIN_WARNS = {"margin_check"}  # held at the edge of 1:5 margin: the engine must warn (it has no stop-out)
 
 
 @dataclass(frozen=True)
@@ -128,7 +130,9 @@ def xauusd_data() -> None:
 
 @pytest.mark.parametrize("name", CASES)
 def test_trades_exactly_as_before(name: str, golden: pd.DataFrame, xauusd_data: None) -> None:
-    actual = run_case(CASES[name])
+    expect = pytest.warns(UserWarning, match="Margin level") if name in MARGIN_WARNS else contextlib.nullcontext()
+    with expect:
+        actual = run_case(CASES[name])
     # A warmed-up run starts one bar earlier (the 00:00 bar is in the previous day's file), so the
     # other cases are empty there: compare each case on its own bars.
     golden = golden[[f"{name}.position", f"{name}.equity"]].dropna()

@@ -1,5 +1,8 @@
+import warnings
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from quantlab.engine.backtest import backtest_positions_account_margin
 from quantlab.engine.metrics import exposure_from_position
@@ -88,3 +91,29 @@ def test_a_blocked_entry_is_not_a_position() -> None:
     # With the margin available, the same signal is held and reported.
     bt = backtest_positions_account_margin(prices=prices, positions_size=pos, lag=0, initial_capital=1000.0)
     assert bt["position"].tolist() == pos.tolist() and len(build_trade_ledger(bt)) == 1
+
+
+# 2 oz long from $2,000 to $1,550 on a $1,000 account at 1:20: equity $100 against $155 of margin.
+SLIDE_IDX = pd.date_range("2026-01-01", periods=6, freq="5min", tz="UTC")
+SLIDE = pd.Series([2000, 2000, 1900, 1700, 1550, 1550], index=SLIDE_IDX, dtype=float)
+SLIDE_POS = pd.Series([0, 2, 2, 2, 2, 0], index=SLIDE_IDX, dtype=float)
+
+
+def test_a_margin_level_below_100_percent_warns_and_changes_nothing() -> None:
+    with pytest.warns(UserWarning, match=r"below 100% at 2026-01-01 00:20\+00:00, lowest 65% .*"
+                      r"equity \$100\.00, margin \$155\.00"):
+        bt = backtest_positions_account_margin(prices=SLIDE, positions_size=SLIDE_POS, lag=0, initial_capital=1000.0)
+    # No stop-out: the position is held to the signal's exit, as without the warning.
+    assert bt["contract_units"].tolist() == [0.0, 2.0, 2.0, 2.0, 2.0, 0.0]
+    assert bt["equity"].iloc[-1] == 100.0
+
+
+def test_no_margin_warning_with_enough_equity_or_without_leverage() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        # Same slide on $10,000: the lowest level is 5,871%.
+        backtest_positions_account_margin(prices=SLIDE, positions_size=SLIDE_POS, lag=0, initial_capital=10_000.0)
+        # No margin model at all: nothing to warn about, whatever the equity.
+        backtest_positions_account_margin(
+            prices=SLIDE, positions_size=SLIDE_POS, lag=0, initial_capital=1000.0, leverage=None
+        )

@@ -106,6 +106,8 @@ reproduce from are in [configs/studies](src/quantlab/configs/studies/). They are
 - `roots` points to the 5m and 15m OHLC folders relative to the repository root.
 
 Decisions at a bar's close fill at the next bar's closing mid price, with no extra slippage.
+Margin (1:20) is checked when a trade opens. Nothing closes an open trade for lack of margin, so a run
+warns if equity falls below the margin in use: a broker would call margin there and stop out at 50%.
 
 ```bash
 python -m quantlab.configs.schema src/quantlab/configs/research/current.yaml

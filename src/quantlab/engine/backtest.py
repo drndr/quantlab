@@ -1,7 +1,14 @@
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
+
+# Margin level = equity / margin in use. A broker calls margin when it falls to 100% and closes
+# positions at its stop-out level (IC Markets: 50%). The engine checks margin only on entry and
+# never closes a position, so it warns when a run falls below this level (see warn_on_low_margin).
+MARGIN_CALL_LEVEL = 1.0
 
 # Optional acceleration
 try:
@@ -204,6 +211,35 @@ if _HAVE_NUMBA:
         return eq_arr, pnl_arr, costs_arr, units_arr, swap_arr
 
 
+def warn_on_low_margin(index: pd.Index, price: np.ndarray, equity: np.ndarray, units: np.ndarray, leverage: float) -> None:
+    """Warn if the margin level of an open position falls below MARGIN_CALL_LEVEL at any bar's close.
+
+    `units` are the contract units the engine returns (held from each bar's close), so the position
+    open during bar t is units[t-1], measured at bar t's close: before an exit at t fills.
+    Closes only: a bar's low can be lower.
+    """
+    held = np.concatenate([[0.0], units[:-1]])
+    margin = np.abs(held * price) / float(leverage)
+    open_ = margin > 0.0
+    level = np.full(len(price), np.inf)
+    level[open_] = equity[open_] / margin[open_]
+    below = np.flatnonzero(level < MARGIN_CALL_LEVEL)
+    if not len(below):
+        return
+    low = int(np.argmin(level))
+
+    def when(i: int) -> str:
+        return pd.Timestamp(index[i]).isoformat(sep=" ", timespec="minutes")
+
+    warnings.warn(
+        f"Margin level (equity / margin in use) fell below {MARGIN_CALL_LEVEL:.0%} at {when(below[0])}, "
+        f"lowest {level[low]:.0%} at {when(low)} (equity ${equity[low]:,.2f}, margin ${margin[low]:,.2f}). "
+        "A broker would call margin and close the position at its stop-out level (IC Markets: 50%); "
+        "the backtest does neither, so results from then on are not what the account would get.",
+        stacklevel=3,
+    )
+
+
 def backtest_positions_account_margin(
     *,
     prices: pd.Series,
@@ -250,6 +286,9 @@ def backtest_positions_account_margin(
 
     The returned position, lots and contract_units are what was held: 0 on the bars where
     the margin check blocked the entry.
+
+    An open position is never closed for lack of margin (no margin call or stop-out). Instead
+    the run warns if equity / required_margin falls below MARGIN_CALL_LEVEL (warn_on_low_margin).
 
     Notes
     -----
@@ -321,6 +360,9 @@ def backtest_positions_account_margin(
             margin_policy=margin_policy,
             swap_per_unit=swap_in,
         )
+
+    if leverage is not None:
+        warn_on_low_margin(px.index, px_arr, eq_arr, units_arr, leverage)
 
     eq_s = pd.Series(eq_arr, index=px.index, name="equity")
     pnl_s = pd.Series(pnl_arr, index=px.index, name="pnl")
