@@ -135,7 +135,8 @@ warns about missing weekdays and intraday gaps, which can include market closure
 shows its own sample times. **Run backtest** refreshes only the first strategy and
 includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
 
-- **Equity** shows period metrics and interactive curves. Drawdowns use the full equity series.
+- **Equity** compares each period with buy & hold, highlights the worst decline on the curve
+  and lists the three deepest drawdowns from the full equity series.
 - **Trades** breaks down returns by holding duration and entry month, with each period's largest gains and losses.
 - **Robustness** breaks each independent yearly run into monthly contributions, shows profit concentration
   and compares timing on continuous tuning periods with 10,000 within-year position shifts.

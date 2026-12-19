@@ -44,13 +44,17 @@ def test_curve_preserves_intraday_extremes_and_matches_its_report(tmp_path: Path
     idx = pd.date_range("2024-01-01", periods=5000, freq="5min", tz="UTC")
     bt = pd.DataFrame({"equity": 1000.0, "position": 0.0, "returns_net": 0.0}, index=idx)
     bt.iloc[100:102, 0] = [1200, 900]
+    bt.iloc[103, 0] = 1200
     report = report_periods_equity_only(
         periods={"A": bt, "B": bt}, out_path=tmp_path / "strategy.html", title="Toy BT",
-        initial_capital=1000, score_exclude=["B"], save_preview=True,
+        initial_capital=1000, score_exclude=["B"], save_preview=True, baseline_periods={"A": bt.assign(equity=1000)},
     )
     html = report.read_text(encoding="utf-8")
     assert "Toy BT" in html
     assert html.count('data-points=') == 2 and 'class="badge">Holdout' in html
+    assert 'id="benchmark"' in html and html.count('data-benchmark="[[') == 1
+    assert 'id="episodes"' in html and "Unrecovered" in html
+    assert all(f"{idx[i]:%Y-%m-%d %H:%M}" in html for i in (100, 101, 103))
     rows = [{"Period": "A"}, {"Period": "B"}, {"Period": "missing"}]
     curves = _saved_curves(report, rows)
     assert set(curves) == {"A", "B"}

@@ -1,0 +1,26 @@
+.keys,.keys span,.benchmark { display:flex; flex-wrap:wrap; align-items:center; gap:7px }
+.keys { gap:8px 18px }
+.keys span::before,.canvas[style] .curve::before {
+  content:""; background:#ff89841a; border-inline:1px solid #ff898480;
+}
+.keys span::before { width:13px; height:12px }
+.canvas[style] .curve::before {
+  position:absolute; inset:0 auto 0 var(--peak); width:var(--decline); min-width:2px; box-sizing:border-box;
+}
+.benchmark { cursor:pointer; color:#82baff }
+.benchmark input { accent-color:#82baff; margin:0 }
+.curve polyline + polyline { stroke:#82baff; stroke-dasharray:6 3 }
+.guide + .guide,.tip div + div { color:#82baff }
+.tip div + div { margin-top:5px }
+.tip:has(div + div) div:first-child { color:var(--gold) }
+.holdout .tip:has(div + div) div:first-child { color:var(--holdout) }
+#episodes tbody + tbody tr:first-child td { border-top-color:#52555e }
+@media (min-width:761px) {
+  #perf-table tr > :nth-last-child(3) { padding-right:22px }
+}
+@media (max-width:760px) {
+  #perf-table tr > *,#episodes tr > * { font-size:12px; padding:9px 4px }
+  #perf-table tr > th { font-size:11px }
+  #perf-table th:not([aria-sort]) button::after { display:none }
+  #episodes td:nth-child(n+3):nth-child(-n+5) { white-space:normal; width:19% }
+}

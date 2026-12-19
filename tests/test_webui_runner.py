@@ -37,6 +37,7 @@ def test_robustness_shifts_only_the_tuning_blocks(monkeypatch, tmp_path):
 def test_a_failed_trade_breakdown_is_reported(fails: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     info = config.StrategyInfo("ma_crossover", "MA crossover", "baseline", tmp_path / "ma.html")
     monkeypatch.setattr(runner, "get_strategies", lambda: {info.id: info})
+    monkeypatch.setattr(runner, "prepare_periods", lambda *a, **k: [])
     monkeypatch.setattr(runner, "run_baseline", lambda *a, **k: {})
     monkeypatch.setattr(runner, "report_periods_equity_only", lambda *, out_path, **k: out_path.write_text("new"))
 

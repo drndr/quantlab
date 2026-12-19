@@ -361,6 +361,7 @@ class PeriodMetrics:
     avg_loss: float = np.nan
     exposure: float = np.nan
     n_trades: int = 0
+    benchmark_equity: pd.Series | None = None
 
 
 def period_metrics(
@@ -384,29 +385,24 @@ def period_metrics(
         pnl = (eq.iloc[-1] / capital - 1) * 100
         bh = (baseline_periods or {}).get(name)
         benchmark = np.nan
+        bh_eq = None
         if bh is not None and not bh.empty and equity_col in bh:
-            benchmark = (float(bh[equity_col].sort_index().iloc[-1]) / capital - 1) * 100
+            bh_eq = bh[equity_col].astype(float)
+            bh_eq.index = pd.to_datetime(bh_eq.index, utc=True)
+            bh_eq = bh_eq.sort_index()
+            benchmark = (float(bh_eq.iloc[-1]) / capital - 1) * 100
         ci = sharpe_bootstrap(eq)
         ledger = build_trade_ledger(bt, returns_col=returns_col, equity_col=equity_col)
         stats = trade_summary(ledger)
         rows.append(PeriodMetrics(
             name, capital, eq, ledger, pnl=pnl, benchmark=benchmark, vs_bh=pnl - benchmark,
+            benchmark_equity=bh_eq,
             max_drawdown=max_drawdown_percent(eq), sharpe=sharpe(eq),
             sharpe_ci_lo=ci["lo"], sharpe_ci_hi=ci["hi"], exposure=exposure_from_position(bt),
             n_trades=stats["n_trades"], win_rate=100 * stats["win_rate"],
             avg_win=100 * stats["avg_win"], avg_loss=100 * stats["avg_loss"],
         ))
     return rows
-
-
-def performance_summary(rows: list[PeriodMetrics]) -> tuple[float, float, float, int]:
-    sharpes = [r.sharpe for r in rows if np.isfinite(r.sharpe)]
-    return (
-        sum(r.pnl for r in rows if np.isfinite(r.pnl)),
-        min((r.max_drawdown for r in rows if np.isfinite(r.max_drawdown)), default=np.nan),
-        float(np.mean(sharpes)) if sharpes else np.nan,
-        sum(r.n_trades for r in rows),
-    )
 
 
 def daily_pnl(equity: pd.Series, capital: float) -> pd.Series:

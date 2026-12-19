@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..engine.metrics import PeriodMetrics, drawdown_series, performance_summary, period_metrics
-from .report_common import asset, number, report_page, tone
+from ..engine.metrics import PeriodMetrics, drawdown_episodes, drawdown_series, period_metrics
+from .report_common import asset, fmt_ts, number, report_page, tone
 
 
 def report_hash(path: Path) -> str:
@@ -61,27 +61,48 @@ def report_periods_equity_only(
     rows = period_metrics(periods, initial_capital, baseline_periods, equity_col=equity_col, returns_col=returns_col)
     curves = {r.period: _curve(r.equity) for r in rows}
     exclude = set(score_exclude or [])
-    summary = performance_summary([r for r in rows if r.period not in exclude])
-    html = _render_equity(title, symbol, rows, curves, summary, exclude, costs)
+    benchmarks = {}
+    for row in rows:
+        bh = row.benchmark_equity
+        if baseline_periods is not periods and bh is not None and bh.index.equals(row.equity.index):
+            points = _curve(bh)
+            if points:
+                benchmarks[row.period] = points
+    html = _render_equity(title, symbol, rows, curves, benchmarks, exclude, costs)
     out_path.write_text(html, encoding="utf-8")
     if save_preview:
         save_curves(out_path, curves)
     return out_path
 
 
+def _episode_rows(name: str, episodes: list[dict], holdout: bool) -> str:
+    marker = ' class="holdout"' if holdout else ""
+    if not episodes:
+        return f'<tr{marker}><td>{name}</td><td colspan="5" class="note">No drawdowns</td></tr>'
+    rows = []
+    for ep in episodes:
+        recovery = fmt_ts(ep["recovery"]) if ep["recovery"] is not None else "Unrecovered"
+        hours = ep["underwater_hours"]
+        duration = f"{hours / 24:.1f} d" if hours >= 24 else f"{hours:.1f} h"
+        rows.append(f"""<tr{marker}><td>{name}</td>
+          <td class="loss">{number(ep["drawdown_percent"], "%")}</td>
+          <td>{fmt_ts(ep["peak"])}</td><td>{fmt_ts(ep["trough"])}</td>
+          <td>{recovery}</td><td>{duration}</td></tr>""")
+    return "".join(rows)
+
+
 def _render_equity(
     title: str, symbol: str, rows: list[PeriodMetrics], curves: dict[str, list],
-    summary: tuple[float, float, float, int], exclude: set[str], costs: list[tuple[str, str, str]] | None,
+    benchmarks: dict[str, list], exclude: set[str], costs: list[tuple[str, str, str]] | None,
 ) -> str:
-    total, worst, average, trades = summary
-    legend = '<span class="note"><span class="legend">Holdouts</span> excluded from summary</span>' if exclude else ""
-    columns = ("Period", "PnL", "vs B&H", "Max DD", "Sharpe", "Sharpe CI", "Win Rate",
-               "Avg Win", "Avg Loss", "Exposure%", "# Trades")
+    legend = '<span class="note"><span class="legend">Holdouts</span> excluded from tuning</span>' if exclude else ""
+    columns = ("Period", "PnL", "Buy & hold", "vs B&H", "Max DD", "Sharpe", "Sharpe CI", "Exposure%")
     headers = "".join(
-        f'<th data-sort="{"text" if key in ("Period", "Sharpe CI") else "num"}">{escape(key)}</th>'
-        for key in columns
+        f'<th data-sort="{"text" if key == "Period" else "num"}">{escape(key)}</th>' for key in columns
     )
-    table, cards = [], []
+    # The homepage reads these two trade statistics from the saved table.
+    headers += "<th hidden>Win Rate</th><th hidden># Trades</th>"
+    table, cards, drawdowns = [], [], []
     for i, row in enumerate(rows):
         name = escape(row.period)
         holdout = row.period in exclude
@@ -90,28 +111,36 @@ def _render_equity(
         table.append(f"""<tr{' class="holdout"' if holdout else ''}>
           <td>{name}</td>
           <td class="{tone(row.pnl)}">{number(row.pnl, "%")}</td>
-          <td>{number(row.vs_bh, "%", signed=True)}</td>
+          <td>{number(row.benchmark, "%")}</td>
+          <td class="{tone(row.vs_bh)}">{number(row.vs_bh, " pp", signed=True)}</td>
           <td class="{tone(row.max_drawdown)}">{number(row.max_drawdown, "%")}</td>
-          <td>{number(row.sharpe)}</td><td>{ci}</td>
-          <td>{number(row.win_rate, "%")}</td><td>{number(row.avg_win, "%")}</td>
-          <td>{number(row.avg_loss, "%")}</td><td>{number(row.exposure, "%")}</td>
-          <td>{row.n_trades}</td>
+          <td>{number(row.sharpe)}</td><td>{ci}</td><td>{number(row.exposure, "%")}</td>
+          <td hidden>{number(row.win_rate, "%")}</td><td hidden>{row.n_trades}</td>
         </tr>""")
         points = curves[row.period]
         end = f'<span class="note">Final equity <b>${points[-1][1]:,.2f}</b></span>' if points else ""
+        band = ""
+        if points:
+            episodes = drawdown_episodes(row.equity, top=3)
+            drawdowns.append(f"<tbody>{_episode_rows(name, episodes, holdout)}</tbody>")
+            if episodes:
+                worst = episodes[0]
+                start, stop = row.equity.index[[0, -1]]
+                left = (worst["peak"] - start) / (stop - start)
+                width = (worst["trough"] - worst["peak"]) / (stop - start)
+                band = f' style="--peak:{left:.5%};--decline:{width:.5%}"'
         data = json.dumps(points, allow_nan=False, separators=(",", ":"))
+        benchmark = json.dumps(benchmarks.get(row.period), allow_nan=False, separators=(",", ":"))
         cards.append(f"""<article class="card chart">
           <div class="heading"><h3>{name}{badge}</h3>{end}</div>
-          <div class="canvas" id="period-{i}" data-points="{data}"></div>
+          <div class="canvas" id="period-{i}" data-points="{data}" data-benchmark="{benchmark}"{band}></div>
         </article>""")
 
-    body = f"""<dl class="card summary">
-      <div><dt>Sum of returns</dt><dd class="{tone(total)}">{number(total, "%", signed=True)}</dd></div>
-      <div><dt>Worst drawdown</dt><dd class="{tone(worst)}">{number(worst, "%")}</dd></div>
-      <div><dt>Average Sharpe</dt><dd>{number(average)}</dd></div>
-      <div><dt>Trades</dt><dd>{trades:,}</dd></div>
-    </dl>
-    <section class="card">
+    through = max((r.equity.index[-1] for r in rows if not r.equity.empty), default=None)
+    last = f'Last close {through:%d %b %Y, %H:%M} UTC' if through is not None else ""
+    toggle = ('<label class="benchmark"><input type="checkbox" id="benchmark">Buy &amp; hold</label>'
+              if benchmarks else "")
+    body = f"""<section class="card">
       <div class="heading table-heading"><h2>Performance by period</h2>{legend}</div>
       <div class="scroll">
         <table id="perf-table">
@@ -120,15 +149,36 @@ def _render_equity(
         </table>
       </div>
     </section>
-    <div class="heading"><h2>Equity curves</h2><span class="note">Hover, tap or use arrow keys to inspect sampled bars</span></div>
-    <div class="charts">{''.join(cards)}</div>"""
+    <div class="heading"><h2>Equity curves</h2>
+      <div class="keys note"><span>Worst drawdown · peak to trough</span>{toggle}</div>
+    </div>
+    <div class="charts">{''.join(cards)}</div>
+    <div class="heading note"><span>Hover, tap or use arrow keys to inspect sampled bars</span><span>{last}</span></div>
+    <section class="card">
+      <div class="heading table-heading"><h2>Drawdown episodes</h2>
+        <span class="note">Three deepest per period · Times in UTC</span>
+      </div>
+      <div class="scroll">
+        <table id="episodes">
+          <thead><tr><th>Period</th><th>Depth</th><th>Peak</th><th>Trough</th><th>Recovery</th><th>Underwater</th></tr></thead>
+          {''.join(drawdowns)}
+        </table>
+      </div>
+    </section>"""
     script = asset("curve.js") + """
-for (const chart of document.querySelectorAll(".canvas")) {
-  const title = chart.previousElementSibling.querySelector("h3");
-  const points = JSON.parse(chart.dataset.points);
-  if (points.length) showCurve(chart, points, title.innerText, !!title.querySelector(".badge"));
-  else chart.innerHTML = '<p class="empty">No equity data for this period.</p>';
+const toggle = document.getElementById("benchmark");
+function draw() {
+  for (const chart of document.querySelectorAll(".canvas")) {
+    const title = chart.previousElementSibling.querySelector("h3");
+    const points = JSON.parse(chart.dataset.points);
+    const second = toggle?.checked && JSON.parse(chart.dataset.benchmark);
+    chart.replaceChildren();
+    if (points.length) showCurve(chart, points, title.innerText, !!title.querySelector(".badge"), second);
+    else chart.innerHTML = '<p class="empty">No equity data for this period.</p>';
+  }
 }
+if (toggle) toggle.onchange = draw;
+draw();
 """
     return report_page(title=title, kind="Equity report", symbol=symbol, body=body,
-                       costs=costs, css=asset("curve.css"), script=script)
+                       costs=costs, css=asset("curve.css") + asset("equity.css"), script=script)

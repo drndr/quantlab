@@ -66,15 +66,17 @@ def run_backtest(
         # trades; buy & hold runs without costs (see baselines.buy_and_hold_config).
         config = backtest_config(cfg)
 
-        if info.kind == "baseline":
-            results = run_baseline(info.id, cfg, periods, bt_config=config)
+        # Both curves use the same price bars and warm-up. Load them only once.
+        strategy = baseline_strategy(info.id) if info.kind == "baseline" else None
+        prepared = prepare_periods(cfg, periods, strategy=strategy)
+        if strategy is not None:
+            results = run_baseline(info.id, cfg, prepared=prepared, bt_config=config)
         else:
-            results = run_config_periods(cfg, periods, bt_config=config)
-        baseline_results = None
-        if variant == "robustness" and info.id == "buy_and_hold":
+            results = run_config_periods(cfg, prepared=prepared, bt_config=config)
+        if info.id == "buy_and_hold":
             baseline_results = results
-        elif variant == "robustness" or info.kind != "baseline":
-            baseline_results = run_baseline("buy_and_hold", cfg, periods, bt_config=config)
+        else:
+            baseline_results = run_baseline("buy_and_hold", cfg, prepared=prepared, bt_config=config)
 
         report_path = get_report_path(strategy_id, variant=variant, kind="equity")
         report_path.parent.mkdir(parents=True, exist_ok=True)
