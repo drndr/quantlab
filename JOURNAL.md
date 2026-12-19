@@ -73,6 +73,8 @@ The other stamp, `trend_based_gates_v3`, is the search finalist C1, kept for the
 - **Is the timing real?** Timing is 65–69% of v1's 2020–25 gross profit, measured on the years its gates were chosen
   on. Against shifted positions it stands out in 2023–25 but not in 2020–22 (17 December). On mirrored gold the
   periods swap, and the gates' contribution turns negative in 2023–25 (18 December). Mixed: no edge shown to transfer.
+  v1 earns in the months when gold trends over days, but those months can't be picked from the recent past
+  (19 December).
 - **New information:** retuning the existing gates on 2020–25 has stopped transferring: the search finalist beat
   v1 on the tuning periods and lost to it on mirrored gold and both holdouts (19 December). The `corr` gate needs
   XAGUSD and EURUSD data, which isn't downloaded; it is the one existing gate the search could not try.
@@ -91,6 +93,31 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-19 · Does gold's recent trend persistence predict v1's next month?
+*Author: Opus 5.5*
+
+v1 seems to earn when gold's moves persist over days. Rules fixed before the run: the variance ratio of 15m returns
+at about three days, over the past six months, should rank with v1's next-month result (normalized by gold's price,
+Junes left out), positive in both tuning periods, pooled one-sided p below 0.05, and months after a ratio above 1
+better in both.
+
+| Rank correlation with v1's result | 2020–22 | 2023–25 | Pooled |
+|---|---|---|---|
+| Past 6 months' 3-day ratio (primary) | +0.13 (p 0.25) | +0.17 (p 0.18) | +0.19 (p 0.24) |
+| v1's own past 6 months | −0.30 | +0.02 | +0.11 |
+| Same month's 1-day ratio (mechanism) | +0.12 | +0.57 (p 0.0005) | +0.39 (p 0.001) |
+
+- Not supported: the direction is right, but not significant once the periods' levels are set aside, and 3- and
+  12-month windows scatter around zero.
+- The mechanism holds in 2023–25: the 10 months in which gold's daily moves persisted made $2,440 of v1's $3,548.
+  But persistence doesn't carry from one month to the next (−0.36 and +0.06), so the good months can't be picked
+  in advance. Sitting out months after a ratio at or below 1 would have given up $895 in 2023–25 to save $36 in
+  2020–22.
+- Decision: no persistence gate. v1 is a bet on gold's regime that this can't time; gate work on these years stops.
+- [Report](reports/research/persistence_timing.md) · [monthly CSV](reports/research/raw/persistence_timing_months.csv).
+  Code `1e2bc75`; the script is temporary and given in the report.
+- Rerun: `python persist.py` (from the report)
 
 ## 2026-12-19 · C1 stamped as v3 for the explorer
 *Author: Opus 5.5*
