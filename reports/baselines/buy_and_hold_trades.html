@@ -4,7 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Buy &amp; hold · Trade report · Quantlab</title>
-  <style>.pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start }
+  <style>.switch { display:flex; flex-wrap:wrap; gap:3px; background:#191b20; border:1px solid var(--line); padding:3px; border-radius:9px }
+.switch button { font-size:13px; font-weight:500; padding:6px 12px; border-radius:6px }
+.switch button[aria-pressed=true] { background:#463822; color:var(--gold) }
+.switch .legend[aria-pressed=true] { background:#493b68; color:#f5efff }
+.pair[hidden] { display:none }
+.distribution { display:flex; flex-direction:column }
+.duration .bar { width:42%; position:relative; background:linear-gradient(90deg,transparent calc(50% - .5px),#666b75 0 calc(50% + .5px),transparent 0) }
+.bar i { position:absolute; top:27%; height:46%; min-width:1px; border-radius:2px; background:currentColor }
+.bar.gain i { left:50% }
+.bar.loss i { right:50% }
+.duration tr > * { padding-block:6px }
+.duration { margin-bottom:8px }
+.pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
 .pair th,.pair td { padding-inline:6px }
 .pair th:first-child,.pair td:first-child { padding-left:18px }
 .pair th:last-child,.pair td:last-child { padding-right:18px }
@@ -13,7 +25,7 @@
 .period .note { float:right; font-weight:500 }
 .period .pair { border-top:1px solid var(--line); padding-bottom:6px }
 .period h3 { padding:12px 18px; font-size:14px }
-.histogram { display:flex; height:151px; position:relative; margin:11px 26px 35px 54px }
+.histogram { display:flex; flex:1; min-height:200px; position:relative; margin:22px 30px 42px 54px }
 .histogram > div { flex:1 }
 .histogram .level,.histogram .tick { position:absolute; color:var(--muted); font-size:11px }
 .level { width:100%; border-top:1px dashed #35383f }
@@ -28,19 +40,28 @@
 .histogram:has(.bin:hover) .bin:focus:not(:hover) { background:none }
 .histogram:has(.bin:hover) .bin:focus:not(:hover)::after { display:none }
 .bin:is(:hover,:focus)::after {
-  content:attr(aria-label); position:absolute; right:-8px; bottom:calc(100% + 20px);
-  font-size:12px; color:#f3f4f6; background:var(--surface); padding:3px 4px; white-space:nowrap;
+  content:attr(aria-label); position:absolute; right:-8px; bottom:calc(100% + 2px);
+  font-size:12px; color:#f3f4f6; background:var(--surface); padding:1px 4px; white-space:nowrap;
 }
 @media (max-width:1180px) {
   .period .pair { grid-template-columns:minmax(0,1fr) }
 }
-@media (max-width:1090px) {
+@media (max-width:900px) {
   .pair { grid-template-columns:minmax(0,1fr) }
+  .stats tr > *,.period tr > * { font-size:12px; padding:10px 5px }
+  .stats th:not([aria-sort]) button::after,.period th:not([aria-sort]) button::after { display:none }
+  .stats th button { white-space:normal; line-height:1.2 }
+  .period td:nth-last-child(-n+2) { white-space:normal; width:19% }
 }
-@media (max-width:520px) {
-  .pair th:first-child,.pair td:first-child { padding-left:14px }
-  .histogram { margin-left:41px; margin-right:22px }
-  .bin:is(:hover,:focus)::after { bottom:calc(100% + 3px); right:0; font-size:11px; border-radius:4px }
+@media (max-width:640px) {
+  .switch { width:100% }
+  .switch button { flex:auto; padding-inline:5px; font-size:12px }
+  .histogram { min-height:160px; margin-left:41px; margin-right:25px }
+  .bin:is(:hover,:focus)::after { right:0; font-size:11px }
+  .stats tr > *,.period tr > * { font-size:11px; padding-inline:4px }
+  .duration tr > * { font-size:12px }
+  .pair th:first-child,.pair td:first-child { padding-left:12px }
+  .pair th:last-child,.pair td:last-child { padding-right:12px }
 }
 :root {
   color-scheme:dark;
@@ -145,51 +166,125 @@ summary::marker { color:var(--muted) }
   </div></header>
   <main class="wrap">
     <h1>Buy &amp; hold</h1>
-    <dl class="card summary">
-      <div><dt>Net P&amp;L</dt><dd class="gain">$1,560.83</dd></div>
-      <div><dt>Trades</dt><dd>2</dd></div>
-      <div><dt>Win rate</dt><dd>100.00%</dd></div>
-      <div><dt>Avg bars per trade</dt><dd>212,837.00</dd></div>
-    </dl>
-    <div class="pair">
-      <section class="card">
-        <div class="heading table-heading"><h2>Trade returns</h2><span class="note">Trade count</span></div>
-        <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:100%"><span>1</span></div><div class="tick" style="left:25.8803%"><span>50%</span></div><div class="tick" style="left:68.8875%"><span>100%</span></div><div class="bin gain" tabindex="-1" role="img" aria-label="19.91% to 21.57% · 1 trade"><i style="height:100%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="134.51% to 136.17% · 1 trade"><i style="height:100%"></i></div></div>
-      </section>
-      <section class="card">
-        <div class="heading table-heading"><h2>By period</h2><span class="note"><span class="legend">Holdouts</span> shown by period only</span></div>
-        <div class="scroll"><table><thead><tr><th>Period</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg return</th><th data-sort="num">Avg bars</th></tr></thead><tbody><tr><td>2020-2022</td><td>1</td><td class="gain">199.12</td><td>100.00%</td><td>19.91%</td><td>212,935.00</td></tr><tr><td>2023-2025</td><td>1</td><td class="gain">1,361.71</td><td>100.00%</td><td>136.17%</td><td>212,739.00</td></tr><tr class="holdout"><td>2019</td><td>1</td><td class="gain">183.91</td><td>100.00%</td><td>18.39%</td><td>70,858.00</td></tr><tr class="holdout"><td>2026</td><td>1</td><td class="loss">-156.20</td><td>0.00%</td><td>-15.62%</td><td>68,725.00</td></tr></tbody></table></div>
-      </section>
-      <section class="card">
-        <h2 class="table-heading">Holding duration</h2>
-        <div class="scroll"><table><thead><tr><th>Bars</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg return</th><th data-sort="num">Avg bars</th></tr></thead><tbody><tr><td>193+</td><td>2</td><td class="gain">1,560.83</td><td>100.00%</td><td>78.04%</td><td>212,837.00</td></tr></tbody></table></div>
-      </section>
-      <section class="card">
-        <h2 class="table-heading">Entry month</h2>
-        <div class="scroll"><table><thead><tr><th>Month</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg return</th><th data-sort="num">Avg bars</th></tr></thead><tbody><tr><td>Jan</td><td>2</td><td class="gain">1,560.83</td><td>100.00%</td><td>78.04%</td><td>212,837.00</td></tr></tbody></table></div>
-      </section>
+    <section class="card stats">
+      <div class="heading table-heading"><h2>Trade statistics by period</h2><span class="note"><span class="legend">Holdouts</span> excluded from tuning</span></div>
+      <div class="scroll"><table><thead><tr><th>Period</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg win</th><th data-sort="num">Avg loss</th><th data-sort="num">Expectancy ($)</th><th data-sort="num">Profit factor</th><th data-sort="num">Avg held</th></tr></thead><tbody><tr><td>2020-2022</td><td>1</td>
+      <td class="gain">199.12</td>
+      <td>100.00%</td>
+      <td>19.91%</td><td>—</td>
+      <td class="gain">199.12</td><td data-value="Infinity">∞</td>
+      <td data-value="212935.0">17,744h 35m</td></tr><tr><td>2023-2025</td><td>1</td>
+      <td class="gain">1,361.71</td>
+      <td>100.00%</td>
+      <td>136.17%</td><td>—</td>
+      <td class="gain">1,361.71</td><td data-value="Infinity">∞</td>
+      <td data-value="212739.0">17,728h 15m</td></tr><tr class="holdout"><td>2019</td><td>1</td>
+      <td class="gain">183.91</td>
+      <td>100.00%</td>
+      <td>18.39%</td><td>—</td>
+      <td class="gain">183.91</td><td data-value="Infinity">∞</td>
+      <td data-value="70858.0">5,904h 50m</td></tr><tr class="holdout"><td>2026</td><td>1</td>
+      <td class="loss">-156.20</td>
+      <td>0.00%</td>
+      <td>—</td><td>-15.62%</td>
+      <td class="loss">-156.20</td><td>0.00</td>
+      <td data-value="68725.0">5,727h 5m</td></tr></tbody></table></div>
+    </section>
+    <div class="heading"><h2>Trade breakdown</h2>
+      <div class="switch" role="group" aria-label="Chart period"><button aria-pressed="true">All tuning</button><button aria-pressed="false">2020-2022</button><button aria-pressed="false">2023-2025</button><button class="legend" title="Holdout" aria-pressed="false">2019</button><button class="legend" title="Holdout" aria-pressed="false">2026</button></div>
     </div>
-    <div class="heading"><h2>Trades by period</h2><span class="note">Top 10 gains and losses · Times in UTC</span></div>
+    <div class="pair charts">
+          <section class="card distribution">
+            <div class="heading table-heading"><h3>Trade returns</h3><span class="note">2 trades</span></div>
+            <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:100%"><span>1</span></div><div class="tick" style="left:25.8803%"><span>50%</span></div><div class="tick" style="left:68.8875%"><span>100%</span></div><div class="bin gain" tabindex="-1" role="img" aria-label="19.91% to 21.57% · 1 trade"><i style="height:100%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="134.51% to 136.17% · 1 trade"><i style="height:100%"></i></div></div>
+          </section>
+          <section class="card">
+            <div class="heading table-heading"><h3>Holding duration</h3><span class="note">5 min bars</span></div>
+            <table class="duration">
+      <thead><tr><th>Bars</th><th colspan="2">Net P&amp;L ($)</th><th>Trades</th><th>Win rate</th></tr></thead>
+      <tbody><tr><td>193+</td>
+          <td class="bar gain"><i style="width:50.0000%"></i></td>
+          <td class="gain">1,560.83</td>
+          <td>2</td><td>100.0%</td></tr></tbody></table>
+          </section>
+        </div><div class="pair charts" hidden>
+          <section class="card distribution">
+            <div class="heading table-heading"><h3>Trade returns</h3><span class="note">1 trade</span></div>
+            <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:100%"><span>1</span></div><div class="tick" style="left:8.82133%"><span>19.5%</span></div><div class="tick" style="left:33.8213%"><span>19.75%</span></div><div class="tick" style="left:58.8213%"><span>20%</span></div><div class="tick" style="left:83.8213%"><span>20.25%</span></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="19.91% to 19.93% · 1 trade"><i style="height:100%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+          </section>
+          <section class="card">
+            <div class="heading table-heading"><h3>Holding duration</h3><span class="note">5 min bars</span></div>
+            <table class="duration">
+      <thead><tr><th>Bars</th><th colspan="2">Net P&amp;L ($)</th><th>Trades</th><th>Win rate</th></tr></thead>
+      <tbody><tr><td>193+</td>
+          <td class="bar gain"><i style="width:50.0000%"></i></td>
+          <td class="gain">199.12</td>
+          <td>1</td><td>100.0%</td></tr></tbody></table>
+          </section>
+        </div><div class="pair charts" hidden>
+          <section class="card distribution">
+            <div class="heading table-heading"><h3>Trade returns</h3><span class="note">1 trade</span></div>
+            <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:100%"><span>1</span></div><div class="tick" style="left:7.88559%"><span>135.75%</span></div><div class="tick" style="left:32.8856%"><span>136%</span></div><div class="tick" style="left:57.8856%"><span>136.25%</span></div><div class="tick" style="left:82.8856%"><span>136.5%</span></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="136.17% to 136.19% · 1 trade"><i style="height:100%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+          </section>
+          <section class="card">
+            <div class="heading table-heading"><h3>Holding duration</h3><span class="note">5 min bars</span></div>
+            <table class="duration">
+      <thead><tr><th>Bars</th><th colspan="2">Net P&amp;L ($)</th><th>Trades</th><th>Win rate</th></tr></thead>
+      <tbody><tr><td>193+</td>
+          <td class="bar gain"><i style="width:50.0000%"></i></td>
+          <td class="gain">1,361.71</td>
+          <td>1</td><td>100.0%</td></tr></tbody></table>
+          </section>
+        </div><div class="pair charts" hidden>
+          <section class="card distribution">
+            <div class="heading table-heading"><h3>Trade returns</h3><span class="note">1 trade</span></div>
+            <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:100%"><span>1</span></div><div class="tick" style="left:10.9249%"><span>18%</span></div><div class="tick" style="left:35.9249%"><span>18.25%</span></div><div class="tick" style="left:60.9249%"><span>18.5%</span></div><div class="tick" style="left:85.9249%"><span>18.75%</span></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="18.39% to 18.41% · 1 trade"><i style="height:100%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+          </section>
+          <section class="card">
+            <div class="heading table-heading"><h3>Holding duration</h3><span class="note">5 min bars</span></div>
+            <table class="duration">
+      <thead><tr><th>Bars</th><th colspan="2">Net P&amp;L ($)</th><th>Trades</th><th>Win rate</th></tr></thead>
+      <tbody><tr><td>193+</td>
+          <td class="bar gain"><i style="width:50.0000%"></i></td>
+          <td class="gain">183.91</td>
+          <td>1</td><td>100.0%</td></tr></tbody></table>
+          </section>
+        </div><div class="pair charts" hidden>
+          <section class="card distribution">
+            <div class="heading table-heading"><h3>Trade returns</h3><span class="note">1 trade</span></div>
+            <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:100%"><span>1</span></div><div class="tick" style="left:11.9786%"><span>-16%</span></div><div class="tick" style="left:36.9786%"><span>-15.75%</span></div><div class="tick" style="left:61.9786%"><span>-15.5%</span></div><div class="tick" style="left:86.9786%"><span>-15.25%</span></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin loss" tabindex="-1" role="img" aria-label="-15.62% to -15.61% · 1 trade"><i style="height:100%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+          </section>
+          <section class="card">
+            <div class="heading table-heading"><h3>Holding duration</h3><span class="note">5 min bars</span></div>
+            <table class="duration">
+      <thead><tr><th>Bars</th><th colspan="2">Net P&amp;L ($)</th><th>Trades</th><th>Win rate</th></tr></thead>
+      <tbody><tr><td>193+</td>
+          <td class="bar loss"><i style="width:50.0000%"></i></td>
+          <td class="loss">-156.20</td>
+          <td>1</td><td>0.0%</td></tr></tbody></table>
+          </section>
+        </div>
+    <div class="heading"><h2>Largest gains and losses</h2><span class="note">Top 10 each · Trading time held · Times in UTC</span></div>
     <div class="periods"><details class="card period">
           <summary>2020-2022
             <span class="note">1 trade · $199.12</span>
           </summary>
-          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="gain">199.12</td><td>19.91%</td><td>212,935</td><td>2020-01-01 23:10</td><td>2022-12-30 22:00</td></tr></tbody></table></div></div><p class="empty">No losing trades.</p></div>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Costs ($)</th><th data-sort="num">Held</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="gain">199.12</td><td>19.91%</td><td>0.00</td><td data-value="212935" title="212,935 bars">17,744h 35m</td><td>2020-01-01 23:10</td><td>Open</td></tr></tbody></table></div></div><p class="empty">No losing trades.</p></div>
         </details><details class="card period">
           <summary>2023-2025
             <span class="note">1 trade · $1,361.71</span>
           </summary>
-          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="gain">1,361.71</td><td>136.17%</td><td>212,739</td><td>2023-01-02 23:10</td><td>2025-12-31 22:00</td></tr></tbody></table></div></div><p class="empty">No losing trades.</p></div>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Costs ($)</th><th data-sort="num">Held</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="gain">1,361.71</td><td>136.17%</td><td>0.00</td><td data-value="212739" title="212,739 bars">17,728h 15m</td><td>2023-01-02 23:10</td><td>Open</td></tr></tbody></table></div></div><p class="empty">No losing trades.</p></div>
         </details><details class="card period">
           <summary>2019 <span class="badge">Holdout</span>
             <span class="note">1 trade · $183.91</span>
           </summary>
-          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="gain">183.91</td><td>18.39%</td><td>70,858</td><td>2019-01-01 23:10</td><td>2019-12-31 22:00</td></tr></tbody></table></div></div><p class="empty">No losing trades.</p></div>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Costs ($)</th><th data-sort="num">Held</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="gain">183.91</td><td>18.39%</td><td>0.00</td><td data-value="70858" title="70,858 bars">5,904h 50m</td><td>2019-01-01 23:10</td><td>Open</td></tr></tbody></table></div></div><p class="empty">No losing trades.</p></div>
         </details><details class="card period">
           <summary>2026 <span class="badge">Holdout</span>
             <span class="note">1 trade · -$156.20</span>
           </summary>
-          <div class="pair"><p class="empty">No winning trades.</p><div><h3>Largest losses</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Bars</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="loss">-156.20</td><td>-15.62%</td><td>68,725</td><td>2026-01-01 23:10</td><td>2026-12-18 22:00</td></tr></tbody></table></div></div></div>
+          <div class="pair"><p class="empty">No winning trades.</p><div><h3>Largest losses</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Costs ($)</th><th data-sort="num">Held</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="loss">-156.20</td><td>-15.62%</td><td>0.00</td><td data-value="68725" title="68,725 bars">5,727h 5m</td><td>2026-01-01 23:10</td><td>Open</td></tr></tbody></table></div></div></div>
         </details></div>
     <details class="card"><summary>Execution costs</summary><div class='costs'><div class='costs-title'>Costs</div><div class='costs-row'><span class='costs-label'>None</span><b>gold&#x27;s price</b><span class='costs-detail'>no commission, spread or overnight swap</span></div></div></details>
   </main>
@@ -205,7 +300,7 @@ for (const th of document.querySelectorAll("th[data-sort]")) {
     th.setAttribute("aria-sort", asc ? "ascending" : "descending");
     const body = table.tBodies[0];
     const cell = row => row.cells[th.cellIndex].textContent;
-    const number = row => parseFloat(cell(row).replaceAll(",", ""));
+    const number = row => parseFloat(row.cells[th.cellIndex].dataset.value ?? cell(row).replaceAll(",", ""));
     const rows = Array.from(body.rows).sort((a, b) => {
       if (th.dataset.sort === "text") return cell(a).localeCompare(cell(b)) * (asc ? 1 : -1);
       const x = number(a), y = number(b);
@@ -215,6 +310,15 @@ for (const th of document.querySelectorAll("th[data-sort]")) {
     body.append(...rows);
   };
 }
+
+const periods = document.querySelectorAll(".switch button");
+const charts = document.querySelectorAll(".charts");
+periods.forEach((button, i) => button.onclick = () => {
+  periods.forEach((option, j) => {
+    option.setAttribute("aria-pressed", i === j);
+    charts[j].hidden = i !== j;
+  });
+});
 </script>
 </body>
 </html>

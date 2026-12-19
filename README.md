@@ -139,7 +139,8 @@ includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
 
 - **Equity** compares each period with buy & hold, highlights the worst decline on the curve
   and lists the three deepest drawdowns from the full equity series.
-- **Trades** breaks down returns by holding duration and entry month, with each period's largest gains and losses.
+- **Trades** shows each period’s trade statistics, return distribution and net P&L by holding duration.
+  Expand a period to see its largest gains and losses, including execution costs.
 - **Robustness** breaks each independent yearly run into monthly contributions, shows profit concentration
   and compares timing on continuous tuning periods with 10,000 within-year position shifts.
 

@@ -10,7 +10,7 @@ for (const th of document.querySelectorAll("th[data-sort]")) {
     th.setAttribute("aria-sort", asc ? "ascending" : "descending");
     const body = table.tBodies[0];
     const cell = row => row.cells[th.cellIndex].textContent;
-    const number = row => parseFloat(cell(row).replaceAll(",", ""));
+    const number = row => parseFloat(row.cells[th.cellIndex].dataset.value ?? cell(row).replaceAll(",", ""));
     const rows = Array.from(body.rows).sort((a, b) => {
       if (th.dataset.sort === "text") return cell(a).localeCompare(cell(b)) * (asc ? 1 : -1);
       const x = number(a), y = number(b);
