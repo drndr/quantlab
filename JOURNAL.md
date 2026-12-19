@@ -26,12 +26,14 @@ Not used for tuning; run only when the user asks (the explorer shows them in eve
 Explorer refreshed 2019 and 2026 on 2026-12-19 for all five entries, including the trade ledgers.
 Position shifts refreshed for both holdouts on 2026-12-19 for the four active strategies, through 18 Dec 2026.
 The v2 simplification finalist (not adopted) was last run on 2026-12-18 with prices through 13 Dec.
+The search finalist C1 (not adopted) was run on 2026-12-19 with prices through 18 Dec, with v1 on the same data;
+stamped as `trend_based_gates_v3`, it was added to the explorer on 2026-12-19 with the same prices.
 Return (max drawdown), Sharpe:
 
-| Holdout | v1 | v2 finalist |
-|---|---|---|
-| 2019 | −5.58% (−22.06%), −0.28 | −8.36% (−24.53%), −0.43 |
-| 2026 | +149.68% (−18.27%), 1.68 to 18 Dec | +94.42% (−29.17%), 1.28 to 13 Dec |
+| Holdout | v1 | v2 finalist | C1 (v3) |
+|---|---|---|---|
+| 2019 | −5.58% (−22.06%), −0.28 | −8.36% (−24.53%), −0.43 | −6.57% (−21.61%), −0.29 |
+| 2026 | +149.68% (−18.27%), 1.68 to 18 Dec | +94.42% (−29.17%), 1.28 to 13 Dec | +127.63% (−26.57%), 1.46 to 18 Dec |
 
 ## Configuration
 
@@ -47,6 +49,8 @@ Return (max drawdown), Sharpe:
 | `shock_exit` | exit on a 5m bar move ≥ 0.7% |
 
 Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 21 days.
+
+The other stamp, `trend_based_gates_v3`, is the search finalist C1, kept for the explorer and not adopted.
 
 ## Open questions
 
@@ -69,6 +73,9 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
 - **Is the timing real?** Timing is 65–69% of v1's 2020–25 gross profit, measured on the years its gates were chosen
   on. Against shifted positions it stands out in 2023–25 but not in 2020–22 (17 December). On mirrored gold the
   periods swap, and the gates' contribution turns negative in 2023–25 (18 December). Mixed: no edge shown to transfer.
+- **New information:** retuning the existing gates on 2020–25 has stopped transferring: the search finalist beat
+  v1 on the tuning periods and lost to it on mirrored gold and both holdouts (19 December). The `corr` gate needs
+  XAGUSD and EURUSD data, which isn't downloaded; it is the one existing gate the search could not try.
 
 ## How the total got here
 
@@ -84,6 +91,67 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-19 · C1 stamped as v3 for the explorer
+*Author: Opus 5.5*
+
+At the user's request, so it can be inspected in the explorer next to v1. Not adopted: `current.yaml` stays v1
+(entry below). The stamp is the search finalist C1 unchanged (config hash `8bfccf086e07`), with a header and its
+file hash in `tests/test_research_configs.py`. It replaces `configs/studies/search_v3_c1.yaml`. It is v3 because
+v2 names the simplification finalist, which was never stamped.
+
+- Tuning periods: +87.97% (−10.90%), Sharpe 1.18; +381.93% (−15.32%), Sharpe 2.17; total 469.90%.
+- Code `8691421` plus the stamp, committed with this entry.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v3.yaml`
+
+## 2026-12-19 · Does the search finalist C1 hold up on the holdouts?
+*Author: Opus 5.5*
+
+Run at the user's request after the search was written up, prices through 18 December, v1 rerun on the same data.
+
+| Holdout | v1 | C1 |
+|---|---|---|
+| 2019 | −5.58% (−22.06%), Sharpe −0.28 | −6.57% (−21.61%), Sharpe −0.29 |
+| 2026 | +149.68% (−18.27%), Sharpe 1.68 | +127.63% (−26.57%), Sharpe 1.46 |
+
+- C1 is worse than v1 on both, as on mirrored gold. In 2026 its drawdown passes the 20% cap: −26.57% from 24
+  August, still open on 18 December. It leads in January to March and loses more in April, September, October
+  and December. 2019 is within $10.
+- Decision: C1 is rejected and `current.yaml` stays v1. The holdouts have now judged C1 and shouldn't be used to
+  pick among the search's other settings. The next step should bring new information, not more tuning.
+- [Report, "The holdouts"](reports/research/search_v3.md). Code `8691421` plus C1's config (now the v3 stamp), committed with this entry.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v3.yaml --with-holdout 2019 2026 --format json`
+
+## 2026-12-19 · Can existing gates, recombined or retuned, beat v1?
+*Author: Opus 5.5*
+
+A search over every existing gate except `corr` (no silver or euro data): 2,832 settings attempted in four stages
+(2,831 ran; one failed validation), tuning periods only, then neighbourhood, slippage, factorial and mirrored-gold
+checks. Rules written before the first run, against the frozen v1 stamp's unrounded figures:
+higher Sharpe than v1 in both periods, drawdown within 20%, total at least v1's, positive at +$0.10/oz; plus a
+plateau, a top-10% rank on each period alone, positive at +$0.20/oz and no losing year.
+
+| | 2020–22 | 2023–25 | Total | Mirrored gold |
+|---|---|---|---:|---|
+| v1 | +38.58% (−17.13%), Sharpe 0.60 | +354.78% (−14.97%), Sharpe 2.13 | 393.36% | +32.97% / −35.74% |
+| C1 | +87.97% (−10.90%), Sharpe 1.18 | +381.93% (−15.32%), Sharpe 2.17 | 469.90% | +19.53% / −45.97% |
+
+- C1 is v1 with `nochop` EMA 40 (from 20), `sep_k` 0.2 (from 0.07), shock exit 1% (from 0.7%) and sizing EMA fast
+  30 (from 40). Picked after the results: of the 378 settings meeting all four conditions with no losing year, the
+  highest summed Sharpe that adds no gate (3.347). Adding `rolling_max_exit` scores slightly higher (3.381) and was
+  passed over for its extra gate. It is ahead of v1 in all six years, its median neighbour still beats v1, and it makes +51.41% and
+  +343.29% at +$0.20/oz. The gain is timing ($919 against $433 in 2020–22), not exposure or costs.
+- It fails the per-period guard (81st and 87th percentiles), as does every Stage C setting: the periods' Sharpe
+  rankings correlate at −0.53. On mirrored gold it is worse than v1 in both periods, and so is each of its changes
+  except the sizing one. Of 482 settings that beat v1 on gold, 11 also beat it on the mirror; the rankings correlate at −0.35.
+- v1 sits on a narrow ridge: its `nochop` is near the best setting for 2023–25 and near the worst for 2020–22.
+- Decision: no finalist qualifies, `current.yaml` stays v1. C1 is kept as a study config (its holdouts, run
+  afterwards, are in the entry above). Further tuning of these gates on these years looks unlikely to help; new
+  information would.
+- [Report](reports/research/search_v3.md), config `configs/research/trend_based_gates_v3.yaml` (stamped later as v3). Search on `4a98f33`, CLI
+  checks on `8691421`; the search harness is temporary and given in the report.
+- Rerun: `quantlab-rnd timing --config src/quantlab/configs/research/trend_based_gates_v3.yaml --mirror --format json`
+  (the search scripts and other commands are in the report)
 
 ## 2026-12-19 · Can a slower crossover replace the 5m crossover and its gates?
 *Author: Opus 5.5*

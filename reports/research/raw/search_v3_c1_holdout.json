@@ -1,0 +1,78 @@
+{
+  "baseline": null,
+  "config_path": "src/quantlab/configs/studies/search_v3_c1.yaml",
+  "dd_cap_percent": 20.0,
+  "initial_capital": 1000.0,
+  "kind": "run",
+  "mode": "three_block",
+  "periods": [
+    {
+      "maxdd_percent": -10.896068830986817,
+      "period": "2020-2022",
+      "pnl_percent": 87.97335277268607,
+      "scored": true,
+      "sharpe": 1.1813929043323175,
+      "sharpe_ci_hi": 2.019278092851011,
+      "sharpe_ci_lo": 0.19405754613874046
+    },
+    {
+      "maxdd_percent": -15.32318349032864,
+      "period": "2023-2025",
+      "pnl_percent": 381.93107606647783,
+      "scored": true,
+      "sharpe": 2.1657429617067034,
+      "sharpe_ci_hi": 2.9848013391941026,
+      "sharpe_ci_lo": 1.2421871722988906
+    },
+    {
+      "maxdd_percent": -21.605183952225225,
+      "period": "2019",
+      "pnl_percent": -6.565702633112036,
+      "scored": false,
+      "sharpe": -0.29099873708720647,
+      "sharpe_ci_hi": 1.0686143509780726,
+      "sharpe_ci_lo": -1.9344933567793896
+    },
+    {
+      "maxdd_percent": -26.56865613794236,
+      "period": "2026",
+      "pnl_percent": 127.63025403913653,
+      "scored": false,
+      "sharpe": 1.4595696388791117,
+      "sharpe_ci_hi": 3.0690598352498433,
+      "sharpe_ci_lo": -0.8327486020468727
+    },
+    {
+      "maxdd_percent": -15.32318349032864,
+      "period": "TOTAL",
+      "pnl_percent": 469.90442883916387,
+      "scored": true,
+      "sharpe": 1.6735679330195103,
+      "sharpe_ci_hi": null,
+      "sharpe_ci_lo": null
+    }
+  ],
+  "run": {
+    "calendar_rates_sha256": "c924ae522e3c",
+    "commit": "8691421",
+    "config_sha256": "8bfccf086e07",
+    "data_end": "2026-12-18T22:00:00+00:00",
+    "data_sha256": "7dabb37bc860",
+    "dirty": true
+  },
+  "score": {
+    "avg_sharpe": 1.6735679330195103,
+    "maxdd_violation": 0.0,
+    "ok": true,
+    "sum_pnl": 469.90442883916387,
+    "worst_maxdd": -15.32318349032864
+  },
+  "score_exclude": [
+    "2019",
+    "2026"
+  ],
+  "with_holdout": [
+    "2019",
+    "2026"
+  ]
+}

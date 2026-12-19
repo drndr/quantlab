@@ -1,0 +1,78 @@
+{
+  "baseline": null,
+  "config_path": "src/quantlab/configs/research/trend_based_gates_v1.yaml",
+  "dd_cap_percent": 20.0,
+  "initial_capital": 1000.0,
+  "kind": "run",
+  "mode": "three_block",
+  "periods": [
+    {
+      "maxdd_percent": -17.12566588991119,
+      "period": "2020-2022",
+      "pnl_percent": 38.58141067256122,
+      "scored": true,
+      "sharpe": 0.5970463189210267,
+      "sharpe_ci_hi": 1.484626460389811,
+      "sharpe_ci_lo": -0.4074166533514063
+    },
+    {
+      "maxdd_percent": -14.973165594098091,
+      "period": "2023-2025",
+      "pnl_percent": 354.77955654042364,
+      "scored": true,
+      "sharpe": 2.127941668506176,
+      "sharpe_ci_hi": 2.9312964844607436,
+      "sharpe_ci_lo": 1.2101447501142288
+    },
+    {
+      "maxdd_percent": -22.05764173120205,
+      "period": "2019",
+      "pnl_percent": -5.5801498008070105,
+      "scored": false,
+      "sharpe": -0.28347409497435966,
+      "sharpe_ci_hi": 1.4291225576920155,
+      "sharpe_ci_lo": -2.191370449226541
+    },
+    {
+      "maxdd_percent": -18.270813746419535,
+      "period": "2026",
+      "pnl_percent": 149.67859468635857,
+      "scored": false,
+      "sharpe": 1.6805595531532638,
+      "sharpe_ci_hi": 3.1630309863834762,
+      "sharpe_ci_lo": -0.3304277841485866
+    },
+    {
+      "maxdd_percent": -17.12566588991119,
+      "period": "TOTAL",
+      "pnl_percent": 393.36096721298486,
+      "scored": true,
+      "sharpe": 1.3624939937136014,
+      "sharpe_ci_hi": null,
+      "sharpe_ci_lo": null
+    }
+  ],
+  "run": {
+    "calendar_rates_sha256": "c924ae522e3c",
+    "commit": "8691421",
+    "config_sha256": "fa59ab3aa307",
+    "data_end": "2026-12-18T22:00:00+00:00",
+    "data_sha256": "7dabb37bc860",
+    "dirty": true
+  },
+  "score": {
+    "avg_sharpe": 1.3624939937136014,
+    "maxdd_violation": 0.0,
+    "ok": true,
+    "sum_pnl": 393.36096721298486,
+    "worst_maxdd": -17.12566588991119
+  },
+  "score_exclude": [
+    "2019",
+    "2026"
+  ],
+  "with_holdout": [
+    "2019",
+    "2026"
+  ]
+}

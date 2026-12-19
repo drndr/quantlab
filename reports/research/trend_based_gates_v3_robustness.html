@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>trend_based_gates_v3 · Robustness report · Quantlab</title>
+  <style>#heatmap { font-size:12px }
+#heatmap :is(td,th):not(:first-child) { text-align:center; padding:9px 6px }
+#heatmap td:not(:first-child,:last-child) {
+  border:2px solid var(--surface);
+  border-radius:6px;
+  background:#24272e;
+  --alpha:clamp(.06, .06 + var(--magnitude) * .016, .42);
+}
+#heatmap td.gain:not(:last-child) { background:rgb(37 174 124 / var(--alpha)); color:#9af3d0 }
+#heatmap td.loss:not(:last-child) { background:rgb(220 75 76 / var(--alpha)); color:#ffb5af }
+#heatmap .missing { color:var(--muted) }
+#heatmap td:last-child { font-weight:600 }
+.card p.note { margin:0; padding:12px 22px; font-size:12px }
+.checks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-block:1px solid var(--line) }
+.checks dl { padding:12px 22px }
+.checks dl + dl { border-left:1px solid var(--line) }
+.checks div { display:flex; gap:8px; align-items:baseline; justify-content:space-between; padding:5px 0 }
+.checks dd { font-size:15px; letter-spacing:0; white-space:nowrap }
+.checks div:first-child dd { color:var(--gold) }
+.charts.shifts { border-block:1px solid var(--line); gap:1px; background:var(--line) }
+.shifts .chart { background:var(--surface) }
+.shifts svg { display:block; width:100%; margin-top:14px; fill:#79a9dc }
+.shifts .chart:has(.badge) svg { fill:var(--holdout) }
+.shifts rect:hover { fill:#c4defa }
+.shifts .actual,.shifts b { color:var(--gold); font-weight:600 }
+.shifts .heading.note { font-size:12px; margin-bottom:12px }
+@media (max-width:1060px) {
+  .checks { grid-template-columns:1fr }
+  .checks dl + dl { border:0; border-top:1px solid var(--line) }
+}
+@media (max-width:640px) {
+  .checks dl,.card p.note { padding:10px 14px }
+  .checks dd { font-size:14px }
+  header .brand { flex-wrap:wrap; height:auto; padding-block:12px }
+}
+:root {
+  color-scheme:dark;
+  --surface:#191b20;
+  --line:#303238;
+  --muted:#a5abb8;
+  --gold:#efbd67;
+  --holdout:#c1aeff;
+  font:14px/1.45 "Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  background:#101114;
+  color:#f3f4f6;
+}
+* { box-sizing:border-box }
+body,h1,h2,h3,dl,dd { margin:0 }
+.wrap { width:min(1136px,92%); margin:auto }
+header { background:#15161a; border-bottom:1px solid var(--line) }
+.brand,.heading,.instrument { display:flex; align-items:center; gap:10px }
+.brand { height:60px }
+.brand svg { width:29px; fill:var(--gold) }
+.brand strong { font-size:20px; letter-spacing:-.7px }
+.kind { margin-left:6px; border-left:1px solid #404249; padding-left:16px; color:#bec2cb; font-weight:500 }
+.instrument { margin-left:auto; font-size:13px; font-weight:600 }
+.instrument b { color:#b8bdc6; background:#23262c; border-radius:5px; padding:2px 7px; font-size:12px }
+main { padding:22px 0 32px; display:grid; grid-template-columns:minmax(0,1fr); gap:18px }
+h1 { font-size:26px; letter-spacing:-.8px; overflow-wrap:anywhere; font-weight:600 }
+h2,h3 { font-size:17px; letter-spacing:-.3px; font-weight:600 }
+.heading { justify-content:space-between; flex-wrap:wrap }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; min-width:0 }
+.summary { display:grid; grid-template-columns:repeat(4,1fr); padding:18px 0 }
+.summary div { padding:0 22px }
+.summary div + div { border-left:1px solid var(--line) }
+dt,.note,.costs-label,.costs-detail { color:var(--muted); font-size:13px }
+dd { font-size:26px; font-weight:600; letter-spacing:-.65px }
+.gain { color:#64d7ac }
+.loss { color:#ff8984 }
+.legend,.badge,.holdout td:first-child,.curve.holdout { color:var(--holdout) }
+.legend::before,.badge::before,.holdout td:first-child::before {
+  content:""; display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:2px;
+  background:repeating-linear-gradient(135deg,#ffffff45 0 2px,transparent 2px 6px) #8a71cc;
+}
+.badge { font-size:12px; font-weight:500; margin-left:8px; letter-spacing:0 }
+.table-heading { padding:14px 22px }
+.scroll { overflow:auto; border-radius:0 0 14px 14px }
+table { width:100%; border-spacing:0; font-size:13px; white-space:nowrap }
+th,td { padding:10px 9px; text-align:right; border-top:1px solid var(--line) }
+th { background:#202229; font-size:12px; color:#bdc2cd; font-weight:500 }
+th:first-child,td:first-child { position:sticky; left:0; text-align:left; padding-left:22px }
+td:first-child { font-weight:600; background:var(--surface) }
+th:last-child,td:last-child { padding-right:22px }
+tr:hover td { background:#23262c }
+button,summary { cursor:pointer; font:inherit; color:inherit }
+button { padding:0; border:0; background:none }
+th button::after { content:"↕"; margin-left:4px; color:#878e9d }
+th[aria-sort=ascending] button::after { content:"↑" }
+th[aria-sort=descending] button::after { content:"↓" }
+th[aria-sort] button,th[aria-sort] button::after,button:hover,summary:hover { color:var(--gold) }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+.charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+.chart { padding:16px 21px }
+.chart .note b { font-size:15px; color:#f3f4f6; font-weight:600; margin-left:4px }
+.canvas { display:flex; height:235px; align-items:stretch }
+.curve svg { fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round }
+.empty { margin:auto; color:var(--muted) }
+summary { padding:14px 22px; font-weight:600 }
+summary::marker { color:var(--muted) }
+.costs { padding:0 22px 14px }
+.costs-title { display:none }
+.costs-row { display:grid; grid-template-columns:130px 190px 1fr; gap:10px; padding:6px 0; font-size:13px }
+@media (max-width:900px) {
+  .charts { grid-template-columns:1fr }
+}
+@media (max-width:640px) {
+  main { gap:14px; padding-top:16px }
+  .brand { height:54px; gap:6px }
+  .brand strong { font-size:17px }
+  .kind { padding-left:9px; font-size:12px }
+  .instrument { font-size:11px; gap:5px }
+  h1 { font-size:22px }
+  h2,h3 { font-size:15px }
+  .summary { grid-template-columns:1fr 1fr; row-gap:14px; padding:14px 0 }
+  .summary div { padding:0 14px }
+  .summary div:nth-child(odd) { border:none }
+  dd { font-size:22px }
+  .chart,.table-heading,summary { padding:13px 14px }
+  .heading { gap:5px }
+  .note,dt,.badge { font-size:12px }
+  th:first-child,td:first-child { padding-left:14px; border-right:1px solid var(--line) }
+  .canvas { height:215px }
+  .curve { margin:24px 4px 28px 44px }
+  .date,.grid { font-size:10px }
+  .costs { padding:0 14px 12px }
+  .costs-row { grid-template-columns:1fr auto; gap:3px }
+  .costs-detail { grid-column:1/-1 }
+}
+</style>
+</head>
+<body>
+  <header><div class="wrap brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23V13l6-4v14zm10 0V6l6-4v21zm10 0V11l6-4v16zM4 26h16l5 4H9z"/></svg>
+    <strong>Quantlab</strong><span class="kind">Robustness report</span><span class="instrument">XAUUSD <b>5m</b></span>
+  </div></header>
+  <main class="wrap">
+    <h1>trend_based_gates_v3</h1>
+    <section class="card">
+      <div class="heading table-heading"><h2>Yearly breakdown</h2><span class="note">Each year starts independently</span></div>
+      <div class="scroll">
+      <table id="perf-table">
+        <thead><tr><th data-sort="text">Period</th><th data-sort="num">PnL</th><th data-sort="num">Buy &amp; hold</th><th data-sort="num">vs B&amp;H</th><th data-sort="num">Max DD</th><th data-sort="num">Sharpe</th><th data-sort="text">Sharpe CI</th><th data-sort="num">Win Rate</th><th data-sort="num">Avg Win</th><th data-sort="num">Avg Loss</th><th data-sort="num">Exposure%</th><th data-sort="num"># Trades</th></tr></thead>
+        <tbody><tr class="holdout"><td>2019</td>
+          <td class="loss">-6.57%</td><td>18.39%</td>
+          <td class="loss">-24.96 pp</td>
+          <td class="loss">-21.61%</td>
+          <td>-0.29</td><td>-1.93 / 1.07</td>
+          <td>32.24%</td><td>1.21%</td><td>-0.63%</td>
+          <td>23.04%</td><td>152</td></tr><tr><td>2020</td>
+          <td class="gain">64.78%</td><td>24.81%</td>
+          <td class="gain">+39.96 pp</td>
+          <td class="loss">-9.34%</td>
+          <td>2.00</td><td>0.66 / 3.13</td>
+          <td>35.19%</td><td>2.03%</td><td>-0.60%</td>
+          <td>27.57%</td><td>162</td></tr><tr><td>2021</td>
+          <td class="gain">6.06%</td><td>-4.15%</td>
+          <td class="gain">+10.21 pp</td>
+          <td class="loss">-16.77%</td>
+          <td>0.32</td><td>-1.64 / 2.13</td>
+          <td>35.26%</td><td>1.69%</td><td>-0.84%</td>
+          <td>24.53%</td><td>156</td></tr><tr><td>2022</td>
+          <td class="gain">14.61%</td><td>-0.43%</td>
+          <td class="gain">+15.05 pp</td>
+          <td class="loss">-13.53%</td>
+          <td>0.72</td><td>-1.28 / 2.32</td>
+          <td>31.69%</td><td>1.84%</td><td>-0.69%</td>
+          <td>21.89%</td><td>142</td></tr><tr><td>2023</td>
+          <td class="gain">50.77%</td><td>12.72%</td>
+          <td class="gain">+38.05 pp</td>
+          <td class="loss">-15.32%</td>
+          <td>1.55</td><td>-0.35 / 2.98</td>
+          <td>34.64%</td><td>2.18%</td><td>-0.72%</td>
+          <td>24.13%</td><td>153</td></tr><tr><td>2024</td>
+          <td class="gain">75.74%</td><td>27.11%</td>
+          <td class="gain">+48.63 pp</td>
+          <td class="loss">-16.58%</td>
+          <td>1.96</td><td>0.39 / 3.35</td>
+          <td>38.65%</td><td>2.24%</td><td>-0.80%</td>
+          <td>27.91%</td><td>163</td></tr><tr><td>2025</td>
+          <td class="gain">255.55%</td><td>64.52%</td>
+          <td class="gain">+191.03 pp</td>
+          <td class="loss">-11.00%</td>
+          <td>3.22</td><td>1.76 / 4.46</td>
+          <td>37.87%</td><td>3.42%</td><td>-0.80%</td>
+          <td>33.09%</td><td>169</td></tr><tr class="holdout"><td>2026</td>
+          <td class="gain">127.63%</td><td>-15.62%</td>
+          <td class="gain">+143.25 pp</td>
+          <td class="loss">-26.57%</td>
+          <td>1.46</td><td>-0.83 / 3.07</td>
+          <td>32.80%</td><td>6.05%</td><td>-1.76%</td>
+          <td>19.67%</td><td>125</td></tr></tbody>
+      </table>
+    </div>
+    </section>
+    <section class="card">
+      <div class="heading table-heading"><h2>Monthly breakdown</h2><span class="note"><span class="legend">Holdouts</span> excluded from summaries</span></div>
+      <div class="scroll">
+      <table id="heatmap">
+        <thead><tr><th>Year</th><th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th><th>Total</th></tr></thead>
+        <tbody><tr class="holdout"><td>2019</td><td class="gain" style="--magnitude:2.636">2.64%</td><td class="gain" style="--magnitude:1.584">1.58%</td><td class="gain" style="--magnitude:2.014">2.01%</td><td class="gain" style="--magnitude:0.132">0.13%</td><td class="loss" style="--magnitude:3.011">-3.01%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="loss" style="--magnitude:2.676">-2.68%</td><td class="gain" style="--magnitude:4.096">4.10%</td><td class="loss" style="--magnitude:4.897">-4.90%</td><td class="loss" style="--magnitude:5.575">-5.58%</td><td class="loss" style="--magnitude:3.575">-3.58%</td><td class="gain" style="--magnitude:2.707">2.71%</td><td class="loss">-6.57%</td></tr><tr><td>2020</td><td class="gain" style="--magnitude:10.495">10.49%</td><td class="gain" style="--magnitude:12.785">12.78%</td><td class="gain" style="--magnitude:7.628">7.63%</td><td class="gain" style="--magnitude:12.543">12.54%</td><td class="gain" style="--magnitude:6.563">6.56%</td><td class="loss" style="--magnitude:0.041">-0.04%</td><td class="gain" style="--magnitude:7.957">7.96%</td><td class="gain" style="--magnitude:10.257">10.26%</td><td class="loss" style="--magnitude:3.403">-3.40%</td><td class="gain" style="--magnitude:0.247">0.25%</td><td class="gain" style="--magnitude:2.544">2.54%</td><td class="loss" style="--magnitude:2.797">-2.80%</td><td class="gain">64.78%</td></tr><tr><td>2021</td><td class="gain" style="--magnitude:4.769">4.77%</td><td class="loss" style="--magnitude:2.152">-2.15%</td><td class="loss" style="--magnitude:11.147">-11.15%</td><td class="gain" style="--magnitude:9.297">9.30%</td><td class="gain" style="--magnitude:13.708">13.71%</td><td class="gain" style="--magnitude:0.014">0.01%</td><td class="loss" style="--magnitude:6.521">-6.52%</td><td class="gain" style="--magnitude:0.100">0.10%</td><td class="loss" style="--magnitude:0.807">-0.81%</td><td class="gain" style="--magnitude:0.369">0.37%</td><td class="loss" style="--magnitude:4.032">-4.03%</td><td class="gain" style="--magnitude:2.461">2.46%</td><td class="gain">6.06%</td></tr><tr><td>2022</td><td class="loss" style="--magnitude:4.221">-4.22%</td><td class="gain" style="--magnitude:11.811">11.81%</td><td class="gain" style="--magnitude:10.934">10.93%</td><td class="gain" style="--magnitude:0.869">0.87%</td><td class="loss" style="--magnitude:3.948">-3.95%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="gain" style="--magnitude:3.644">3.64%</td><td class="loss" style="--magnitude:0.716">-0.72%</td><td class="loss" style="--magnitude:7.086">-7.09%</td><td class="gain" style="--magnitude:5.656">5.66%</td><td class="loss" style="--magnitude:2.759">-2.76%</td><td class="gain" style="--magnitude:0.430">0.43%</td><td class="gain">14.61%</td></tr><tr><td>2023</td><td class="loss" style="--magnitude:1.535">-1.53%</td><td class="loss" style="--magnitude:1.740">-1.74%</td><td class="gain" style="--magnitude:20.593">20.59%</td><td class="loss" style="--magnitude:2.756">-2.76%</td><td class="gain" style="--magnitude:1.781">1.78%</td><td class="loss" style="--magnitude:0.013">-0.01%</td><td class="loss" style="--magnitude:8.319">-8.32%</td><td class="gain" style="--magnitude:4.105">4.11%</td><td class="loss" style="--magnitude:6.754">-6.75%</td><td class="gain" style="--magnitude:18.389">18.39%</td><td class="gain" style="--magnitude:9.042">9.04%</td><td class="gain" style="--magnitude:17.979">17.98%</td><td class="gain">50.77%</td></tr><tr><td>2024</td><td class="loss" style="--magnitude:3.746">-3.75%</td><td class="loss" style="--magnitude:8.027">-8.03%</td><td class="gain" style="--magnitude:21.362">21.36%</td><td class="gain" style="--magnitude:1.728">1.73%</td><td class="gain" style="--magnitude:19.043">19.04%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="gain" style="--magnitude:23.700">23.70%</td><td class="loss" style="--magnitude:7.728">-7.73%</td><td class="gain" style="--magnitude:11.063">11.06%</td><td class="gain" style="--magnitude:9.139">9.14%</td><td class="gain" style="--magnitude:11.645">11.64%</td><td class="loss" style="--magnitude:2.441">-2.44%</td><td class="gain">75.74%</td></tr><tr><td>2025</td><td class="gain" style="--magnitude:26.999">27.00%</td><td class="gain" style="--magnitude:7.006">7.01%</td><td class="gain" style="--magnitude:16.566">16.57%</td><td class="gain" style="--magnitude:49.766">49.77%</td><td class="gain" style="--magnitude:24.720">24.72%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="loss" style="--magnitude:4.254">-4.25%</td><td class="loss" style="--magnitude:8.528">-8.53%</td><td class="gain" style="--magnitude:51.545">51.55%</td><td class="gain" style="--magnitude:69.819">69.82%</td><td class="gain" style="--magnitude:7.319">7.32%</td><td class="gain" style="--magnitude:14.596">14.60%</td><td class="gain">255.55%</td></tr><tr class="holdout"><td>2026</td><td class="gain" style="--magnitude:142.106">142.11%</td><td class="gain" style="--magnitude:3.264">3.26%</td><td class="gain" style="--magnitude:11.387">11.39%</td><td class="loss" style="--magnitude:19.517">-19.52%</td><td class="loss" style="--magnitude:1.889">-1.89%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="gain" style="--magnitude:1.283">1.28%</td><td class="gain" style="--magnitude:51.501">51.50%</td><td class="loss" style="--magnitude:10.827">-10.83%</td><td class="loss" style="--magnitude:26.748">-26.75%</td><td class="gain" style="--magnitude:13.031">13.03%</td><td class="loss" style="--magnitude:35.962">-35.96%</td><td class="gain">127.63%</td></tr></tbody>
+      </table>
+    </div>
+      <p class="note">Each month shows the change in equity from the same yearly run, as a percentage of that year’s starting balance. A dash means no data. Last close 18 Dec 2026, 22:00 UTC.</p>
+    </section>
+    <section class="card">
+      <div class="heading table-heading"><h2>Profit concentration</h2><span class="note">Tuning years only</span></div>
+      <div class="checks">
+      <dl>
+        <div><dt>Sum of annual returns</dt><dd>467.51%</dd></div>
+        <div><dt>Without best year · 2025</dt><dd>211.96%</dd></div>
+        <div><dt>Without best month · Oct 2025</dt><dd>397.69%</dd></div>
+      </dl>
+      <dl>
+        <div><dt>Net P&amp;L</dt><dd>$4,675.13</dd></div>
+        <div><dt>Without best 5 trades</dt><dd>$3,445.69</dd></div>
+        <div><dt>Without best 5 days</dt><dd>$3,521.16</dd></div>
+      </dl>
+      <dl>
+        <div><dt>Best year’s share of profit</dt><dd>54.66%</dd></div>
+        <div><dt>Profitable months</dt><dd>44 / 72</dd></div>
+        <div><dt>Longest losing streak</dt><dd>14 trades</dd></div>
+      </dl>
+    </div>
+    <p class="note">Each check subtracts the selected contribution separately, without replaying trades. Losing streaks reset each year.</p>
+    </section>
+    <section class="card">
+      <div class="heading table-heading"><h2>Position shifts</h2><span class="note">Continuous periods · Seed 42</span></div>
+      <div class="charts shifts"><div class="chart">
+      <div class="heading"><h3>2020-2022</h3><span>Beat <b>97.0%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2020-2022">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$1,661.09 to -$1,542.89 · 1 shifts</title></rect><rect x="10" y="103.00" width="9" height="1.00" rx="1"><title>-$1,542.89 to -$1,424.68 · 5 shifts</title></rect><rect x="20" y="102.43" width="9" height="1.57" rx="1"><title>-$1,424.68 to -$1,306.48 · 17 shifts</title></rect><rect x="30" y="102.24" width="9" height="1.76" rx="1"><title>-$1,306.48 to -$1,188.27 · 19 shifts</title></rect><rect x="40" y="99.19" width="9" height="4.81" rx="1"><title>-$1,188.27 to -$1,070.07 · 52 shifts</title></rect><rect x="50" y="96.42" width="9" height="7.58" rx="1"><title>-$1,070.07 to -$951.86 · 82 shifts</title></rect><rect x="60" y="88.47" width="9" height="15.53" rx="1"><title>-$951.86 to -$833.65 · 168 shifts</title></rect><rect x="70" y="79.14" width="9" height="24.86" rx="1"><title>-$833.65 to -$715.45 · 269 shifts</title></rect><rect x="80" y="69.43" width="9" height="34.57" rx="1"><title>-$715.45 to -$597.24 · 374 shifts</title></rect><rect x="90" y="51.69" width="9" height="52.31" rx="1"><title>-$597.24 to -$479.04 · 566 shifts</title></rect><rect x="100" y="36.62" width="9" height="67.38" rx="1"><title>-$479.04 to -$360.83 · 729 shifts</title></rect><rect x="110" y="32.00" width="9" height="72.00" rx="1"><title>-$360.83 to -$242.63 · 779 shifts</title></rect><rect x="120" y="11.95" width="9" height="92.05" rx="1"><title>-$242.63 to -$124.42 · 996 shifts</title></rect><rect x="130" y="4.00" width="9" height="100.00" rx="1"><title>-$124.42 to -$6.21 · 1,082 shifts</title></rect><rect x="140" y="11.30" width="9" height="92.70" rx="1"><title>-$6.21 to $111.99 · 1,003 shifts</title></rect><rect x="150" y="17.86" width="9" height="86.14" rx="1"><title>$111.99 to $230.20 · 932 shifts</title></rect><rect x="160" y="28.03" width="9" height="75.97" rx="1"><title>$230.20 to $348.40 · 822 shifts</title></rect><rect x="170" y="42.45" width="9" height="61.55" rx="1"><title>$348.40 to $466.61 · 666 shifts</title></rect><rect x="180" y="57.79" width="9" height="46.21" rx="1"><title>$466.61 to $584.81 · 500 shifts</title></rect><rect x="190" y="73.78" width="9" height="30.22" rx="1"><title>$584.81 to $703.02 · 327 shifts</title></rect><rect x="200" y="84.50" width="9" height="19.50" rx="1"><title>$703.02 to $821.23 · 211 shifts</title></rect><rect x="210" y="90.97" width="9" height="13.03" rx="1"><title>$821.23 to $939.43 · 141 shifts</title></rect><rect x="220" y="98.27" width="9" height="5.73" rx="1"><title>$939.43 to $1,057.64 · 62 shifts</title></rect><rect x="230" y="99.47" width="9" height="4.53" rx="1"><title>$1,057.64 to $1,175.84 · 49 shifts</title></rect><rect x="240" y="101.97" width="9" height="2.03" rx="1"><title>$1,175.84 to $1,294.05 · 22 shifts</title></rect><rect x="250" y="102.43" width="9" height="1.57" rx="1"><title>$1,294.05 to $1,412.25 · 17 shifts</title></rect><rect x="260" y="103.00" width="9" height="1.00" rx="1"><title>$1,412.25 to $1,530.46 · 10 shifts</title></rect><rect x="270" y="103.00" width="9" height="1.00" rx="1"><title>$1,530.46 to $1,648.67 · 6 shifts</title></rect><rect x="280" y="103.00" width="9" height="1.00" rx="1"><title>$1,648.67 to $1,766.87 · 10 shifts</title></rect><rect x="290" y="103.00" width="9" height="1.00" rx="1"><title>$1,766.87 to $1,885.08 · 9 shifts</title></rect><rect x="300" y="103.00" width="9" height="1.00" rx="1"><title>$1,885.08 to $2,003.28 · 5 shifts</title></rect><rect x="310" y="103.00" width="9" height="1.00" rx="1"><title>$2,003.28 to $2,121.49 · 8 shifts</title></rect><rect x="320" y="103.00" width="9" height="1.00" rx="1"><title>$2,121.49 to $2,239.69 · 7 shifts</title></rect><rect x="330" y="103.00" width="9" height="1.00" rx="1"><title>$2,239.69 to $2,357.90 · 6 shifts</title></rect><rect x="340" y="103.00" width="9" height="1.00" rx="1"><title>$2,357.90 to $2,476.11 · 6 shifts</title></rect><rect x="350" y="103.00" width="9" height="1.00" rx="1"><title>$2,476.11 to $2,594.31 · 5 shifts</title></rect><rect x="360" y="103.00" width="9" height="1.00" rx="1"><title>$2,594.31 to $2,712.52 · 7 shifts</title></rect><rect x="370" y="103.00" width="9" height="1.00" rx="1"><title>$2,712.52 to $2,830.72 · 5 shifts</title></rect><rect x="380" y="103.00" width="9" height="1.00" rx="1"><title>$2,830.72 to $2,948.93 · 2 shifts</title></rect><rect x="390" y="103.00" width="9" height="1.00" rx="1"><title>$2,948.93 to $3,067.13 · 1 shifts</title></rect><rect x="400" y="103.00" width="9" height="1.00" rx="1"><title>$3,067.13 to $3,185.34 · 6 shifts</title></rect><rect x="410" y="103.00" width="9" height="1.00" rx="1"><title>$3,185.34 to $3,303.55 · 4 shifts</title></rect><rect x="420" y="103.00" width="9" height="1.00" rx="1"><title>$3,303.55 to $3,421.75 · 5 shifts</title></rect><rect x="430" y="103.00" width="9" height="1.00" rx="1"><title>$3,421.75 to $3,539.96 · 1 shifts</title></rect><rect x="440" y="103.00" width="9" height="1.00" rx="1"><title>$3,539.96 to $3,658.16 · 3 shifts</title></rect><rect x="450" y="103.00" width="9" height="1.00" rx="1"><title>$3,658.16 to $3,776.37 · 2 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$3,894.57 to $4,012.78 · 1 shifts</title></rect><path d="M216.35 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$1,661.09</span><span>$4,012.78</span></div>
+      <div class="heading"><span class="actual">Actual $896.30</span>
+        <span class="note">Middle 90% &nbsp; -$759.99 to $755.25</span></div>
+    </div><div class="chart">
+      <div class="heading"><h3>2023-2025</h3><span>Beat <b>99.4%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2023-2025">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$2,542.21 to -$2,312.79 · 2 shifts</title></rect><rect x="10" y="102.99" width="9" height="1.01" rx="1"><title>-$2,312.79 to -$2,083.38 · 13 shifts</title></rect><rect x="20" y="102.52" width="9" height="1.48" rx="1"><title>-$2,083.38 to -$1,853.96 · 19 shifts</title></rect><rect x="30" y="100.66" width="9" height="3.34" rx="1"><title>-$1,853.96 to -$1,624.55 · 43 shifts</title></rect><rect x="40" y="92.72" width="9" height="11.28" rx="1"><title>-$1,624.55 to -$1,395.13 · 145 shifts</title></rect><rect x="50" y="83.39" width="9" height="20.61" rx="1"><title>-$1,395.13 to -$1,165.72 · 265 shifts</title></rect><rect x="60" y="69.32" width="9" height="34.68" rx="1"><title>-$1,165.72 to -$936.30 · 446 shifts</title></rect><rect x="70" y="48.79" width="9" height="55.21" rx="1"><title>-$936.30 to -$706.89 · 710 shifts</title></rect><rect x="80" y="27.02" width="9" height="76.98" rx="1"><title>-$706.89 to -$477.47 · 990 shifts</title></rect><rect x="90" y="9.83" width="9" height="94.17" rx="1"><title>-$477.47 to -$248.06 · 1,211 shifts</title></rect><rect x="100" y="4.00" width="9" height="100.00" rx="1"><title>-$248.06 to -$18.64 · 1,286 shifts</title></rect><rect x="110" y="6.57" width="9" height="97.43" rx="1"><title>-$18.64 to $210.77 · 1,253 shifts</title></rect><rect x="120" y="19.63" width="9" height="84.37" rx="1"><title>$210.77 to $440.19 · 1,085 shifts</title></rect><rect x="130" y="35.10" width="9" height="68.90" rx="1"><title>$440.19 to $669.60 · 886 shifts</title></rect><rect x="140" y="54.16" width="9" height="49.84" rx="1"><title>$669.60 to $899.02 · 641 shifts</title></rect><rect x="150" y="72.90" width="9" height="31.10" rx="1"><title>$899.02 to $1,128.43 · 400 shifts</title></rect><rect x="160" y="83.63" width="9" height="20.37" rx="1"><title>$1,128.43 to $1,357.85 · 262 shifts</title></rect><rect x="170" y="93.04" width="9" height="10.96" rx="1"><title>$1,357.85 to $1,587.26 · 141 shifts</title></rect><rect x="180" y="98.01" width="9" height="5.99" rx="1"><title>$1,587.26 to $1,816.68 · 77 shifts</title></rect><rect x="190" y="102.29" width="9" height="1.71" rx="1"><title>$1,816.68 to $2,046.09 · 22 shifts</title></rect><rect x="200" y="102.44" width="9" height="1.56" rx="1"><title>$2,046.09 to $2,275.51 · 20 shifts</title></rect><rect x="210" y="102.99" width="9" height="1.01" rx="1"><title>$2,275.51 to $2,504.92 · 13 shifts</title></rect><rect x="220" y="103.00" width="9" height="1.00" rx="1"><title>$2,504.92 to $2,734.34 · 10 shifts</title></rect><rect x="230" y="103.00" width="9" height="1.00" rx="1"><title>$2,734.34 to $2,963.75 · 3 shifts</title></rect><rect x="240" y="103.00" width="9" height="1.00" rx="1"><title>$2,963.75 to $3,193.17 · 7 shifts</title></rect><rect x="250" y="103.00" width="9" height="1.00" rx="1"><title>$3,193.17 to $3,422.58 · 4 shifts</title></rect><rect x="260" y="103.00" width="9" height="1.00" rx="1"><title>$3,422.58 to $3,652.00 · 4 shifts</title></rect><rect x="270" y="103.00" width="9" height="1.00" rx="1"><title>$3,652.00 to $3,881.41 · 9 shifts</title></rect><rect x="280" y="103.00" width="9" height="1.00" rx="1"><title>$3,881.41 to $4,110.83 · 3 shifts</title></rect><rect x="290" y="103.00" width="9" height="1.00" rx="1"><title>$4,110.83 to $4,340.24 · 2 shifts</title></rect><rect x="300" y="103.00" width="9" height="1.00" rx="1"><title>$4,340.24 to $4,569.66 · 4 shifts</title></rect><rect x="310" y="103.00" width="9" height="1.00" rx="1"><title>$4,569.66 to $4,799.07 · 2 shifts</title></rect><rect x="330" y="103.00" width="9" height="1.00" rx="1"><title>$5,028.49 to $5,257.90 · 1 shifts</title></rect><rect x="360" y="103.00" width="9" height="1.00" rx="1"><title>$5,716.73 to $5,946.15 · 1 shifts</title></rect><rect x="370" y="103.00" width="9" height="1.00" rx="1"><title>$5,946.15 to $6,175.56 · 2 shifts</title></rect><rect x="390" y="103.00" width="9" height="1.00" rx="1"><title>$6,404.98 to $6,634.39 · 1 shifts</title></rect><rect x="400" y="103.00" width="9" height="1.00" rx="1"><title>$6,634.39 to $6,863.80 · 3 shifts</title></rect><rect x="410" y="103.00" width="9" height="1.00" rx="1"><title>$6,863.80 to $7,093.22 · 2 shifts</title></rect><rect x="420" y="103.00" width="9" height="1.00" rx="1"><title>$7,093.22 to $7,322.63 · 2 shifts</title></rect><rect x="430" y="103.00" width="9" height="1.00" rx="1"><title>$7,322.63 to $7,552.05 · 1 shifts</title></rect><rect x="440" y="103.00" width="9" height="1.00" rx="1"><title>$7,552.05 to $7,781.46 · 1 shifts</title></rect><rect x="450" y="103.00" width="9" height="1.00" rx="1"><title>$7,781.46 to $8,010.88 · 2 shifts</title></rect><rect x="460" y="103.00" width="9" height="1.00" rx="1"><title>$8,010.88 to $8,240.29 · 1 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$8,240.29 to $8,469.71 · 5 shifts</title></rect><path d="M228.84 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$2,542.21</span><span>$8,469.71</span></div>
+      <div class="heading"><span class="actual">Actual $2,707.66</span>
+        <span class="note">Middle 90% &nbsp; -$1,157.33 to $1,209.46</span></div>
+    </div><div class="chart">
+      <div class="heading"><h3>2019<span class="badge">Holdout</span></h3><span>Beat <b>23.2%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2019">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$607.55 to -$557.66 · 1 shifts</title></rect><rect x="20" y="103.00" width="9" height="1.00" rx="1"><title>-$507.76 to -$457.87 · 8 shifts</title></rect><rect x="30" y="102.42" width="9" height="1.58" rx="1"><title>-$457.87 to -$407.97 · 22 shifts</title></rect><rect x="40" y="100.92" width="9" height="3.08" rx="1"><title>-$407.97 to -$358.08 · 43 shifts</title></rect><rect x="50" y="97.84" width="9" height="6.16" rx="1"><title>-$358.08 to -$308.18 · 86 shifts</title></rect><rect x="60" y="92.03" width="9" height="11.97" rx="1"><title>-$308.18 to -$258.28 · 167 shifts</title></rect><rect x="70" y="80.27" width="9" height="23.73" rx="1"><title>-$258.28 to -$208.39 · 331 shifts</title></rect><rect x="80" y="60.13" width="9" height="43.87" rx="1"><title>-$208.39 to -$158.49 · 612 shifts</title></rect><rect x="90" y="40.06" width="9" height="63.94" rx="1"><title>-$158.49 to -$108.60 · 892 shifts</title></rect><rect x="100" y="14.47" width="9" height="89.53" rx="1"><title>-$108.60 to -$58.70 · 1,249 shifts</title></rect><rect x="110" y="5.22" width="9" height="98.78" rx="1"><title>-$58.70 to -$8.80 · 1,378 shifts</title></rect><rect x="120" y="4.00" width="9" height="100.00" rx="1"><title>-$8.80 to $41.09 · 1,395 shifts</title></rect><rect x="130" y="13.39" width="9" height="90.61" rx="1"><title>$41.09 to $90.99 · 1,264 shifts</title></rect><rect x="140" y="35.11" width="9" height="68.89" rx="1"><title>$90.99 to $140.88 · 961 shifts</title></rect><rect x="150" y="56.33" width="9" height="47.67" rx="1"><title>$140.88 to $190.78 · 665 shifts</title></rect><rect x="160" y="73.10" width="9" height="30.90" rx="1"><title>$190.78 to $240.67 · 431 shifts</title></rect><rect x="170" y="84.43" width="9" height="19.57" rx="1"><title>$240.67 to $290.57 · 273 shifts</title></rect><rect x="180" y="94.25" width="9" height="9.75" rx="1"><title>$290.57 to $340.47 · 136 shifts</title></rect><rect x="190" y="100.92" width="9" height="3.08" rx="1"><title>$340.47 to $390.36 · 43 shifts</title></rect><rect x="200" y="103.00" width="9" height="1.00" rx="1"><title>$390.36 to $440.26 · 12 shifts</title></rect><rect x="210" y="103.00" width="9" height="1.00" rx="1"><title>$440.26 to $490.15 · 1 shifts</title></rect><rect x="220" y="103.00" width="9" height="1.00" rx="1"><title>$490.15 to $540.05 · 4 shifts</title></rect><rect x="230" y="103.00" width="9" height="1.00" rx="1"><title>$540.05 to $589.95 · 1 shifts</title></rect><rect x="240" y="103.00" width="9" height="1.00" rx="1"><title>$589.95 to $639.84 · 1 shifts</title></rect><rect x="260" y="103.00" width="9" height="1.00" rx="1"><title>$689.74 to $739.63 · 1 shifts</title></rect><rect x="290" y="103.00" width="9" height="1.00" rx="1"><title>$839.43 to $889.32 · 3 shifts</title></rect><rect x="310" y="103.00" width="9" height="1.00" rx="1"><title>$939.22 to $989.11 · 2 shifts</title></rect><rect x="320" y="103.00" width="9" height="1.00" rx="1"><title>$989.11 to $1,039.01 · 1 shifts</title></rect><rect x="350" y="103.00" width="9" height="1.00" rx="1"><title>$1,138.80 to $1,188.70 · 2 shifts</title></rect><rect x="380" y="103.00" width="9" height="1.00" rx="1"><title>$1,288.49 to $1,338.38 · 1 shifts</title></rect><rect x="410" y="103.00" width="9" height="1.00" rx="1"><title>$1,438.18 to $1,488.07 · 2 shifts</title></rect><rect x="420" y="103.00" width="9" height="1.00" rx="1"><title>$1,488.07 to $1,537.97 · 2 shifts</title></rect><rect x="430" y="103.00" width="9" height="1.00" rx="1"><title>$1,537.97 to $1,587.86 · 3 shifts</title></rect><rect x="450" y="103.00" width="9" height="1.00" rx="1"><title>$1,637.76 to $1,687.65 · 1 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$1,737.55 to $1,787.45 · 6 shifts</title></rect><path d="M101.20 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$607.55</span><span>$1,787.45</span></div>
+      <div class="heading"><span class="actual">Actual -$102.63</span>
+        <span class="note">Middle 90% &nbsp; -$230.39 to $239.98</span></div>
+    </div><div class="chart">
+      <div class="heading"><h3>2026<span class="badge">Holdout</span></h3><span>Beat <b>94.2%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2026">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$3,757.95 to -$3,444.01 · 10 shifts</title></rect><rect x="10" y="102.93" width="9" height="1.07" rx="1"><title>-$3,444.01 to -$3,130.07 · 13 shifts</title></rect><rect x="20" y="101.52" width="9" height="2.48" rx="1"><title>-$3,130.07 to -$2,816.13 · 30 shifts</title></rect><rect x="30" y="99.95" width="9" height="4.05" rx="1"><title>-$2,816.13 to -$2,502.20 · 49 shifts</title></rect><rect x="40" y="94.99" width="9" height="9.01" rx="1"><title>-$2,502.20 to -$2,188.26 · 109 shifts</title></rect><rect x="50" y="87.22" width="9" height="16.78" rx="1"><title>-$2,188.26 to -$1,874.32 · 203 shifts</title></rect><rect x="60" y="76.48" width="9" height="27.52" rx="1"><title>-$1,874.32 to -$1,560.38 · 333 shifts</title></rect><rect x="70" y="60.45" width="9" height="43.55" rx="1"><title>-$1,560.38 to -$1,246.44 · 527 shifts</title></rect><rect x="80" y="47.88" width="9" height="56.12" rx="1"><title>-$1,246.44 to -$932.51 · 679 shifts</title></rect><rect x="90" y="33.59" width="9" height="70.41" rx="1"><title>-$932.51 to -$618.57 · 852 shifts</title></rect><rect x="100" y="12.10" width="9" height="91.90" rx="1"><title>-$618.57 to -$304.63 · 1,112 shifts</title></rect><rect x="110" y="5.16" width="9" height="98.84" rx="1"><title>-$304.63 to $9.31 · 1,196 shifts</title></rect><rect x="120" y="4.00" width="9" height="100.00" rx="1"><title>$9.31 to $323.25 · 1,210 shifts</title></rect><rect x="130" y="14.99" width="9" height="89.01" rx="1"><title>$323.25 to $637.19 · 1,077 shifts</title></rect><rect x="140" y="35.32" width="9" height="68.68" rx="1"><title>$637.19 to $951.12 · 831 shifts</title></rect><rect x="150" y="49.70" width="9" height="54.30" rx="1"><title>$951.12 to $1,265.06 · 657 shifts</title></rect><rect x="160" y="68.13" width="9" height="35.87" rx="1"><title>$1,265.06 to $1,579.00 · 434 shifts</title></rect><rect x="170" y="81.69" width="9" height="22.31" rx="1"><title>$1,579.00 to $1,892.94 · 270 shifts</title></rect><rect x="180" y="88.88" width="9" height="15.12" rx="1"><title>$1,892.94 to $2,206.88 · 183 shifts</title></rect><rect x="190" y="96.89" width="9" height="7.11" rx="1"><title>$2,206.88 to $2,520.82 · 86 shifts</title></rect><rect x="200" y="99.37" width="9" height="4.63" rx="1"><title>$2,520.82 to $2,834.75 · 56 shifts</title></rect><rect x="210" y="101.69" width="9" height="2.31" rx="1"><title>$2,834.75 to $3,148.69 · 28 shifts</title></rect><rect x="220" y="102.93" width="9" height="1.07" rx="1"><title>$3,148.69 to $3,462.63 · 13 shifts</title></rect><rect x="240" y="103.00" width="9" height="1.00" rx="1"><title>$3,776.57 to $4,090.51 · 2 shifts</title></rect><rect x="250" y="103.00" width="9" height="1.00" rx="1"><title>$4,090.51 to $4,404.45 · 2 shifts</title></rect><rect x="260" y="103.00" width="9" height="1.00" rx="1"><title>$4,404.45 to $4,718.38 · 3 shifts</title></rect><rect x="270" y="103.00" width="9" height="1.00" rx="1"><title>$4,718.38 to $5,032.32 · 1 shifts</title></rect><rect x="280" y="103.00" width="9" height="1.00" rx="1"><title>$5,032.32 to $5,346.26 · 2 shifts</title></rect><rect x="290" y="103.00" width="9" height="1.00" rx="1"><title>$5,346.26 to $5,660.20 · 1 shifts</title></rect><rect x="300" y="103.00" width="9" height="1.00" rx="1"><title>$5,660.20 to $5,974.14 · 3 shifts</title></rect><rect x="310" y="103.00" width="9" height="1.00" rx="1"><title>$5,974.14 to $6,288.08 · 1 shifts</title></rect><rect x="320" y="103.00" width="9" height="1.00" rx="1"><title>$6,288.08 to $6,602.01 · 1 shifts</title></rect><rect x="330" y="103.00" width="9" height="1.00" rx="1"><title>$6,602.01 to $6,915.95 · 1 shifts</title></rect><rect x="340" y="103.00" width="9" height="1.00" rx="1"><title>$6,915.95 to $7,229.89 · 1 shifts</title></rect><rect x="350" y="103.00" width="9" height="1.00" rx="1"><title>$7,229.89 to $7,543.83 · 6 shifts</title></rect><rect x="370" y="103.00" width="9" height="1.00" rx="1"><title>$7,857.77 to $8,171.71 · 1 shifts</title></rect><rect x="390" y="103.00" width="9" height="1.00" rx="1"><title>$8,485.64 to $8,799.58 · 1 shifts</title></rect><rect x="400" y="103.00" width="9" height="1.00" rx="1"><title>$8,799.58 to $9,113.52 · 3 shifts</title></rect><rect x="420" y="103.00" width="9" height="1.00" rx="1"><title>$9,427.46 to $9,741.40 · 2 shifts</title></rect><rect x="440" y="103.00" width="9" height="1.00" rx="1"><title>$10,055.34 to $10,369.27 · 3 shifts</title></rect><rect x="450" y="103.00" width="9" height="1.00" rx="1"><title>$10,369.27 to $10,683.21 · 3 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$10,997.15 to $11,311.09 · 5 shifts</title></rect><path d="M172.83 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$3,757.95</span><span>$11,311.09</span></div>
+      <div class="heading"><span class="actual">Actual $1,667.74</span>
+        <span class="note">Middle 90% &nbsp; -$1,789.02 to $1,764.99</span></div>
+    </div></div>
+      <p class="note">Each of 10,000 trials shifts the position sequence within each year, keeping average exposure fixed.
+      The gold line marks actual gross timing P&amp;L. The percentage shows how often shifted positions earned less.</p>
+    </section>
+  </main>
+  <script>// Sort only the table rows. The period charts keep their original order.
+for (const th of document.querySelectorAll("th[data-sort]")) {
+  const table = th.closest("table");
+  const button = document.createElement("button");
+  button.textContent = th.textContent;
+  th.replaceChildren(button);
+  button.onclick = () => {
+    const asc = th.getAttribute("aria-sort") === "descending";
+    table.querySelector("th[aria-sort]")?.removeAttribute("aria-sort");
+    th.setAttribute("aria-sort", asc ? "ascending" : "descending");
+    const body = table.tBodies[0];
+    const cell = row => row.cells[th.cellIndex].textContent;
+    const number = row => parseFloat(row.cells[th.cellIndex].dataset.value ?? cell(row).replaceAll(",", ""));
+    const rows = Array.from(body.rows).sort((a, b) => {
+      if (th.dataset.sort === "text") return cell(a).localeCompare(cell(b)) * (asc ? 1 : -1);
+      const x = number(a), y = number(b);
+      if (isNaN(x) || isNaN(y)) return Number(isNaN(x)) - Number(isNaN(y));
+      return asc ? x - y : y - x;
+    });
+    body.append(...rows);
+  };
+}
+</script>
+</body>
+</html>

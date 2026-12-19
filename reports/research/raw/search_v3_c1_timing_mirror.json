@@ -1,0 +1,543 @@
+{
+  "config_path": "src/quantlab/configs/studies/search_v3_c1.yaml",
+  "kind": "timing",
+  "periods": {
+    "2020-2022": {
+      "timing_between_years": {
+        "MA crossover": 11.30211950565904,
+        "gated 1 oz": 9.857153713193611,
+        "strategy": 19.59382385298761
+      },
+      "windows": {
+        "2020": {
+          "MA crossover": {
+            "avg_units": 0.445420926079559,
+            "commission": 28.980000000000004,
+            "end_equity": 790.0991560907271,
+            "exposure_percent": 44.5420926079559,
+            "exposure_pnl": -134.75607263533445,
+            "gross_pnl": -138.83291497583065,
+            "net_pnl": -209.9008439092357,
+            "price_change": -302.53646549885025,
+            "spread": 33.120000000000005,
+            "start_equity": 1000.0,
+            "swap": 8.967928933405057,
+            "timing_pnl": -4.076842340496157,
+            "trades": 414
+          },
+          "gated 1 oz": {
+            "avg_units": 0.16010236652277232,
+            "commission": 9.450000000000001,
+            "end_equity": 922.8199826146324,
+            "exposure_percent": 16.010236652277232,
+            "exposure_pnl": -48.436804085800986,
+            "gross_pnl": -52.92296495392203,
+            "net_pnl": -77.18001738535534,
+            "price_change": -302.53646549885025,
+            "spread": 10.8,
+            "start_equity": 1000.0,
+            "swap": 4.007052431433305,
+            "timing_pnl": -4.486160868121036,
+            "trades": 135
+          },
+          "passive": {
+            "avg_units": 0.3202047330455446,
+            "commission": 0.0,
+            "end_equity": 896.7539078229577,
+            "exposure_percent": 100.0,
+            "exposure_pnl": -96.87360817160196,
+            "gross_pnl": -96.87360817160194,
+            "net_pnl": -103.22207682207426,
+            "price_change": -302.53646549885025,
+            "spread": 0.0,
+            "start_equity": 999.9759846450216,
+            "swap": 6.348468650472311,
+            "timing_pnl": -1.6794147489276892e-14,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.32020473304554464,
+            "commission": 18.900000000000002,
+            "end_equity": 845.6399652292943,
+            "exposure_percent": 16.010236652277232,
+            "exposure_pnl": -96.87360817160197,
+            "gross_pnl": -105.84592990784407,
+            "net_pnl": -154.36003477071068,
+            "price_change": -302.53646549885025,
+            "spread": 21.6,
+            "start_equity": 1000.0,
+            "swap": 8.01410486286661,
+            "timing_pnl": -8.972321736242073,
+            "trades": 135
+          }
+        },
+        "2021": {
+          "MA crossover": {
+            "avg_units": 0.48752786478173765,
+            "commission": 26.880000000000003,
+            "end_equity": 698.7934847449808,
+            "exposure_percent": 48.75278647817377,
+            "exposure_pnl": 22.370192941642966,
+            "gross_pnl": -26.27586529455587,
+            "net_pnl": -91.3056713457113,
+            "price_change": 45.88495254862596,
+            "spread": 30.720000000000002,
+            "start_equity": 790.0991560907271,
+            "swap": 7.429806051155438,
+            "timing_pnl": -48.64605823619882,
+            "trades": 384
+          },
+          "gated 1 oz": {
+            "avg_units": 0.19372724964022686,
+            "commission": 9.450000000000001,
+            "end_equity": 994.313687849399,
+            "exposure_percent": 19.372724964022687,
+            "exposure_pnl": 8.889165657117625,
+            "gross_pnl": 95.44460522809528,
+            "net_pnl": 71.49370523477893,
+            "price_change": 45.88495254862596,
+            "spread": 10.8,
+            "start_equity": 922.8199826146324,
+            "swap": 3.700899993316352,
+            "timing_pnl": 86.55543957097761,
+            "trades": 135
+          },
+          "passive": {
+            "avg_units": 0.3874544992804538,
+            "commission": 0.0,
+            "end_equity": 1011.7931520278097,
+            "exposure_percent": 100.0,
+            "exposure_pnl": 17.778331314235253,
+            "gross_pnl": 17.778331314235235,
+            "net_pnl": 11.82221111525844,
+            "price_change": 45.88495254862596,
+            "spread": 0.0,
+            "start_equity": 999.9709409125539,
+            "swap": 5.9561201989767945,
+            "timing_pnl": -2.547126540165865e-15,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.3874544992804537,
+            "commission": 18.900000000000002,
+            "end_equity": 988.6273756988512,
+            "exposure_percent": 19.372724964022687,
+            "exposure_pnl": 17.77833131423525,
+            "gross_pnl": 190.88921045619057,
+            "net_pnl": 142.98741046955786,
+            "price_change": 45.88495254862596,
+            "spread": 21.6,
+            "start_equity": 845.6399652292943,
+            "swap": 7.401799986632704,
+            "timing_pnl": 173.11087914195522,
+            "trades": 135
+          }
+        },
+        "2022": {
+          "MA crossover": {
+            "avg_units": 0.5115590639977445,
+            "commission": 26.88,
+            "end_equity": 644.9989984333295,
+            "exposure_percent": 51.15590639977445,
+            "exposure_pnl": 2.0023514839717946,
+            "gross_pnl": 23.47852647544093,
+            "net_pnl": -53.79448631161606,
+            "price_change": 3.9142136751986527,
+            "spread": 30.72,
+            "start_equity": 698.7934847449808,
+            "swap": 19.673012787056997,
+            "timing_pnl": 21.476174991469158,
+            "trades": 384
+          },
+          "gated 1 oz": {
+            "avg_units": 0.22235692134197912,
+            "commission": 9.66,
+            "end_equity": 1093.003358772266,
+            "exposure_percent": 22.23569213419791,
+            "exposure_pnl": 0.8703525022918458,
+            "gross_pnl": 129.29194379375008,
+            "net_pnl": 98.68967092287961,
+            "price_change": 3.9142136751986527,
+            "spread": 11.04,
+            "start_equity": 994.313687849399,
+            "swap": 9.902272870870455,
+            "timing_pnl": 128.42159129145824,
+            "trades": 138
+          },
+          "passive": {
+            "avg_units": 0.443346489991542,
+            "commission": 0.0,
+            "end_equity": 985.4282206152005,
+            "exposure_percent": 100.0,
+            "exposure_pnl": 1.7353528939762164,
+            "gross_pnl": 1.7353528939762057,
+            "net_pnl": -14.538528398034778,
+            "price_change": 3.9142136751986527,
+            "spread": 0.0,
+            "start_equity": 999.9667490132506,
+            "swap": 16.273881292010984,
+            "timing_pnl": 4.3456501455081983e-16,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.44334648999154214,
+            "commission": 19.25,
+            "end_equity": 1195.2787919704895,
+            "exposure_percent": 22.23569213419791,
+            "exposure_pnl": 1.7353528939762168,
+            "gross_pnl": 267.7059620133955,
+            "net_pnl": 206.65141627165457,
+            "price_change": 3.9142136751986527,
+            "spread": 22.0,
+            "start_equity": 988.6273756988512,
+            "swap": 19.80454574174091,
+            "timing_pnl": 265.9706091194193,
+            "trades": 138
+          }
+        },
+        "total": {
+          "MA crossover": {
+            "avg_units": 0.4814708713926785,
+            "commission": 82.74000000000001,
+            "end_equity": 644.9989984333295,
+            "exposure_percent": 48.14708713926785,
+            "exposure_pnl": -121.68564771537876,
+            "gross_pnl": -141.63025379494553,
+            "net_pnl": -355.00100156656305,
+            "price_change": -252.73729927502563,
+            "spread": 94.56,
+            "start_equity": 1000.0,
+            "swap": 36.07074777161749,
+            "timing_pnl": -19.94460607956678,
+            "trades": 1182
+          },
+          "gated 1 oz": {
+            "avg_units": 0.19203512809073192,
+            "commission": 28.560000000000002,
+            "end_equity": 1093.003358772266,
+            "exposure_percent": 19.203512809073192,
+            "exposure_pnl": -48.534439639585194,
+            "gross_pnl": 171.81358406792327,
+            "net_pnl": 93.00335877230319,
+            "price_change": -252.73729927502563,
+            "spread": 32.64,
+            "start_equity": 1000.0,
+            "swap": 17.61022529562011,
+            "timing_pnl": 220.34802370750845,
+            "trades": 408
+          },
+          "passive": {
+            "avg_units": 0.3836147181064645,
+            "commission": 0.0,
+            "end_equity": 875.4334226140488,
+            "exposure_percent": 100.0,
+            "exposure_pnl": -96.95374781637813,
+            "gross_pnl": -96.95374781637813,
+            "net_pnl": -124.53780628206735,
+            "price_change": -252.73729927502563,
+            "spread": 0.0,
+            "start_equity": 999.9712288961421,
+            "swap": 27.584058465689232,
+            "timing_pnl": 2.8059476883671234e-14,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.3836147181064644,
+            "commission": 57.05000000000001,
+            "end_equity": 1195.2787919704895,
+            "exposure_percent": 19.203512809073192,
+            "exposure_pnl": -96.9537478163781,
+            "gross_pnl": 352.7492425617419,
+            "net_pnl": 195.2787919705017,
+            "price_change": -252.73729927502563,
+            "spread": 65.20000000000002,
+            "start_equity": 1000.0,
+            "swap": 35.22045059124022,
+            "timing_pnl": 449.70299037812003,
+            "trades": 408
+          }
+        }
+      }
+    },
+    "2023-2025": {
+      "timing_between_years": {
+        "MA crossover": 9.54069812550938,
+        "gated 1 oz": 10.46156746502919,
+        "strategy": 21.20281848757054
+      },
+      "windows": {
+        "2023": {
+          "MA crossover": {
+            "avg_units": 0.48451302378255945,
+            "commission": 26.215,
+            "end_equity": 710.8051961614569,
+            "exposure_percent": 48.451302378255946,
+            "exposure_pnl": -100.96468829271836,
+            "gross_pnl": -171.72397880949097,
+            "net_pnl": -289.19480383850936,
+            "price_change": -208.38384798099764,
+            "spread": 29.96,
+            "start_equity": 1000.0,
+            "swap": 61.29582502901839,
+            "timing_pnl": -70.75929051677265,
+            "trades": 375
+          },
+          "gated 1 oz": {
+            "avg_units": 0.19941959229898074,
+            "commission": 8.855,
+            "end_equity": 985.2803236056924,
+            "exposure_percent": 19.941959229898075,
+            "exposure_pnl": -41.55582200606333,
+            "gross_pnl": 31.668956444720823,
+            "net_pnl": -14.719676394296478,
+            "price_change": -208.38384798099764,
+            "spread": 10.120000000000001,
+            "start_equity": 1000.0,
+            "swap": 27.4136328390173,
+            "timing_pnl": 73.22477845078416,
+            "trades": 127
+          },
+          "passive": {
+            "avg_units": 0.39883918459796147,
+            "commission": 0.0,
+            "end_equity": 874.6280165301918,
+            "exposure_percent": 100.0,
+            "exposure_pnl": -83.11164401212666,
+            "gross_pnl": -83.11164401212665,
+            "net_pnl": -125.3420705309602,
+            "price_change": -208.38384798099764,
+            "spread": 0.0,
+            "start_equity": 999.9700870611551,
+            "swap": 42.230426518833546,
+            "timing_pnl": 0.0,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.39883918459796147,
+            "commission": 17.71,
+            "end_equity": 970.5606472114116,
+            "exposure_percent": 19.941959229898075,
+            "exposure_pnl": -83.11164401212666,
+            "gross_pnl": 63.33791288944165,
+            "net_pnl": -29.439352788592956,
+            "price_change": -208.38384798099764,
+            "spread": 20.240000000000002,
+            "start_equity": 1000.0,
+            "swap": 54.8272656780346,
+            "timing_pnl": 146.44955690156831,
+            "trades": 127
+          }
+        },
+        "2024": {
+          "MA crossover": {
+            "avg_units": 0.4391864368687933,
+            "commission": 26.705000000000002,
+            "end_equity": 500.9270240561196,
+            "exposure_percent": 43.91864368687933,
+            "exposure_pnl": -152.18655459202682,
+            "gross_pnl": -108.14317276269915,
+            "net_pnl": -209.87817210531273,
+            "price_change": -346.51924972239635,
+            "spread": 30.520000000000003,
+            "start_equity": 710.8051961614569,
+            "swap": 44.50999934261359,
+            "timing_pnl": 44.04338182932772,
+            "trades": 382
+          },
+          "gated 1 oz": {
+            "avg_units": 0.15344205188712373,
+            "commission": 8.224999999999998,
+            "end_equity": 891.4913416255476,
+            "exposure_percent": 15.344205188712372,
+            "exposure_pnl": -53.170624695791126,
+            "gross_pnl": -56.381884236361216,
+            "net_pnl": -93.78898198013403,
+            "price_change": -346.51924972239635,
+            "spread": 9.399999999999999,
+            "start_equity": 985.2803236056924,
+            "swap": 19.78209774377281,
+            "timing_pnl": -3.211259540570069,
+            "trades": 118
+          },
+          "passive": {
+            "avg_units": 0.30688410377424746,
+            "commission": 0.0,
+            "end_equity": 865.9940221504866,
+            "exposure_percent": 100.0,
+            "exposure_pnl": -106.34124939158225,
+            "gross_pnl": -106.34124939158222,
+            "net_pnl": -133.98296154173045,
+            "price_change": -346.51924972239635,
+            "spread": 0.0,
+            "start_equity": 999.9769836922169,
+            "swap": 27.641712150148223,
+            "timing_pnl": 0.0,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.30688410377424746,
+            "commission": 16.449999999999996,
+            "end_equity": 782.9826832511491,
+            "exposure_percent": 15.344205188712372,
+            "exposure_pnl": -106.34124939158225,
+            "gross_pnl": -112.76376847272243,
+            "net_pnl": -187.57796396026805,
+            "price_change": -346.51924972239635,
+            "spread": 18.799999999999997,
+            "start_equity": 970.5606472114116,
+            "swap": 39.56419548754562,
+            "timing_pnl": -6.422519081140138,
+            "trades": 118
+          }
+        },
+        "2025": {
+          "MA crossover": {
+            "avg_units": 0.4181169435590782,
+            "commission": 24.955000000000002,
+            "end_equity": 376.11742809577527,
+            "exposure_percent": 41.81169435590782,
+            "exposure_pnl": -208.8038517111627,
+            "gross_pnl": -49.74467518312819,
+            "net_pnl": -124.80959596035271,
+            "price_change": -499.39103145113177,
+            "spread": 28.520000000000003,
+            "start_equity": 500.9270240561196,
+            "swap": 21.589920777224528,
+            "timing_pnl": 159.05917652803453,
+            "trades": 357
+          },
+          "gated 1 oz": {
+            "avg_units": 0.12677347474120668,
+            "commission": 6.4750000000000005,
+            "end_equity": 771.0918140649948,
+            "exposure_percent": 12.677347474120667,
+            "exposure_pnl": -63.3095363116552,
+            "gross_pnl": -99.58623002801541,
+            "net_pnl": -120.39952756054421,
+            "price_change": -499.39103145113177,
+            "spread": 7.4,
+            "start_equity": 891.4913416255476,
+            "swap": 6.938297532528812,
+            "timing_pnl": -36.27669371636018,
+            "trades": 93
+          },
+          "passive": {
+            "avg_units": 0.2516571235156404,
+            "commission": 0.0,
+            "end_equity": 860.8019256005826,
+            "exposure_percent": 100.0,
+            "exposure_pnl": -125.67531048450053,
+            "gross_pnl": -125.67531048450051,
+            "net_pnl": -139.1792001151495,
+            "price_change": -499.39103145113177,
+            "spread": 0.0,
+            "start_equity": 999.9811257157363,
+            "swap": 13.503889630649002,
+            "timing_pnl": 0.0,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.2516571235156404,
+            "commission": 12.88,
+            "end_equity": 540.3118384158421,
+            "exposure_percent": 12.677347474120667,
+            "exposure_pnl": -125.67531048450053,
+            "gross_pnl": -201.1942497702537,
+            "net_pnl": -242.6708448353113,
+            "price_change": -499.39103145113177,
+            "spread": 14.72,
+            "start_equity": 782.9826832511491,
+            "swap": 13.876595065057623,
+            "timing_pnl": -75.51893928575318,
+            "trades": 93
+          }
+        },
+        "total": {
+          "MA crossover": {
+            "avg_units": 0.4472146620976878,
+            "commission": 77.875,
+            "end_equity": 376.11742809577527,
+            "exposure_percent": 44.72146620976878,
+            "exposure_pnl": -471.4957927214172,
+            "gross_pnl": -329.6118267553183,
+            "net_pnl": -623.8825719041748,
+            "price_change": -1054.2941291545258,
+            "spread": 89.0,
+            "start_equity": 1000.0,
+            "swap": 127.3957451488565,
+            "timing_pnl": 141.88396596609897,
+            "trades": 1113
+          },
+          "gated 1 oz": {
+            "avg_units": 0.1598202492255769,
+            "commission": 23.555,
+            "end_equity": 771.0918140649948,
+            "exposure_percent": 15.982024922557688,
+            "exposure_pnl": -168.49755047853887,
+            "gross_pnl": -124.29915781965579,
+            "net_pnl": -228.9081859349747,
+            "price_change": -1054.2941291545258,
+            "spread": 26.92,
+            "start_equity": 1000.0,
+            "swap": 54.13402811531892,
+            "timing_pnl": 44.1983926588831,
+            "trades": 337
+          },
+          "passive": {
+            "avg_units": 0.3190106186453825,
+            "commission": 0.0,
+            "end_equity": 584.0150976275964,
+            "exposure_percent": 100.0,
+            "exposure_pnl": -336.33102237578004,
+            "gross_pnl": -336.3310223757799,
+            "net_pnl": -415.9609765760008,
+            "price_change": -1054.2941291545258,
+            "spread": 0.0,
+            "start_equity": 999.9760742036016,
+            "swap": 79.62995420022088,
+            "timing_pnl": 1.170501616914483e-13,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.3190106186453824,
+            "commission": 47.040000000000006,
+            "end_equity": 540.3118384158421,
+            "exposure_percent": 15.982024922557688,
+            "exposure_pnl": -336.3310223757799,
+            "gross_pnl": -250.62010535353454,
+            "net_pnl": -459.68816158417235,
+            "price_change": -1054.2941291545258,
+            "spread": 53.760000000000005,
+            "start_equity": 1000.0,
+            "swap": 108.26805623063784,
+            "timing_pnl": 85.71091702224554,
+            "trades": 337
+          }
+        }
+      }
+    }
+  },
+  "run": {
+    "calendar_rates_sha256": "ab886828771b",
+    "commit": "8691421",
+    "config_sha256": "8bfccf086e07",
+    "data_end": "2025-12-31T22:00:00+00:00",
+    "data_sha256": "70519237b93a",
+    "dirty": true,
+    "mirror": {
+      "2020-2022": {
+        "close": 1520.745,
+        "time": "2020-01-01T23:05:00+00:00"
+      },
+      "2023-2025": {
+        "close": 1827.7,
+        "time": "2023-01-02T23:05:00+00:00"
+      }
+    }
+  },
+  "score_exclude": [
+    "2019",
+    "2026"
+  ],
+  "with_holdout": []
+}
