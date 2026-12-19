@@ -10,14 +10,8 @@ from __future__ import annotations
 import pandas as pd
 
 from .base import StrategyBase
-
-# Import gate classes for typing and requirement inference (by class name).
 from .gates import SignalGate
 
-
-# ---------------------------------------------------------------------------
-# Strategy classes
-# ---------------------------------------------------------------------------
 
 class TrendStrategy(StrategyBase):
     """Simple trend following strategy using MA crossover.
@@ -50,6 +44,11 @@ class TrendStrategy(StrategyBase):
         context: dict | None = None,
     ) -> pd.Series:
         """Generate positions: 1.0 when fast MA > slow MA."""
+        _, positions = self._crossover(prices)
+        return positions
+
+    def _crossover(self, prices: pd.Series) -> tuple[pd.Series, pd.Series]:
+        """Return the cleaned prices and their crossover signal on the same index."""
         px = prices.dropna().astype(float)
         px.index = pd.to_datetime(px.index)
         px = px.sort_index()
@@ -61,26 +60,11 @@ class TrendStrategy(StrategyBase):
             ma_fast = px.rolling(self.fast, min_periods=self.fast).mean()
             ma_slow = px.rolling(self.slow, min_periods=self.slow).mean()
 
-        pos = (ma_fast > ma_slow).astype(float)
-        return pos
+        return px, (ma_fast > ma_slow).astype(float)
 
 
-class TrendStrategyWithGates(StrategyBase):
-    """Trend strategy built from a composable gate pipeline.
-
-    Design
-    ------
-    - Base signal: MA crossover (fast/slow, EMA or SMA) on the main price series.
-    - Gates: a list of `SignalGate` objects applied sequentially.
-
-    Configuration
-    -------------
-    Two config shapes are supported:
-
-    1) New: `pipeline: [...]` list (order is explicit)
-    2) Legacy: flat blocks (htf_confirm/ema_sep/nochop/...) which are translated
-       into the canonical order.
-    """
+class TrendStrategyWithGates(TrendStrategy):
+    """Apply the configured gates to the crossover signal in pipeline order."""
 
     def __init__(
         self,
@@ -91,19 +75,13 @@ class TrendStrategyWithGates(StrategyBase):
         gates: list[SignalGate] | None = None,
         requirements: dict[str, str] | None = None,
     ):
-        self.fast = int(fast)
-        self.slow = int(slow)
-        self.ma_kind = str(ma_kind).strip().lower()
-        if self.ma_kind not in {"sma", "ema"}:
-            raise ValueError("ma_kind must be one of: sma, ema")
+        super().__init__(int(fast), int(slow), ma_kind=ma_kind)
         self.gates = list(gates or [])
         self._requirements = dict(requirements or {})
 
     @property
     def name(self) -> str:
-        gate_names = [g.name for g in self.gates]
-        k = "SMA" if self.ma_kind == "sma" else "EMA"
-        return f"Trend({k} {self.fast}/{self.slow}) + [{', '.join(gate_names)}]"
+        return f"{super().name} + [{', '.join(g.name for g in self.gates)}]"
 
     @property
     def data_requirements(self) -> dict[str, str]:
@@ -115,19 +93,7 @@ class TrendStrategyWithGates(StrategyBase):
         *,
         context: dict | None = None,
     ) -> pd.Series:
-        px = prices.dropna().astype(float)
-        px.index = pd.to_datetime(px.index)
-        px = px.sort_index()
-
-        if self.ma_kind == "ema":
-            ma_fast = px.ewm(span=self.fast, adjust=False, min_periods=self.fast).mean()
-            ma_slow = px.ewm(span=self.slow, adjust=False, min_periods=self.slow).mean()
-        else:
-            ma_fast = px.rolling(self.fast, min_periods=self.fast).mean()
-            ma_slow = px.rolling(self.slow, min_periods=self.slow).mean()
-
-        pos = (ma_fast > ma_slow).astype(float)
-
+        px, pos = self._crossover(prices)
         for gate in self.gates:
             pos = gate(pos, px, context)
 

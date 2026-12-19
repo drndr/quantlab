@@ -16,7 +16,7 @@ import quantlab.rnd as rnd
 from quantlab.baselines import BASELINES, baseline_strategy, run_baseline
 from quantlab.engine.trades import extract_trade_log
 from quantlab.pipeline import PreparedPeriod, backtest_config, data_spec
-from quantlab.strategies import BuyAndHoldStrategy, MeanReversionStrategy, TrendStrategy
+from quantlab.strategies import BuyAndHoldStrategy, MeanReversionStrategy, TrendStrategy, TrendStrategyWithGates
 
 CFG = {"costs": {"fee_per_lot": 3.5, "spread_per_lot": 4.0}}
 START = dt.date(2024, 1, 6)  # period start, after five days of warm-up
@@ -74,6 +74,32 @@ def test_ma_crossover_is_in_from_the_start_when_the_warmup_says_so() -> None:
     # Rising through the warm-up: EMA 30 is above EMA 110 before the period starts.
     df = run_baseline("ma_crossover", CFG, prepared=[_period(_rising())])["P"]
     assert (df["contract_units"].iloc[1:] == 1.0).all()
+
+
+@pytest.mark.parametrize("kind", ["sma", "ema"])
+def test_first_gate_receives_baseline_crossover_and_aligned_prices(kind: str) -> None:
+    prices = _waves().iloc[::-1].copy()
+    prices.iloc[10] = np.nan
+    expected = TrendStrategy(30, 110, ma_kind=kind).generate_positions(prices)
+
+    class DoubleSize:
+        name = "double"
+
+        def __call__(self, positions, px, context=None):
+            pd.testing.assert_series_equal(px, prices.dropna().sort_index())
+            pd.testing.assert_series_equal(positions, expected)
+            return positions * 2
+
+    gated = TrendStrategyWithGates(30, 110, ma_kind=kind, gates=[DoubleSize()])
+    pd.testing.assert_series_equal(gated.generate_positions(prices), expected * 2)
+
+
+def test_trend_strategies_keep_distinct_defaults_and_share_validation() -> None:
+    assert TrendStrategy().name == "Trend(SMA 20/100)"
+    assert TrendStrategyWithGates().name == "Trend(SMA 30/75) + []"
+    for strategy in (TrendStrategy, TrendStrategyWithGates):
+        with pytest.raises(ValueError, match="0 < fast < slow"):
+            strategy(10, 10)
 
 
 def test_baselines_are_the_documented_strategies() -> None:
