@@ -55,9 +55,13 @@ Use Python 3.12+ and run commands from the repository root.
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # PowerShell: .\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt  # Pinned versions the checks pass on
 python -m pip install -e ".[dev]"  # Use ".[dev,fast]" for Numba acceleration
 git config core.hooksPath .githooks  # Run ./check.sh before commits that touch code
 ```
+
+[requirements.txt](requirements.txt) pins every library to the versions `./check.sh` passes on, so results
+reproduce. Update it when you upgrade a dependency and the checks still pass.
 
 ### Explorer
 
