@@ -17,15 +17,13 @@
 .checks div { display:flex; gap:8px; align-items:baseline; justify-content:space-between; padding:5px 0 }
 .checks dd { font-size:15px; letter-spacing:0; white-space:nowrap }
 .checks div:first-child dd { color:var(--gold) }
-.shifts { border-block:1px solid var(--line); gap:0 }
-.shifts .chart + .chart { border-left:1px solid var(--line) }
+.charts.shifts { border-block:1px solid var(--line); gap:1px; background:var(--line) }
+.shifts .chart { background:var(--surface) }
 .shifts svg { display:block; width:100%; margin-top:14px; fill:#79a9dc }
+.shifts .chart:has(.badge) svg { fill:var(--holdout) }
 .shifts rect:hover { fill:#c4defa }
 .shifts .actual,.shifts b { color:var(--gold); font-weight:600 }
 .shifts .heading.note { font-size:12px; margin-bottom:12px }
-@media (max-width:900px) {
-  .shifts .chart + .chart { border-left:0; border-top:1px solid var(--line) }
-}
 @media (max-width:1060px) {
   .checks { grid-template-columns:1fr }
   .checks dl + dl { border:0; border-top:1px solid var(--line) }

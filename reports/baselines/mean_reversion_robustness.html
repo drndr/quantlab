@@ -23,15 +23,13 @@
 .checks div { display:flex; gap:8px; align-items:baseline; justify-content:space-between; padding:5px 0 }
 .checks dd { font-size:15px; letter-spacing:0; white-space:nowrap }
 .checks div:first-child dd { color:var(--gold) }
-.shifts { border-block:1px solid var(--line); gap:0 }
-.shifts .chart + .chart { border-left:1px solid var(--line) }
+.charts.shifts { border-block:1px solid var(--line); gap:1px; background:var(--line) }
+.shifts .chart { background:var(--surface) }
 .shifts svg { display:block; width:100%; margin-top:14px; fill:#79a9dc }
+.shifts .chart:has(.badge) svg { fill:var(--holdout) }
 .shifts rect:hover { fill:#c4defa }
 .shifts .actual,.shifts b { color:var(--gold); font-weight:600 }
 .shifts .heading.note { font-size:12px; margin-bottom:12px }
-@media (max-width:900px) {
-  .shifts .chart + .chart { border-left:0; border-top:1px solid var(--line) }
-}
 @media (max-width:1060px) {
   .checks { grid-template-columns:1fr }
   .checks dl + dl { border:0; border-top:1px solid var(--line) }
@@ -233,7 +231,7 @@ summary::marker { color:var(--muted) }
     <p class="note">Each check subtracts the selected contribution separately, without replaying trades. Losing streaks reset each year.</p>
     </section>
     <section class="card">
-      <div class="heading table-heading"><h2>Position shifts</h2><span class="note">Continuous tuning periods · Seed 42</span></div>
+      <div class="heading table-heading"><h2>Position shifts</h2><span class="note">Continuous periods · Seed 42</span></div>
       <div class="charts shifts"><div class="chart">
       <div class="heading"><h3>2020-2022</h3><span>Beat <b>61.1%</b> of shifts</span></div>
       <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2020-2022">
@@ -250,6 +248,22 @@ summary::marker { color:var(--muted) }
       <div class="heading note"><span>-$10,617.35</span><span>$1,319.88</span></div>
       <div class="heading"><span class="actual">Actual -$181.94</span>
         <span class="note">Middle 90% &nbsp; -$598.18 to $627.12</span></div>
+    </div><div class="chart">
+      <div class="heading"><h3>2019<span class="badge">Holdout</span></h3><span>Beat <b>48.6%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2019">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$2,760.56 to -$2,696.79 · 1 shifts</title></rect><rect x="10" y="103.00" width="9" height="1.00" rx="1"><title>-$2,696.79 to -$2,633.01 · 1 shifts</title></rect><rect x="20" y="103.00" width="9" height="1.00" rx="1"><title>-$2,633.01 to -$2,569.24 · 1 shifts</title></rect><rect x="220" y="103.00" width="9" height="1.00" rx="1"><title>-$1,357.51 to -$1,293.74 · 1 shifts</title></rect><rect x="300" y="103.00" width="9" height="1.00" rx="1"><title>-$847.31 to -$783.54 · 1 shifts</title></rect><rect x="380" y="103.00" width="9" height="1.00" rx="1"><title>-$337.11 to -$273.34 · 9 shifts</title></rect><rect x="390" y="102.35" width="9" height="1.65" rx="1"><title>-$273.34 to -$209.56 · 48 shifts</title></rect><rect x="400" y="93.84" width="9" height="10.16" rx="1"><title>-$209.56 to -$145.79 · 296 shifts</title></rect><rect x="410" y="61.07" width="9" height="42.93" rx="1"><title>-$145.79 to -$82.01 · 1,250 shifts</title></rect><rect x="420" y="14.68" width="9" height="89.32" rx="1"><title>-$82.01 to -$18.24 · 2,601 shifts</title></rect><rect x="430" y="4.00" width="9" height="100.00" rx="1"><title>-$18.24 to $45.54 · 2,912 shifts</title></rect><rect x="440" y="36.62" width="9" height="67.38" rx="1"><title>$45.54 to $109.31 · 1,962 shifts</title></rect><rect x="450" y="78.66" width="9" height="25.34" rx="1"><title>$109.31 to $173.09 · 738 shifts</title></rect><rect x="460" y="98.37" width="9" height="5.63" rx="1"><title>$173.09 to $236.86 · 164 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$236.86 to $300.64 · 15 shifts</title></rect><path d="M432.25 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$2,760.56</span><span>$300.64</span></div>
+      <div class="heading"><span class="actual">Actual -$3.88</span>
+        <span class="note">Middle 90% &nbsp; -$132.40 to $135.99</span></div>
+    </div><div class="chart">
+      <div class="heading"><h3>2026<span class="badge">Holdout</span></h3><span>Beat <b>1.4%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2026">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$6,385.77 to -$6,221.08 · 2 shifts</title></rect><rect x="20" y="103.00" width="9" height="1.00" rx="1"><title>-$6,056.40 to -$5,891.71 · 2 shifts</title></rect><rect x="60" y="103.00" width="9" height="1.00" rx="1"><title>-$5,397.64 to -$5,232.96 · 1 shifts</title></rect><rect x="100" y="103.00" width="9" height="1.00" rx="1"><title>-$4,738.89 to -$4,574.20 · 1 shifts</title></rect><rect x="120" y="103.00" width="9" height="1.00" rx="1"><title>-$4,409.51 to -$4,244.83 · 1 shifts</title></rect><rect x="160" y="103.00" width="9" height="1.00" rx="1"><title>-$3,750.76 to -$3,586.07 · 1 shifts</title></rect><rect x="280" y="103.00" width="9" height="1.00" rx="1"><title>-$1,774.50 to -$1,609.82 · 1 shifts</title></rect><rect x="300" y="103.00" width="9" height="1.00" rx="1"><title>-$1,445.13 to -$1,280.44 · 2 shifts</title></rect><rect x="310" y="103.00" width="9" height="1.00" rx="1"><title>-$1,280.44 to -$1,115.75 · 3 shifts</title></rect><rect x="320" y="103.00" width="9" height="1.00" rx="1"><title>-$1,115.75 to -$951.06 · 21 shifts</title></rect><rect x="330" y="101.13" width="9" height="2.87" rx="1"><title>-$951.06 to -$786.38 · 62 shifts</title></rect><rect x="340" y="96.32" width="9" height="7.68" rx="1"><title>-$786.38 to -$621.69 · 166 shifts</title></rect><rect x="350" y="82.53" width="9" height="21.47" rx="1"><title>-$621.69 to -$457.00 · 464 shifts</title></rect><rect x="360" y="54.90" width="9" height="49.10" rx="1"><title>-$457.00 to -$292.31 · 1,061 shifts</title></rect><rect x="370" y="26.12" width="9" height="77.88" rx="1"><title>-$292.31 to -$127.62 · 1,683 shifts</title></rect><rect x="380" y="4.00" width="9" height="100.00" rx="1"><title>-$127.62 to $37.06 · 2,161 shifts</title></rect><rect x="390" y="15.06" width="9" height="88.94" rx="1"><title>$37.06 to $201.75 · 1,922 shifts</title></rect><rect x="400" y="49.58" width="9" height="54.42" rx="1"><title>$201.75 to $366.44 · 1,176 shifts</title></rect><rect x="410" y="72.86" width="9" height="31.14" rx="1"><title>$366.44 to $531.13 · 673 shifts</title></rect><rect x="420" y="88.68" width="9" height="15.32" rx="1"><title>$531.13 to $695.82 · 331 shifts</title></rect><rect x="430" y="97.29" width="9" height="6.71" rx="1"><title>$695.82 to $860.51 · 145 shifts</title></rect><rect x="440" y="100.71" width="9" height="3.29" rx="1"><title>$860.51 to $1,025.19 · 71 shifts</title></rect><rect x="450" y="102.75" width="9" height="1.25" rx="1"><title>$1,025.19 to $1,189.88 · 27 shifts</title></rect><rect x="460" y="103.00" width="9" height="1.00" rx="1"><title>$1,189.88 to $1,354.57 · 16 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$1,354.57 to $1,519.26 · 7 shifts</title></rect><path d="M343.05 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$6,385.77</span><span>$1,519.26</span></div>
+      <div class="heading"><span class="actual">Actual -$736.20</span>
+        <span class="note">Middle 90% &nbsp; -$521.46 to $569.67</span></div>
     </div></div>
       <p class="note">Each of 10,000 trials shifts the position sequence within each year, keeping average exposure fixed.
       The gold line marks actual gross timing P&amp;L. The percentage shows how often shifted positions earned less.</p>
@@ -267,7 +281,7 @@ for (const th of document.querySelectorAll("th[data-sort]")) {
     th.setAttribute("aria-sort", asc ? "ascending" : "descending");
     const body = table.tBodies[0];
     const cell = row => row.cells[th.cellIndex].textContent;
-    const number = row => parseFloat(cell(row).replaceAll(",", ""));
+    const number = row => parseFloat(row.cells[th.cellIndex].dataset.value ?? cell(row).replaceAll(",", ""));
     const rows = Array.from(body.rows).sort((a, b) => {
       if (th.dataset.sort === "text") return cell(a).localeCompare(cell(b)) * (asc ? 1 : -1);
       const x = number(a), y = number(b);

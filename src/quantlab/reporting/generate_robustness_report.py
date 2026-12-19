@@ -73,8 +73,9 @@ def _concentration(stats: dict) -> str:
     <p class="note">Each check subtracts the selected contribution separately, without replaying trades. Losing streaks reset each year.</p>"""
 
 
-def _distribution(name: str, shift: dict) -> str:
-    title = f'<h3>{escape(name)}</h3>'
+def _distribution(name: str, shift: dict, holdout: bool) -> str:
+    badge = '<span class="badge">Holdout</span>' if holdout else ""
+    title = f'<h3>{escape(name)}{badge}</h3>'
     if "histogram" not in shift:
         return f'<div class="chart">{title}<p class="note">All shifts give the same timing P&amp;L.</p></div>'
     counts, edges = shift["histogram"]
@@ -97,13 +98,13 @@ def _distribution(name: str, shift: dict) -> str:
     </div>"""
 
 
-def _shifts(shifts: dict | None) -> str:
+def _shifts(shifts: dict | None, exclude: set[str]) -> str:
     if not shifts:
         return ""
-    charts = "".join(_distribution(name, row) for name, row in shifts.items())
+    charts = "".join(_distribution(name, row, name in exclude) for name, row in shifts.items())
     return f"""
     <section class="card">
-      <div class="heading table-heading"><h2>Position shifts</h2><span class="note">Continuous tuning periods · Seed 42</span></div>
+      <div class="heading table-heading"><h2>Position shifts</h2><span class="note">Continuous periods · Seed 42</span></div>
       <div class="charts shifts">{charts}</div>
       <p class="note">Each of 10,000 trials shifts the position sequence within each year, keeping average exposure fixed.
       The gold line marks actual gross timing P&amp;L. The percentage shows how often shifted positions earned less.</p>
@@ -142,7 +143,7 @@ def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_tit
     <section class="card">
       <div class="heading table-heading"><h2>Profit concentration</h2><span class="note">Tuning years only</span></div>
       {_concentration(stats)}
-    </section>{_shifts(shifts)}"""
+    </section>{_shifts(shifts, exclude)}"""
 
 
 def report_robustness(

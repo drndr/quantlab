@@ -142,7 +142,7 @@ includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
 - **Trades** shows each period’s trade statistics, return distribution and net P&L by holding duration.
   Expand a period to see its largest gains and losses, including execution costs.
 - **Robustness** breaks each independent yearly run into monthly contributions, shows profit concentration
-  and compares timing on continuous tuning periods with 10,000 within-year position shifts.
+  and compares timing in each tuning and holdout period with 10,000 within-year position shifts.
 
 ### Baselines
 

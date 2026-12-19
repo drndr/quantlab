@@ -24,6 +24,7 @@ Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 
 Not used for tuning; run only when the user asks (the explorer shows them in every report).
 Explorer refreshed 2019 and 2026 on 2026-12-19 for all five entries, including the trade ledgers.
+Position shifts refreshed for both holdouts on 2026-12-19 for the four active strategies, through 18 Dec 2026.
 The v2 simplification finalist (not adopted) was last run on 2026-12-18 with prices through 13 Dec.
 Return (max drawdown), Sharpe:
 

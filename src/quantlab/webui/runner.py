@@ -12,18 +12,18 @@ from .config import StrategyInfo, get_strategies
 from ..baselines import baseline_strategy, run_baseline
 from ..configs.schema import validate_config_dict
 from ..engine.metrics import shift_period
-from ..periods import build_periods, holdout_names, tuning_periods
+from ..periods import build_periods, holdout_names
 from ..pipeline import backtest_config, cost_lines, prepare_periods, run_config_periods
 from .. import report_periods_equity_only, report_robustness
 from ..reporting.generate_trades_report import report_periods_trades_html
 
 
 def position_shifts(cfg: dict, baseline: str | None = None) -> dict:
-    """Use the same continuous tuning blocks and random offsets as the timing CLI."""
+    """Run continuous blocks in CLI order, then holdouts so tuning offsets stay unchanged."""
     if baseline == "buy_and_hold":
         return {}
     strategy = baseline_strategy(baseline) if baseline else None
-    periods = prepare_periods(cfg, tuning_periods(cfg), strategy=strategy)
+    periods = prepare_periods(cfg, build_periods(cfg), strategy=strategy)
     frames = run_config_periods(cfg, prepared=periods, strategy=strategy)
     rng = np.random.default_rng(42)
     return {
