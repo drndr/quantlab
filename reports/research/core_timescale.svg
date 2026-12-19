@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11">
+<rect width="760" height="560" fill="#ffffff"/>
+<text x="24" y="28" font-size="14" font-weight="600" fill="#191919">EMA crossover at 1×–24× the 30/110 timescale</text>
+<text x="24" y="46" font-size="12" fill="#666666">1 oz, configured costs, 90 days of warm-up, no gates. Tuning periods only.</text>
+<line x1="24" y1="66" x2="42" y2="66" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="33" cy="66" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="48" y="70" font-size="12" fill="#191919">2020–22</text>
+<line x1="114" y1="66" x2="132" y2="66" stroke="#f47230" stroke-width="2" stroke-linecap="round"/>
+<circle cx="123" cy="66" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="138" y="70" font-size="12" fill="#191919">2023–25</text>
+<text x="64" y="90" font-size="12" font-weight="600" fill="#191919">Net return, %</text>
+<line x1="64" y1="264.0" x2="332" y2="264.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="268.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">−50</text>
+<line x1="64" y1="232.0" x2="332" y2="232.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="56" y="236.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">0</text>
+<line x1="64" y1="200.0" x2="332" y2="200.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="204.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">50</text>
+<line x1="64" y1="168.0" x2="332" y2="168.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="172.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">100</text>
+<line x1="64" y1="136.0" x2="332" y2="136.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="140.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">150</text>
+<line x1="64" y1="104.0" x2="332" y2="104.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="108.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">200</text>
+<text x="64.0" y="282" text-anchor="middle" fill="#666666">1×</text>
+<text x="156.6" y="282" text-anchor="middle" fill="#666666">3×</text>
+<text x="215.1" y="282" text-anchor="middle" fill="#666666">6×</text>
+<text x="273.5" y="282" text-anchor="middle" fill="#666666">12×</text>
+<text x="332.0" y="282" text-anchor="middle" fill="#666666">24×</text>
+<polyline points="64.0,239.3 156.6,209.5 215.1,208.1 273.5,220.9 332.0,233.8" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="64.0" cy="239.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="156.6" cy="209.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="215.1" cy="208.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="273.5" cy="220.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="332.0" cy="233.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="64.0,127.7 156.6,137.4 215.1,127.8 273.5,121.0 332.0,151.1" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="64.0" cy="127.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="156.6" cy="137.4" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="215.1" cy="127.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="273.5" cy="121.0" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="332.0" cy="151.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="340" y="155.1" fill="#666666">2023–25</text>
+<text x="340" y="237.8" fill="#666666">2020–22</text>
+<text x="432" y="90" font-size="12" font-weight="600" fill="#191919">Maximum drawdown, %</text>
+<line x1="432" y1="264.0" x2="700" y2="264.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="424" y="268.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">−60</text>
+<line x1="432" y1="210.7" x2="700" y2="210.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="424" y="214.7" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">−40</text>
+<line x1="432" y1="157.3" x2="700" y2="157.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="424" y="161.3" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">−20</text>
+<line x1="432" y1="104.0" x2="700" y2="104.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="424" y="108.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">0</text>
+<text x="432.0" y="282" text-anchor="middle" fill="#666666">1×</text>
+<text x="524.6" y="282" text-anchor="middle" fill="#666666">3×</text>
+<text x="583.1" y="282" text-anchor="middle" fill="#666666">6×</text>
+<text x="641.5" y="282" text-anchor="middle" fill="#666666">12×</text>
+<text x="700.0" y="282" text-anchor="middle" fill="#666666">24×</text>
+<line x1="432" y1="157.3" x2="700" y2="157.3" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="706" y="161.3" fill="#666666">−20%</text>
+<polyline points="432.0,227.6 524.6,164.0 583.1,160.6 641.5,168.5 700.0,204.1" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="432.0" cy="227.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="524.6" cy="164.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="583.1" cy="160.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="641.5" cy="168.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="700.0" cy="204.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="432.0,203.8 524.6,181.5 583.1,179.7 641.5,152.9 700.0,177.5" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="432.0" cy="203.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="524.6" cy="181.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="583.1" cy="179.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="641.5" cy="152.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="700.0" cy="177.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="708" y="181.5" fill="#666666">2023–25</text>
+<text x="708" y="208.1" fill="#666666">2020–22</text>
+<text x="64" y="330" font-size="12" font-weight="600" fill="#191919">Sharpe</text>
+<line x1="64" y1="504.0" x2="332" y2="504.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="508.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">−0.5</text>
+<line x1="64" y1="464.0" x2="332" y2="464.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="56" y="468.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">0.0</text>
+<line x1="64" y1="424.0" x2="332" y2="424.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="428.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">0.5</text>
+<line x1="64" y1="384.0" x2="332" y2="384.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="388.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">1.0</text>
+<line x1="64" y1="344.0" x2="332" y2="344.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="56" y="348.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">1.5</text>
+<text x="64.0" y="522" text-anchor="middle" fill="#666666">1×</text>
+<text x="156.6" y="522" text-anchor="middle" fill="#666666">3×</text>
+<text x="215.1" y="522" text-anchor="middle" fill="#666666">6×</text>
+<text x="273.5" y="522" text-anchor="middle" fill="#666666">12×</text>
+<text x="332.0" y="522" text-anchor="middle" fill="#666666">24×</text>
+<polyline points="64.0,470.6 156.6,412.5 215.1,408.6 273.5,435.5 332.0,458.6" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="64.0" cy="470.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="156.6" cy="412.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="215.1" cy="408.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="273.5" cy="435.5" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="332.0" cy="458.6" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="64.0,362.1 156.6,362.9 215.1,362.6 273.5,348.6 332.0,377.5" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="64.0" cy="362.1" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="156.6" cy="362.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="215.1" cy="362.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="273.5" cy="348.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="332.0" cy="377.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="340" y="381.5" fill="#666666">2023–25</text>
+<text x="340" y="462.6" fill="#666666">2020–22</text>
+<text x="432" y="330" font-size="12" font-weight="600" fill="#191919">Trades</text>
+<line x1="432" y1="504.0" x2="700" y2="504.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="424" y="508.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">0</text>
+<line x1="432" y1="450.7" x2="700" y2="450.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="424" y="454.7" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">500</text>
+<line x1="432" y1="397.3" x2="700" y2="397.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="424" y="401.3" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">1,000</text>
+<line x1="432" y1="344.0" x2="700" y2="344.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="424" y="348.0" text-anchor="end" fill="#666666" style="font-variant-numeric: tabular-nums">1,500</text>
+<text x="432.0" y="522" text-anchor="middle" fill="#666666">1×</text>
+<text x="524.6" y="522" text-anchor="middle" fill="#666666">3×</text>
+<text x="583.1" y="522" text-anchor="middle" fill="#666666">6×</text>
+<text x="641.5" y="522" text-anchor="middle" fill="#666666">12×</text>
+<text x="700.0" y="522" text-anchor="middle" fill="#666666">24×</text>
+<polyline points="432.0,378.1 524.6,464.3 583.1,483.0 641.5,493.9 700.0,498.9" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="432.0" cy="378.1" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="524.6" cy="464.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="583.1" cy="483.0" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="641.5" cy="493.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<circle cx="700.0" cy="498.9" r="4" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="432.0,385.3 524.6,463.7 583.1,484.9 641.5,494.8 700.0,499.5" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="432.0" cy="385.3" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="524.6" cy="463.7" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="583.1" cy="484.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="641.5" cy="494.8" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<circle cx="700.0" cy="499.5" r="4" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<text x="708" y="496.7" fill="#666666">2020–22</text>
+<text x="708" y="509.7" fill="#666666">2023–25</text>
+<text x="24" y="546" font-size="11" fill="#666666">Multiplier of both EMA lengths (log scale). Dashed: condition 4 of the decision rule.</text>
+</svg>

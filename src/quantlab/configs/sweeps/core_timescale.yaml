@@ -1,0 +1,16 @@
+# Timescale study (reports/research/core_timescale.md): the EMA crossover at 1x, 3x, 6x, 12x and 24x the
+# original 30/110, no gates, 90 days of warm-up, at three costs. spread_per_lot 4 is the configured
+# $0.04/oz per side; 14 and 24 add $0.10 and $0.20/oz of slippage per side.
+# Run with --per-period. Not a search: no candidate is chosen from it.
+base: src/quantlab/configs/studies/core_timescale_1x.yaml
+kind: grid
+grid:
+  trend:
+    - {fast: 30, slow: 110, ma_kind: ema}
+    - {fast: 90, slow: 330, ma_kind: ema}
+    - {fast: 180, slow: 660, ma_kind: ema}
+    - {fast: 360, slow: 1320, ma_kind: ema}
+    - {fast: 720, slow: 2640, ma_kind: ema}
+  costs.spread_per_lot: [4.0, 14.0, 24.0]
+top_k: 15
+dd_cap_percent: 20

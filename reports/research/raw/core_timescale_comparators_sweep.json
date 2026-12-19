@@ -1,0 +1,414 @@
+{
+  "base": "src/quantlab/configs/studies/core_timescale_filters.yaml",
+  "candidates": 9,
+  "dd_cap_percent": 20.0,
+  "grid": {
+    "costs.spread_per_lot": [
+      4.0,
+      14.0,
+      24.0
+    ],
+    "pipeline": [
+      [
+        {
+          "gate": "ema_sep",
+          "params": {
+            "atr_n": 20,
+            "ema_fast": 50,
+            "ema_slow": 300,
+            "sep_k": 0.07
+          }
+        },
+        {
+          "gate": "nochop",
+          "params": {
+            "ema": 20,
+            "entry_held": false,
+            "lookback": 40,
+            "min_closes": 25
+          }
+        }
+      ],
+      [
+        {
+          "gate": "churn",
+          "params": {
+            "cooldown_bars": 0,
+            "min_on_bars": 73
+          }
+        }
+      ],
+      [
+        {
+          "gate": "churn",
+          "params": {
+            "cooldown_bars": 0,
+            "min_on_bars": 145
+          }
+        }
+      ]
+    ]
+  },
+  "initial_capital": 1000.0,
+  "kind": "sweep",
+  "mode": "three_block",
+  "run": {
+    "calendar_rates_sha256": "ab886828771b",
+    "commit": "d0bd50b",
+    "config_sha256": "128b1728a7f2",
+    "data_end": "2025-12-31T22:00:00+00:00",
+    "data_sha256": "81dcf9ba0b97",
+    "dirty": true
+  },
+  "score_exclude": [
+    "2019",
+    "2026"
+  ],
+  "seed": null,
+  "skipped_invalid": 0,
+  "sweep_kind": "grid",
+  "sweep_path": "src/quantlab/configs/sweeps/core_timescale_comparators.yaml",
+  "top_k": 9,
+  "topk": [
+    {
+      "avg_sharpe": 1.1532201547968213,
+      "by_period": [
+        {
+          "maxdd_percent": -10.394965894144637,
+          "period": "2020-2022",
+          "pnl_percent": 20.14853906664833,
+          "scored": true,
+          "sharpe": 0.5279383022219711
+        },
+        {
+          "maxdd_percent": -15.36487518594516,
+          "period": "2023-2025",
+          "pnl_percent": 159.9219300548866,
+          "scored": true,
+          "sharpe": 1.7785020073716713
+        }
+      ],
+      "costs.spread_per_lot": 4.0,
+      "i": 1,
+      "maxdd_violation": 0.0,
+      "ok": true,
+      "pipeline": [
+        {
+          "gate": "ema_sep",
+          "params": {
+            "atr_n": 20,
+            "ema_fast": 50,
+            "ema_slow": 300,
+            "sep_k": 0.07
+          }
+        },
+        {
+          "gate": "nochop",
+          "params": {
+            "ema": 20,
+            "entry_held": false,
+            "lookback": 40,
+            "min_closes": 25
+          }
+        }
+      ],
+      "sum_pnl": 180.07046912153493,
+      "worst_maxdd": -15.36487518594516
+    },
+    {
+      "avg_sharpe": 0.9734685139915075,
+      "by_period": [
+        {
+          "maxdd_percent": -14.335635376753796,
+          "period": "2020-2022",
+          "pnl_percent": 10.318539066657273,
+          "scored": true,
+          "sharpe": 0.29917357791990923
+        },
+        {
+          "maxdd_percent": -16.837717124750352,
+          "period": "2023-2025",
+          "pnl_percent": 149.72193005489075,
+          "scored": true,
+          "sharpe": 1.6477634500631058
+        }
+      ],
+      "costs.spread_per_lot": 14.0,
+      "i": 4,
+      "maxdd_violation": 0.0,
+      "ok": true,
+      "pipeline": [
+        {
+          "gate": "ema_sep",
+          "params": {
+            "atr_n": 20,
+            "ema_fast": 50,
+            "ema_slow": 300,
+            "sep_k": 0.07
+          }
+        },
+        {
+          "gate": "nochop",
+          "params": {
+            "ema": 20,
+            "entry_held": false,
+            "lookback": 40,
+            "min_closes": 25
+          }
+        }
+      ],
+      "sum_pnl": 160.04046912154803,
+      "worst_maxdd": -16.837717124750352
+    },
+    {
+      "avg_sharpe": 0.7933346913634325,
+      "by_period": [
+        {
+          "maxdd_percent": -19.24486560078528,
+          "period": "2020-2022",
+          "pnl_percent": 0.48853906664492186,
+          "scored": true,
+          "sharpe": 0.06740240808168936
+        },
+        {
+          "maxdd_percent": -18.329130701678576,
+          "period": "2023-2025",
+          "pnl_percent": 139.52193005488232,
+          "scored": true,
+          "sharpe": 1.5192669746451757
+        }
+      ],
+      "costs.spread_per_lot": 24.0,
+      "i": 7,
+      "maxdd_violation": 0.0,
+      "ok": true,
+      "pipeline": [
+        {
+          "gate": "ema_sep",
+          "params": {
+            "atr_n": 20,
+            "ema_fast": 50,
+            "ema_slow": 300,
+            "sep_k": 0.07
+          }
+        },
+        {
+          "gate": "nochop",
+          "params": {
+            "ema": 20,
+            "entry_held": false,
+            "lookback": 40,
+            "min_closes": 25
+          }
+        }
+      ],
+      "sum_pnl": 140.01046912152725,
+      "worst_maxdd": -19.24486560078528
+    },
+    {
+      "avg_sharpe": 0.8101198119825994,
+      "by_period": [
+        {
+          "maxdd_percent": -11.01335851700933,
+          "period": "2020-2022",
+          "pnl_percent": 13.486840618219764,
+          "scored": true,
+          "sharpe": 0.4605169246167563
+        },
+        {
+          "maxdd_percent": -15.30044852154231,
+          "period": "2023-2025",
+          "pnl_percent": 75.85528906694148,
+          "scored": true,
+          "sharpe": 1.1597226993484424
+        }
+      ],
+      "costs.spread_per_lot": 4.0,
+      "i": 3,
+      "maxdd_violation": 0.0,
+      "ok": true,
+      "pipeline": [
+        {
+          "gate": "churn",
+          "params": {
+            "cooldown_bars": 0,
+            "min_on_bars": 145
+          }
+        }
+      ],
+      "sum_pnl": 89.34212968516124,
+      "worst_maxdd": -15.30044852154231
+    },
+    {
+      "avg_sharpe": 0.6758187278131612,
+      "by_period": [
+        {
+          "maxdd_percent": -13.484744748685584,
+          "period": "2020-2022",
+          "pnl_percent": 7.9268406182248174,
+          "scored": true,
+          "sharpe": 0.2891673678180448
+        },
+        {
+          "maxdd_percent": -17.497035015661687,
+          "period": "2023-2025",
+          "pnl_percent": 70.0552890669468,
+          "scored": true,
+          "sharpe": 1.0624700878082776
+        }
+      ],
+      "costs.spread_per_lot": 14.0,
+      "i": 6,
+      "maxdd_violation": 0.0,
+      "ok": true,
+      "pipeline": [
+        {
+          "gate": "churn",
+          "params": {
+            "cooldown_bars": 0,
+            "min_on_bars": 145
+          }
+        }
+      ],
+      "sum_pnl": 77.98212968517161,
+      "worst_maxdd": -17.497035015661687
+    },
+    {
+      "avg_sharpe": 0.541947040255191,
+      "by_period": [
+        {
+          "maxdd_percent": -16.06138996091726,
+          "period": "2020-2022",
+          "pnl_percent": 2.3668406182176582,
+          "scored": true,
+          "sharpe": 0.11636207031132241
+        },
+        {
+          "maxdd_percent": -20.01741192298969,
+          "period": "2023-2025",
+          "pnl_percent": 64.25528906694392,
+          "scored": true,
+          "sharpe": 0.9675320101990595
+        }
+      ],
+      "costs.spread_per_lot": 24.0,
+      "i": 9,
+      "maxdd_violation": 0.017411922989690964,
+      "ok": false,
+      "pipeline": [
+        {
+          "gate": "churn",
+          "params": {
+            "cooldown_bars": 0,
+            "min_on_bars": 145
+          }
+        }
+      ],
+      "sum_pnl": 66.62212968516158,
+      "worst_maxdd": -20.01741192298969
+    },
+    {
+      "avg_sharpe": 0.883233932111793,
+      "by_period": [
+        {
+          "maxdd_percent": -14.147569843368057,
+          "period": "2020-2022",
+          "pnl_percent": 14.451035471176699,
+          "scored": true,
+          "sharpe": 0.38775831619310613
+        },
+        {
+          "maxdd_percent": -24.066027253820664,
+          "period": "2023-2025",
+          "pnl_percent": 129.6964379057465,
+          "scored": true,
+          "sharpe": 1.3787095480304798
+        }
+      ],
+      "costs.spread_per_lot": 4.0,
+      "i": 2,
+      "maxdd_violation": 4.066027253820664,
+      "ok": false,
+      "pipeline": [
+        {
+          "gate": "churn",
+          "params": {
+            "cooldown_bars": 0,
+            "min_on_bars": 73
+          }
+        }
+      ],
+      "sum_pnl": 144.14747337692322,
+      "worst_maxdd": -24.066027253820664
+    },
+    {
+      "avg_sharpe": 0.708814601438353,
+      "by_period": [
+        {
+          "maxdd_percent": -18.160349406294607,
+          "period": "2020-2022",
+          "pnl_percent": 4.631035471185618,
+          "scored": true,
+          "sharpe": 0.1638041158484897
+        },
+        {
+          "maxdd_percent": -26.266730452786746,
+          "period": "2023-2025",
+          "pnl_percent": 119.25643790575316,
+          "scored": true,
+          "sharpe": 1.2538250870282162
+        }
+      ],
+      "costs.spread_per_lot": 14.0,
+      "i": 5,
+      "maxdd_violation": 6.266730452786746,
+      "ok": false,
+      "pipeline": [
+        {
+          "gate": "churn",
+          "params": {
+            "cooldown_bars": 0,
+            "min_on_bars": 73
+          }
+        }
+      ],
+      "sum_pnl": 123.88747337693877,
+      "worst_maxdd": -26.266730452786746
+    },
+    {
+      "avg_sharpe": 0.535196087266143,
+      "by_period": [
+        {
+          "maxdd_percent": -24.40543777934131,
+          "period": "2020-2022",
+          "pnl_percent": -5.188964528823748,
+          "scored": true,
+          "sharpe": -0.062075165105072334
+        },
+        {
+          "maxdd_percent": -28.69536395757386,
+          "period": "2023-2025",
+          "pnl_percent": 108.81643790574734,
+          "scored": true,
+          "sharpe": 1.1324673396373584
+        }
+      ],
+      "costs.spread_per_lot": 24.0,
+      "i": 8,
+      "maxdd_violation": 8.69536395757386,
+      "ok": false,
+      "pipeline": [
+        {
+          "gate": "churn",
+          "params": {
+            "cooldown_bars": 0,
+            "min_on_bars": 73
+          }
+        }
+      ],
+      "sum_pnl": 103.62747337692359,
+      "worst_maxdd": -28.69536395757386
+    }
+  ],
+  "with_holdout": []
+}

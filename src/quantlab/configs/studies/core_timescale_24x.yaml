@@ -1,0 +1,46 @@
+# Timescale study (19 December 2026), reports/research/core_timescale.md.
+# The EMA crossover at 24x the original timescale (720/2640), no gates.
+# 1 oz on every trade, v1's costs and periods, 90 days of warm-up. Not a stamp.
+symbol: XAUUSD
+corr_symbol: XAGUSD
+corr2_symbol: EURUSD
+roots:
+  root_5m_ohlc: data/dukascopy_5m_ohlc
+  root_15m_ohlc: data/dukascopy_15m_ohlc
+periods:
+  mode: three_block
+  # Indicator warm-up before each period: 90 days for every run in this study.
+  warmup_days: 90
+  score_exclude:
+  - '2026'
+  # Second holdout (never scored, like score_exclude; may not overlap other periods).
+  holdout:
+  - name: '2019'
+    start: '2019-01-01'
+    end: '2019-12-31'
+  three_block:
+    p1:
+      name: 2020-2022
+      start: '2020-01-01'
+      end: '2022-12-31'
+    p2:
+      name: 2023-2025
+      start: '2023-01-01'
+      end: '2025-12-31'
+    p3:
+      name: '2026'
+      start: '2026-01-01'
+      end: today
+costs:  # IC Markets Raw Spread, XAUUSD (checked Nov 2026)
+  fee_per_lot: 3.5  # $7 per lot round turn
+  spread_per_lot: 4.0  # $0.08 average spread x 100 oz, half per side (fills at mid)
+  swap:  # overnight swap on longs at the 17:00 New York rollover (3 nights on Wednesday)
+    enabled: true
+    long_over_fed_funds: 1.10  # long swap -$48.97/lot/night = fed funds 3.88% + 1.10% a year
+trend:
+  fast: 720
+  slow: 2640
+  ma_kind: ema
+pipeline:  # no-op: without a top-level time_filter block this gate does nothing
+  - gate: time_filter
+    params: {}

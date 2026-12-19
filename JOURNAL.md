@@ -53,10 +53,13 @@ Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 2
   41.9th and 94.5th shift percentiles. Within crossover longs, the two filters together cleared the 95th
   percentile only in 2023–25 (Phase B2, 18 December). At the same exposure, a blend of the 6h and 12h entry delays
   gets 75% and 53% of their selection (Phase B3). The filters and a delay both remain candidates for risk, still open.
+  Slower crossovers (3× to 24×) save costs but time better only in 2020–22; only 12× met Phase C's conditions, so
+  they are not taken further (19 December).
 - **No-chop timing:** can information available at entry distinguish the losing 23-close trades
   from the ones where entering before 25 helped? Check both tuning periods.
 - **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side. 2023–25 stays
-  profitable to +$1.00 and turns negative before +$1.50 (18 December).
+  profitable to +$1.00 and turns negative before +$1.50 (18 December). The core filters break even at $0.20 and
+  $1.57; slower crossovers, at 3× to 12×, at $0.47 to $0.95 in 2020–22 (Phase C, 19 December).
 - **One good year:** 2025 made 64% of the 2020–25 profit ($2,501 of $3,934; 2021 and 2022 made $75 together).
   How much is the strategy, and how much is gold's rally? The accounting split is done (17 December);
   it can't separate skill from a market that suited trend rules.
@@ -80,6 +83,36 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-19 · Can a slower crossover replace the 5m crossover and its gates?
+*Author: Opus 5.5*
+
+Phase C. The EMA crossover at 1×, 3×, 6×, 12× and 24× the 30/110 timescale, same ratio, still on 5m closes. 1 oz,
+configured costs, no gates, 90 days of warm-up for every run, comparators rerun alike. The rule was written before
+any backtest: the family qualifies for independent investigation only if two adjacent slower multipliers each meet
+four conditions. Net above zero in both periods at +$0.10/oz slippage per side; and, at configured costs, a smaller
+drawdown and a higher Sharpe than 1× in both periods and a drawdown within 20% in 2023–25.
+
+| 1 oz | 2020–22 | 2023–25 | Sharpe | Trades |
+|---|---|---|---|---|
+| 1× | −11.46% (−46.36%) | +163.00% (−37.43%) | −0.08 / 1.27 | 1,180 / 1,113 |
+| 3× | +35.18% (−22.52%) | +147.77% (−29.07%) | 0.64 / 1.26 | 372 / 378 |
+| 6× | +37.36% (−21.24%) | +162.87% (−28.40%) | 0.69 / 1.27 | 197 / 179 |
+| 12× | +17.41% (−24.19%) | +173.39% (−18.35%) | 0.36 / 1.44 | 95 / 86 |
+| 24× | −2.75% (−37.53%) | +126.40% (−27.57%) | 0.07 / 1.08 | 48 / 42 |
+| Core filters | +20.15% (−10.39%) | +159.92% (−15.36%) | 0.53 / 1.78 | 492 / 510 |
+
+- Only 12× meets all four conditions. 3× and 6× miss on 2023–25 Sharpe and drawdown, and 24× loses at +$0.10.
+  The comparators reproduce Phase B and B3 exactly, and 24×'s positions are the same with 60 days of warm-up.
+- Split of the change from 1×: every slower setting saves $110 to $170 of commission and spread per period. Timing
+  improves in 2020–22 at 3× to 12× (+$120 to +$345) but worsens in 2023–25 at all of them (−$118 to −$661).
+  Slower settings break even at far more slippage, e.g. $0.95 and $4.55/oz per side at 6×.
+- Decision: inconclusive, so the slower family does not qualify. No multiplier is picked. Work continues on the 5m
+  crossover with the filters and a delay as risk candidates, and `current.yaml` stays v1.
+- [Report and figure](reports/research/core_timescale.md). Code `d0bd50b` plus the configs in `configs/studies/`
+  and two sweeps in `configs/sweeps/`.
+- Rerun: `quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/core_timescale.yaml --per-period --format json`
+  (the timing runs and checks are in the report)
 
 ## 2026-12-18 · Can a fixed entry delay do what the core filters do?
 *Author: Opus 5.5*

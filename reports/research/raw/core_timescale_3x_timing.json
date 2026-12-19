@@ -1,0 +1,1011 @@
+{
+  "config_path": "src/quantlab/configs/studies/core_timescale_3x.yaml",
+  "kind": "timing",
+  "periods": {
+    "2020-2022": {
+      "timing_between_years": {
+        "MA crossover": 14.5463892716337,
+        "gated 1 oz": 14.5463892716337,
+        "strategy": 14.5463892716337
+      },
+      "windows": {
+        "2020": {
+          "MA crossover": {
+            "avg_units": 0.5638595553805701,
+            "commission": 8.015,
+            "end_equity": 1412.5330709527666,
+            "exposure_percent": 56.38595553805701,
+            "exposure_pnl": 212.95283828057995,
+            "gross_pnl": 444.2824999999992,
+            "net_pnl": 412.53307095277694,
+            "price_change": 377.6700000000001,
+            "spread": 9.16,
+            "start_equity": 1000.0,
+            "swap": 14.574429047222225,
+            "timing_pnl": 231.3296617194192,
+            "trades": 115
+          },
+          "gated 1 oz": {
+            "avg_units": 0.5638595553805701,
+            "commission": 8.015,
+            "end_equity": 1412.5330709527666,
+            "exposure_percent": 56.38595553805701,
+            "exposure_pnl": 212.95283828057995,
+            "gross_pnl": 444.2824999999992,
+            "net_pnl": 412.53307095277694,
+            "price_change": 377.6700000000001,
+            "spread": 9.16,
+            "start_equity": 1000.0,
+            "swap": 14.574429047222225,
+            "timing_pnl": 231.3296617194192,
+            "trades": 115
+          },
+          "passive": {
+            "avg_units": 0.56385955538057,
+            "commission": 0.0,
+            "end_equity": 1198.4324959285248,
+            "exposure_percent": 100.0,
+            "exposure_pnl": 212.9528382805799,
+            "gross_pnl": 212.95283828057995,
+            "net_pnl": 198.47478539522103,
+            "price_change": 377.6700000000001,
+            "spread": 0.0,
+            "start_equity": 999.9577105333465,
+            "swap": 14.47805288535891,
+            "timing_pnl": 4.1929792971018295e-14,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.5638595553805701,
+            "commission": 8.015,
+            "end_equity": 1412.5330709527666,
+            "exposure_percent": 56.38595553805701,
+            "exposure_pnl": 212.95283828057995,
+            "gross_pnl": 444.2824999999992,
+            "net_pnl": 412.53307095277694,
+            "price_change": 377.6700000000001,
+            "spread": 9.16,
+            "start_equity": 1000.0,
+            "swap": 14.574429047222225,
+            "timing_pnl": 231.3296617194192,
+            "trades": 115
+          }
+        },
+        "2021": {
+          "MA crossover": {
+            "avg_units": 0.5165072377888766,
+            "commission": 9.030000000000001,
+            "end_equity": 1395.0677808637274,
+            "exposure_percent": 51.65072377888767,
+            "exposure_pnl": -35.592513756031416,
+            "gross_pnl": 12.628999999998552,
+            "net_pnl": -17.465290089029228,
+            "price_change": -68.90999999999985,
+            "spread": 10.32,
+            "start_equity": 1412.5330709527666,
+            "swap": 10.744290089027778,
+            "timing_pnl": 48.221513756030014,
+            "trades": 130
+          },
+          "gated 1 oz": {
+            "avg_units": 0.5165072377888766,
+            "commission": 9.030000000000001,
+            "end_equity": 1395.0677808637274,
+            "exposure_percent": 51.65072377888767,
+            "exposure_pnl": -35.592513756031416,
+            "gross_pnl": 12.628999999998552,
+            "net_pnl": -17.465290089029228,
+            "price_change": -68.90999999999985,
+            "spread": 10.32,
+            "start_equity": 1412.5330709527666,
+            "swap": 10.744290089027778,
+            "timing_pnl": 48.221513756030014,
+            "trades": 130
+          },
+          "passive": {
+            "avg_units": 0.5165072377888765,
+            "commission": 0.0,
+            "end_equity": 953.2590938149424,
+            "exposure_percent": 100.0,
+            "exposure_pnl": -35.59251375603141,
+            "gross_pnl": -35.59251375603144,
+            "net_pnl": -46.702168142205906,
+            "price_change": -68.90999999999985,
+            "spread": 0.0,
+            "start_equity": 999.9612619571658,
+            "swap": 11.109654386174473,
+            "timing_pnl": -7.650546862691938e-15,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.5165072377888766,
+            "commission": 9.030000000000001,
+            "end_equity": 1395.0677808637274,
+            "exposure_percent": 51.65072377888767,
+            "exposure_pnl": -35.592513756031416,
+            "gross_pnl": 12.628999999998552,
+            "net_pnl": -17.465290089029228,
+            "price_change": -68.90999999999985,
+            "spread": 10.32,
+            "start_equity": 1412.5330709527666,
+            "swap": 10.744290089027778,
+            "timing_pnl": 48.221513756030014,
+            "trades": 130
+          }
+        },
+        "2022": {
+          "MA crossover": {
+            "avg_units": 0.5028474767409078,
+            "commission": 8.96,
+            "end_equity": 1351.8418392614897,
+            "exposure_percent": 50.28474767409078,
+            "exposure_pnl": -2.839831124894295,
+            "gross_pnl": 2.481499999996551,
+            "net_pnl": -43.225941602225674,
+            "price_change": -5.647500000000036,
+            "spread": 10.24,
+            "start_equity": 1395.0677808637274,
+            "swap": 26.507441602222222,
+            "timing_pnl": 5.321331124890719,
+            "trades": 129
+          },
+          "gated 1 oz": {
+            "avg_units": 0.5028474767409078,
+            "commission": 8.96,
+            "end_equity": 1351.8418392614897,
+            "exposure_percent": 50.28474767409078,
+            "exposure_pnl": -2.839831124894295,
+            "gross_pnl": 2.481499999996551,
+            "net_pnl": -43.225941602225674,
+            "price_change": -5.647500000000036,
+            "spread": 10.24,
+            "start_equity": 1395.0677808637274,
+            "swap": 26.507441602222222,
+            "timing_pnl": 5.321331124890719,
+            "trades": 129
+          },
+          "passive": {
+            "avg_units": 0.5028474767409078,
+            "commission": 0.0,
+            "end_equity": 972.1562527879752,
+            "exposure_percent": 100.0,
+            "exposure_pnl": -2.839831124894295,
+            "gross_pnl": -2.8398311248942605,
+            "net_pnl": -27.80603365125748,
+            "price_change": -5.647500000000036,
+            "spread": 0.0,
+            "start_equity": 999.9622864392444,
+            "swap": 24.96620252636322,
+            "timing_pnl": 0.0,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.5028474767409078,
+            "commission": 8.96,
+            "end_equity": 1351.8418392614897,
+            "exposure_percent": 50.28474767409078,
+            "exposure_pnl": -2.839831124894295,
+            "gross_pnl": 2.481499999996551,
+            "net_pnl": -43.225941602225674,
+            "price_change": -5.647500000000036,
+            "spread": 10.24,
+            "start_equity": 1395.0677808637274,
+            "swap": 26.507441602222222,
+            "timing_pnl": 5.321331124890719,
+            "trades": 129
+          }
+        },
+        "total": {
+          "MA crossover": {
+            "avg_units": 0.5277713856341137,
+            "commission": 26.005000000000003,
+            "end_equity": 1351.8418392614897,
+            "exposure_percent": 52.77713856341138,
+            "exposure_pnl": 159.9741041280204,
+            "gross_pnl": 459.39299999999434,
+            "net_pnl": 351.84183926152207,
+            "price_change": 303.1125000000002,
+            "spread": 29.720000000000002,
+            "start_equity": 1000.0,
+            "swap": 51.826160738472225,
+            "timing_pnl": 299.41889587197363,
+            "trades": 372
+          },
+          "gated 1 oz": {
+            "avg_units": 0.5277713856341137,
+            "commission": 26.005000000000003,
+            "end_equity": 1351.8418392614897,
+            "exposure_percent": 52.77713856341138,
+            "exposure_pnl": 159.9741041280204,
+            "gross_pnl": 459.39299999999434,
+            "net_pnl": 351.84183926152207,
+            "price_change": 303.1125000000002,
+            "spread": 29.720000000000002,
+            "start_equity": 1000.0,
+            "swap": 51.826160738472225,
+            "timing_pnl": 299.41889587197363,
+            "trades": 372
+          },
+          "passive": {
+            "avg_units": 0.5277713856341136,
+            "commission": 0.0,
+            "end_equity": 1108.8274904405173,
+            "exposure_percent": 100.0,
+            "exposure_pnl": 159.97410412802037,
+            "gross_pnl": 159.9741041280205,
+            "net_pnl": 108.86707329445954,
+            "price_change": 303.1125000000002,
+            "spread": 0.0,
+            "start_equity": 999.9604171460775,
+            "swap": 51.10703083356097,
+            "timing_pnl": 3.3652247655169296e-14,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.5277713856341137,
+            "commission": 26.005000000000003,
+            "end_equity": 1351.8418392614897,
+            "exposure_percent": 52.77713856341138,
+            "exposure_pnl": 159.9741041280204,
+            "gross_pnl": 459.39299999999434,
+            "net_pnl": 351.84183926152207,
+            "price_change": 303.1125000000002,
+            "spread": 29.720000000000002,
+            "start_equity": 1000.0,
+            "swap": 51.826160738472225,
+            "timing_pnl": 299.41889587197363,
+            "trades": 372
+          }
+        }
+      }
+    },
+    "2023-2025": {
+      "timing_between_years": {
+        "MA crossover": 69.89643894568763,
+        "gated 1 oz": 69.89643894568763,
+        "strategy": 69.89643894568763
+      },
+      "windows": {
+        "2023": {
+          "MA crossover": {
+            "avg_units": 0.5134626274065686,
+            "commission": 9.31,
+            "end_equity": 1012.9078193420719,
+            "exposure_percent": 51.346262740656854,
+            "exposure_pnl": 120.76640996602495,
+            "gross_pnl": 91.2515000000003,
+            "net_pnl": 12.907819342083641,
+            "price_change": 235.20000000000005,
+            "spread": 10.64,
+            "start_equity": 1000.0,
+            "swap": 58.39368065791666,
+            "timing_pnl": -29.51490996602466,
+            "trades": 133
+          },
+          "gated 1 oz": {
+            "avg_units": 0.5134626274065686,
+            "commission": 9.31,
+            "end_equity": 1012.9078193420719,
+            "exposure_percent": 51.346262740656854,
+            "exposure_pnl": 120.76640996602495,
+            "gross_pnl": 91.2515000000003,
+            "net_pnl": 12.907819342083641,
+            "price_change": 235.20000000000005,
+            "spread": 10.64,
+            "start_equity": 1000.0,
+            "swap": 58.39368065791666,
+            "timing_pnl": -29.51490996602466,
+            "trades": 133
+          },
+          "passive": {
+            "avg_units": 0.5134626274065686,
+            "commission": 0.0,
+            "end_equity": 1059.2532668572321,
+            "exposure_percent": 100.0,
+            "exposure_pnl": 120.76640996602495,
+            "gross_pnl": 120.76640996602497,
+            "net_pnl": 59.291776554291275,
+            "price_change": 235.20000000000005,
+            "spread": 0.0,
+            "start_equity": 999.9614903029445,
+            "swap": 61.47463341173369,
+            "timing_pnl": 0.0,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.5134626274065686,
+            "commission": 9.31,
+            "end_equity": 1012.9078193420719,
+            "exposure_percent": 51.346262740656854,
+            "exposure_pnl": 120.76640996602495,
+            "gross_pnl": 91.2515000000003,
+            "net_pnl": 12.907819342083641,
+            "price_change": 235.20000000000005,
+            "spread": 10.64,
+            "start_equity": 1000.0,
+            "swap": 58.39368065791666,
+            "timing_pnl": -29.51490996602466,
+            "trades": 133
+          }
+        },
+        "2024": {
+          "MA crossover": {
+            "avg_units": 0.5701122301349851,
+            "commission": 8.364999999999998,
+            "end_equity": 1418.2201447019236,
+            "exposure_percent": 57.011223013498515,
+            "exposure_pnl": 320.189281249561,
+            "gross_pnl": 503.58650000000216,
+            "net_pnl": 405.3123253598633,
+            "price_change": 561.625,
+            "spread": 9.559999999999999,
+            "start_equity": 1012.9078193420719,
+            "swap": 80.34917464013888,
+            "timing_pnl": 183.39721875044117,
+            "trades": 120
+          },
+          "gated 1 oz": {
+            "avg_units": 0.5701122301349851,
+            "commission": 8.364999999999998,
+            "end_equity": 1418.2201447019236,
+            "exposure_percent": 57.011223013498515,
+            "exposure_pnl": 320.189281249561,
+            "gross_pnl": 503.58650000000216,
+            "net_pnl": 405.3123253598633,
+            "price_change": 561.625,
+            "spread": 9.559999999999999,
+            "start_equity": 1012.9078193420719,
+            "swap": 80.34917464013888,
+            "timing_pnl": 183.39721875044117,
+            "trades": 120
+          },
+          "passive": {
+            "avg_units": 0.5701122301349851,
+            "commission": 0.0,
+            "end_equity": 1234.0025591503434,
+            "exposure_percent": 100.0,
+            "exposure_pnl": 320.189281249561,
+            "gross_pnl": 320.18928124956096,
+            "net_pnl": 234.0453175675993,
+            "price_change": 561.625,
+            "spread": 0.0,
+            "start_equity": 999.9572415827399,
+            "swap": 86.14396368196168,
+            "timing_pnl": 0.0,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.5701122301349851,
+            "commission": 8.364999999999998,
+            "end_equity": 1418.2201447019236,
+            "exposure_percent": 57.011223013498515,
+            "exposure_pnl": 320.189281249561,
+            "gross_pnl": 503.58650000000216,
+            "net_pnl": 405.3123253598633,
+            "price_change": 561.625,
+            "spread": 9.559999999999999,
+            "start_equity": 1012.9078193420719,
+            "swap": 80.34917464013888,
+            "timing_pnl": 183.39721875044117,
+            "trades": 120
+          }
+        },
+        "2025": {
+          "MA crossover": {
+            "avg_units": 0.6121766846247144,
+            "commission": 8.785,
+            "end_equity": 2477.6633121110954,
+            "exposure_percent": 61.217668462471444,
+            "exposure_pnl": 1037.4347073378842,
+            "gross_pnl": 1194.3695000000046,
+            "net_pnl": 1059.443167409171,
+            "price_change": 1694.6655000000005,
+            "spread": 10.04,
+            "start_equity": 1418.2201447019236,
+            "swap": 116.10133259083332,
+            "timing_pnl": 156.93479266212003,
+            "trades": 126
+          },
+          "gated 1 oz": {
+            "avg_units": 0.6121766846247144,
+            "commission": 8.785,
+            "end_equity": 2477.6633121110954,
+            "exposure_percent": 61.217668462471444,
+            "exposure_pnl": 1037.4347073378842,
+            "gross_pnl": 1194.3695000000046,
+            "net_pnl": 1059.443167409171,
+            "price_change": 1694.6655000000005,
+            "spread": 10.04,
+            "start_equity": 1418.2201447019236,
+            "swap": 116.10133259083332,
+            "timing_pnl": 156.93479266212003,
+            "trades": 126
+          },
+          "passive": {
+            "avg_units": 0.6121766846247144,
+            "commission": 0.0,
+            "end_equity": 1924.4822081222846,
+            "exposure_percent": 100.0,
+            "exposure_pnl": 1037.4347073378842,
+            "gross_pnl": 1037.4347073378842,
+            "net_pnl": 924.5281213736303,
+            "price_change": 1694.6655000000005,
+            "spread": 0.0,
+            "start_equity": 999.9540867486531,
+            "swap": 112.90658596425394,
+            "timing_pnl": 0.0,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.6121766846247144,
+            "commission": 8.785,
+            "end_equity": 2477.6633121110954,
+            "exposure_percent": 61.217668462471444,
+            "exposure_pnl": 1037.4347073378842,
+            "gross_pnl": 1194.3695000000046,
+            "net_pnl": 1059.443167409171,
+            "price_change": 1694.6655000000005,
+            "spread": 10.04,
+            "start_equity": 1418.2201447019236,
+            "swap": 116.10133259083332,
+            "timing_pnl": 156.93479266212003,
+            "trades": 126
+          }
+        },
+        "total": {
+          "MA crossover": {
+            "avg_units": 0.5653218262753891,
+            "commission": 26.46,
+            "end_equity": 2477.6633121110954,
+            "exposure_percent": 56.53218262753891,
+            "exposure_pnl": 1408.4939596077827,
+            "gross_pnl": 1789.2075000000068,
+            "net_pnl": 1477.6633121111179,
+            "price_change": 2491.490500000001,
+            "spread": 30.240000000000002,
+            "start_equity": 1000.0,
+            "swap": 254.84418788888888,
+            "timing_pnl": 380.71354039222416,
+            "trades": 378
+          },
+          "gated 1 oz": {
+            "avg_units": 0.5653218262753891,
+            "commission": 26.46,
+            "end_equity": 2477.6633121110954,
+            "exposure_percent": 56.53218262753891,
+            "exposure_pnl": 1408.4939596077827,
+            "gross_pnl": 1789.2075000000068,
+            "net_pnl": 1477.6633121111179,
+            "price_change": 2491.490500000001,
+            "spread": 30.240000000000002,
+            "start_equity": 1000.0,
+            "swap": 254.84418788888888,
+            "timing_pnl": 380.71354039222416,
+            "trades": 378
+          },
+          "passive": {
+            "avg_units": 0.5653218262753892,
+            "commission": 0.0,
+            "end_equity": 2151.0829914399574,
+            "exposure_percent": 100.0,
+            "exposure_pnl": 1408.493959607783,
+            "gross_pnl": 1408.4939596077825,
+            "net_pnl": 1151.1253905769518,
+            "price_change": 2491.490500000001,
+            "spread": 0.0,
+            "start_equity": 999.9576008630294,
+            "swap": 257.3685690308308,
+            "timing_pnl": -2.7661101187348445e-13,
+            "trades": 1
+          },
+          "strategy": {
+            "avg_units": 0.5653218262753891,
+            "commission": 26.46,
+            "end_equity": 2477.6633121110954,
+            "exposure_percent": 56.53218262753891,
+            "exposure_pnl": 1408.4939596077827,
+            "gross_pnl": 1789.2075000000068,
+            "net_pnl": 1477.6633121111179,
+            "price_change": 2491.490500000001,
+            "spread": 30.240000000000002,
+            "start_equity": 1000.0,
+            "swap": 254.84418788888888,
+            "timing_pnl": 380.71354039222416,
+            "trades": 378
+          }
+        }
+      }
+    }
+  },
+  "run": {
+    "calendar_rates_sha256": "ab886828771b",
+    "commit": "d0bd50b",
+    "config_sha256": "a204cfa673cf",
+    "data_end": "2025-12-31T22:00:00+00:00",
+    "data_sha256": "f63201da588d",
+    "dirty": true
+  },
+  "score_exclude": [
+    "2019",
+    "2026"
+  ],
+  "shifts": {
+    "periods": {
+      "2020-2022": {
+        "annual": {
+          "2020": {
+            "MA crossover": {
+              "actual": 231.329662,
+              "exceedance": 0.0955,
+              "median": -2.390338,
+              "p5": -321.516013,
+              "p95": 283.06608699999987,
+              "p99": 442.92460200000124,
+              "percentile": 90.45
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 231.329662,
+              "exceedance": 0.0955,
+              "median": -2.390338,
+              "p5": -321.516013,
+              "p95": 283.06608699999987,
+              "p99": 442.92460200000124,
+              "percentile": 90.45
+            },
+            "strategy": {
+              "actual": 231.329662,
+              "exceedance": 0.0955,
+              "median": -2.390338,
+              "p5": -321.516013,
+              "p95": 283.06608699999987,
+              "p99": 442.92460200000124,
+              "percentile": 90.45
+            }
+          },
+          "2021": {
+            "MA crossover": {
+              "actual": 48.221514,
+              "exceedance": 0.3423,
+              "median": -6.649486,
+              "p5": -208.78846099999998,
+              "p95": 204.65888899999996,
+              "p99": 307.5132340000001,
+              "percentile": 65.77
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 48.221514,
+              "exceedance": 0.3423,
+              "median": -6.649486,
+              "p5": -208.78846099999998,
+              "p95": 204.65888899999996,
+              "p99": 307.5132340000001,
+              "percentile": 65.77
+            },
+            "strategy": {
+              "actual": 48.221514,
+              "exceedance": 0.3423,
+              "median": -6.649486,
+              "p5": -208.78846099999998,
+              "p95": 204.65888899999996,
+              "p99": 307.5132340000001,
+              "percentile": 65.77
+            }
+          },
+          "2022": {
+            "MA crossover": {
+              "actual": 5.321331,
+              "exceedance": 0.4556,
+              "median": -12.066169,
+              "p5": -224.582369,
+              "p95": 241.1145309999999,
+              "p99": 373.72236600000025,
+              "percentile": 54.44
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 5.321331,
+              "exceedance": 0.4556,
+              "median": -12.066169,
+              "p5": -224.582369,
+              "p95": 241.1145309999999,
+              "p99": 373.72236600000025,
+              "percentile": 54.44
+            },
+            "strategy": {
+              "actual": 5.321331,
+              "exceedance": 0.4556,
+              "median": -12.066169,
+              "p5": -224.582369,
+              "p95": 241.1145309999999,
+              "p99": 373.72236600000025,
+              "percentile": 54.44
+            }
+          },
+          "total": {
+            "MA crossover": {
+              "actual": 284.872507,
+              "exceedance": 0.1368,
+              "median": -11.429993000000003,
+              "p5": -445.486268,
+              "p95": 462.326632,
+              "p99": 1237.6917920000008,
+              "percentile": 86.32
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 284.872507,
+              "exceedance": 0.1368,
+              "median": -11.429993000000003,
+              "p5": -445.486268,
+              "p95": 462.326632,
+              "p99": 1237.6917920000008,
+              "percentile": 86.32
+            },
+            "strategy": {
+              "actual": 284.872507,
+              "exceedance": 0.1368,
+              "median": -11.429993000000003,
+              "p5": -445.486268,
+              "p95": 462.326632,
+              "p99": 1237.6917920000008,
+              "percentile": 86.32
+            }
+          }
+        },
+        "global": {
+          "total": {
+            "MA crossover": {
+              "actual": 299.418896,
+              "exceedance": 0.11940733087561932,
+              "median": -3.667104,
+              "p5": -439.141304,
+              "p95": 420.277396,
+              "p99": 618.4433860000003,
+              "percentile": 88.05926691243808
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 299.418896,
+              "exceedance": 0.11940733087561932,
+              "median": -3.667104,
+              "p5": -439.141304,
+              "p95": 420.277396,
+              "p99": 618.4433860000003,
+              "percentile": 88.05926691243808
+            },
+            "strategy": {
+              "actual": 299.418896,
+              "exceedance": 0.11940733087561932,
+              "median": -3.667104,
+              "p5": -439.141304,
+              "p95": 420.277396,
+              "p99": 618.4433860000003,
+              "percentile": 88.05926691243808
+            }
+          }
+        },
+        "quarterly": {
+          "total": {
+            "MA crossover": {
+              "actual": 224.070208,
+              "exceedance": 0.209,
+              "median": -20.163791999999987,
+              "p5": -452.53726700000004,
+              "p95": 531.881183,
+              "p99": 818.6619129999999,
+              "percentile": 79.10000000000001
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 224.070208,
+              "exceedance": 0.209,
+              "median": -20.163791999999987,
+              "p5": -452.53726700000004,
+              "p95": 531.881183,
+              "p99": 818.6619129999999,
+              "percentile": 79.10000000000001
+            },
+            "strategy": {
+              "actual": 224.070208,
+              "exceedance": 0.209,
+              "median": -20.163791999999987,
+              "p5": -452.53726700000004,
+              "p95": 531.881183,
+              "p99": 818.6619129999999,
+              "percentile": 79.10000000000001
+            }
+          }
+        }
+      },
+      "2023-2025": {
+        "annual": {
+          "2023": {
+            "MA crossover": {
+              "actual": -29.51491,
+              "exceedance": 0.5743,
+              "median": -4.82941,
+              "p5": -217.20676,
+              "p95": 215.8914649999998,
+              "p99": 351.0102900000006,
+              "percentile": 42.56999999999999
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": -29.51491,
+              "exceedance": 0.5743,
+              "median": -4.82941,
+              "p5": -217.20676,
+              "p95": 215.8914649999998,
+              "p99": 351.0102900000006,
+              "percentile": 42.56999999999999
+            },
+            "strategy": {
+              "actual": -29.51491,
+              "exceedance": 0.5743,
+              "median": -4.82941,
+              "p5": -217.20676,
+              "p95": 215.8914649999998,
+              "p99": 351.0102900000006,
+              "percentile": 42.56999999999999
+            }
+          },
+          "2024": {
+            "MA crossover": {
+              "actual": 183.397219,
+              "exceedance": 0.1523,
+              "median": -12.628031,
+              "p5": -290.035281,
+              "p95": 313.840219,
+              "p99": 494.4223540000003,
+              "percentile": 84.77
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 183.397219,
+              "exceedance": 0.1523,
+              "median": -12.628031,
+              "p5": -290.035281,
+              "p95": 313.840219,
+              "p99": 494.4223540000003,
+              "percentile": 84.77
+            },
+            "strategy": {
+              "actual": 183.397219,
+              "exceedance": 0.1523,
+              "median": -12.628031,
+              "p5": -290.035281,
+              "p95": 313.840219,
+              "p99": 494.4223540000003,
+              "percentile": 84.77
+            }
+          },
+          "2025": {
+            "MA crossover": {
+              "actual": 156.934793,
+              "exceedance": 0.2696,
+              "median": -22.151207,
+              "p5": -495.387707,
+              "p95": 514.4186679999985,
+              "p99": 827.4061030000003,
+              "percentile": 73.03999999999999
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 156.934793,
+              "exceedance": 0.2696,
+              "median": -22.151207,
+              "p5": -495.387707,
+              "p95": 514.4186679999985,
+              "p99": 827.4061030000003,
+              "percentile": 73.03999999999999
+            },
+            "strategy": {
+              "actual": 156.934793,
+              "exceedance": 0.2696,
+              "median": -22.151207,
+              "p5": -495.387707,
+              "p95": 514.4186679999985,
+              "p99": 827.4061030000003,
+              "percentile": 73.03999999999999
+            }
+          },
+          "total": {
+            "MA crossover": {
+              "actual": 310.81710200000003,
+              "exceedance": 0.1869,
+              "median": -26.89014799999999,
+              "p5": -625.841348,
+              "p95": 670.5734769999997,
+              "p99": 1377.9758220000006,
+              "percentile": 81.30999999999999
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 310.81710200000003,
+              "exceedance": 0.1869,
+              "median": -26.89014799999999,
+              "p5": -625.841348,
+              "p95": 670.5734769999997,
+              "p99": 1377.9758220000006,
+              "percentile": 81.30999999999999
+            },
+            "strategy": {
+              "actual": 310.81710200000003,
+              "exceedance": 0.1869,
+              "median": -26.89014799999999,
+              "p5": -625.841348,
+              "p95": 670.5734769999997,
+              "p99": 1377.9758220000006,
+              "percentile": 81.30999999999999
+            }
+          }
+        },
+        "global": {
+          "total": {
+            "MA crossover": {
+              "actual": 380.71354,
+              "exceedance": 0.16089198501450133,
+              "median": -12.86596,
+              "p5": -664.32886,
+              "p95": 671.86969,
+              "p99": 1004.3931399999981,
+              "percentile": 83.91080149854987
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 380.71354,
+              "exceedance": 0.16089198501450133,
+              "median": -12.86596,
+              "p5": -664.32886,
+              "p95": 671.86969,
+              "p99": 1004.3931399999981,
+              "percentile": 83.91080149854987
+            },
+            "strategy": {
+              "actual": 380.71354,
+              "exceedance": 0.16089198501450133,
+              "median": -12.86596,
+              "p5": -664.32886,
+              "p95": 671.86969,
+              "p99": 1004.3931399999981,
+              "percentile": 83.91080149854987
+            }
+          }
+        },
+        "quarterly": {
+          "total": {
+            "MA crossover": {
+              "actual": 219.50548199999997,
+              "exceedance": 0.2831,
+              "median": -35.395267999999994,
+              "p5": -698.250993,
+              "p95": 820.1593069999986,
+              "p99": 1417.2028370000007,
+              "percentile": 71.69
+            },
+            "gate increment": {
+              "actual": 0.0,
+              "exceedance": 1.0,
+              "median": 0.0,
+              "p5": 0.0,
+              "p95": 0.0,
+              "p99": 0.0,
+              "percentile": 0.0
+            },
+            "gated 1 oz": {
+              "actual": 219.50548199999997,
+              "exceedance": 0.2831,
+              "median": -35.395267999999994,
+              "p5": -698.250993,
+              "p95": 820.1593069999986,
+              "p99": 1417.2028370000007,
+              "percentile": 71.69
+            },
+            "strategy": {
+              "actual": 219.50548199999997,
+              "exceedance": 0.2831,
+              "median": -35.395267999999994,
+              "p5": -698.250993,
+              "p95": 820.1593069999986,
+              "p99": 1417.2028370000007,
+              "percentile": 71.69
+            }
+          }
+        }
+      }
+    },
+    "replicates": 10000,
+    "seed": 42
+  },
+  "with_holdout": []
+}
