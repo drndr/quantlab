@@ -21,6 +21,7 @@ STAMPS = {
     "trend_based_gates_v3.yaml": "7232b1cadb800d17299b20bb56a400d73d7b62bb63c28e6fb70f39544fc1dc7a",
     "trend_based_gates_v4.yaml": "9368cbb73c33888399772635107b5bc31f9bc90df112d568c51818ef4a03b50e",
     "trend_based_gates_v5.yaml": "9c964c57ed0172e0258953d648f6724a6cd72682ba93867e4d930a7871c81b3c",
+    "trend_based_gates_v6.yaml": "cb8860283ee57870d9ce0cff3fe4968f29410e545dc211987421ca4b1c9c0a1f",
 }
 
 

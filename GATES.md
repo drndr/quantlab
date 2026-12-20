@@ -26,6 +26,7 @@ Results of switching gates on and off are in [JOURNAL.md](JOURNAL.md).
 | `htf_confirm` | entry filter, 15m | no | Only long when the 15m SMA fast is above slow |
 | `corr` | entry filter + sizing | no | Only enter when gold's correlation with silver/EURUSD is stable; size by confirmations |
 | `time_filter` | force flat | yes | Flat around calendar events (FOMC) and in blocked months (June) |
+| `clock_block` | force flat / entry block | yes | Flat (or block new entries) during a scheduled local-clock window (e.g. LBMA AM fix) |
 | `fix_bounce` | overlay | no (v5) | Long during a scheduled local-clock window, optionally gated by prior-day volatility |
 | `ema_strength_sizing` | sizing, 15m | no (v1, v3) | Size 2 instead of 1 when the trend is strong at entry |
 | `seasonality_cap` | sizing | no | Cap the size in chosen months |
@@ -93,6 +94,11 @@ The run fails if a configured event isn't in the calendar or the calendar doesn'
 **Unscheduled events** (`scheduled` = no in the calendar: 2019-10-11, the 2020 emergency actions) have no
 "before" window, and only decisions made after the release react to them. A position held when one hits
 is closed at the next decision and stays out until `post_hours` have passed.
+
+### `clock_block`
+**Purpose:** avoid holding long positions through recurring intraday selling pressure (in v6, the 10:30 `Europe/London` LBMA AM gold auction).
+**How:** blocks weekday (when `weekdays_only: true`) decision bars in `[start_hhmm, start_hhmm + duration_minutes)` in `tz` (DST-aware; wraps cleanly across midnight). Under the engine's one-bar lag on 5m bars, `start_hhmm: "10:20"` and `duration_minutes: 10` zeroes decisions on 10:20 and 10:25 London, exiting at the 10:25 close and re-entering at the 10:35 close (holding 0 oz across 10:25–10:35 London). Supports `mode: "force_flat"` (zeroes all positions during the window; place after `shock_exit` so temporary exits do not split segments upstream of it) and `mode: "suppress_entry"` (blocks new entries during the window without closing open trades).
+**Canonical (v6):** `start_hhmm "10:20", duration_minutes 10, tz "Europe/London", weekdays_only true, mode "force_flat"`, placed after `shock_exit`.
 
 ## Sizing
 

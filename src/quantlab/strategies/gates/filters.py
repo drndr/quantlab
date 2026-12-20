@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from ...engine.backtest import prices_to_returns
 from ...time_filter import apply_time_filter
+from ...time_filter.core import _parse_hhmm
 
 from .registry import register_gate
 
@@ -370,3 +372,91 @@ class TimeFilterGate:
             positions,
             pd.Series(mask, index=positions.index),
         )
+
+
+@register_gate("clock_block")
+class ClockBlockGate:
+    """Avoid long exposure during a scheduled local-clock window (e.g. LBMA AM gold auction).
+
+    Timing
+    ------
+    ``start_hhmm`` is the first **decision** bar close in ``tz`` (DST-aware). Under the
+    engine's one-bar lag (``lag=1``) on 5m bars, ``start_hhmm="10:20"`` and
+    ``duration_minutes=10`` zeroes decisions on 10:20 and 10:25 London, exiting at the
+    10:25 close and re-entering at the 10:35 close (0 oz held across 10:25 -> 10:35
+    London, i.e., zero exposure on bars closing 10:30 and 10:35).
+
+    Modes
+    -----
+    - ``"force_flat"`` (default): sets positions to 0.0 during the window, exiting open
+      trades and re-entering once the window ends if the upstream signal is still long.
+      Place after ``shock_exit`` so temporary exits do not split segments upstream of it.
+    - ``"suppress_entry"``: blocks new entries during the window while holding already-open
+      positions unchanged.
+    """
+
+    data_requirements: dict[str, str] = {}
+
+    def __init__(
+        self,
+        *,
+        start_hhmm: str = "10:20",
+        duration_minutes: int = 10,
+        tz: str = "Europe/London",
+        weekdays_only: bool = True,
+        mode: str = "force_flat",
+    ):
+        sh, sm = _parse_hhmm(start_hhmm)
+        if not (0 <= sh <= 23 and 0 <= sm <= 59):
+            raise ValueError(f"Invalid start_hhmm: {start_hhmm!r}")
+        if duration_minutes <= 0 or duration_minutes > 24 * 60:
+            raise ValueError(f"duration_minutes must be in 1..1440, got {duration_minutes}")
+        if mode not in {"force_flat", "suppress_entry"}:
+            raise ValueError(f"mode must be 'force_flat' or 'suppress_entry', got {mode!r}")
+
+        self.start_hhmm = start_hhmm
+        self._start_min = sh * 60 + sm
+        self.duration_minutes = int(duration_minutes)
+        self.tz = str(tz)
+        self.weekdays_only = bool(weekdays_only)
+        self.mode = str(mode)
+
+    @property
+    def name(self) -> str:
+        return f"ClockBlock({self.start_hhmm}+{self.duration_minutes}m {self.tz}, {self.mode})"
+
+    def __call__(
+        self,
+        positions: pd.Series,
+        prices: pd.Series,
+        context: dict | None = None,
+    ) -> pd.Series:
+        pos = positions.fillna(0.0).astype(float)
+        idx = pd.DatetimeIndex(pos.index)
+        if idx.tz is None:
+            idx_utc = idx.tz_localize("UTC")
+        else:
+            idx_utc = idx.tz_convert("UTC")
+
+        t_loc = idx_utc.tz_convert(self.tz)
+        mins = t_loc.hour * 60 + t_loc.minute
+        end_min = self._start_min + self.duration_minutes
+        if end_min <= 24 * 60:
+            blocked = (mins >= self._start_min) & (mins < end_min)
+        else:
+            blocked = (mins >= self._start_min) | (mins < (end_min % (24 * 60)))
+        if self.weekdays_only:
+            blocked = blocked & (t_loc.dayofweek < 5)
+
+        out = pos.to_numpy(dtype=float).copy()
+        blk = np.asarray(blocked, dtype=bool)
+        if self.mode == "force_flat":
+            out[blk] = 0.0
+        else:
+            in_pos = False
+            for i in range(len(out)):
+                if blk[i] and not in_pos and out[i] > 0.0:
+                    out[i] = 0.0
+                in_pos = out[i] > 0.0
+
+        return pd.Series(out, index=pos.index, name=pos.name, dtype=float)

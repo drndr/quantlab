@@ -89,8 +89,9 @@ CASES: dict[str, Case] = {
     "no_recovery_exit": _case(_gate("no_recovery_exit", bar_n=12, min_ret=0.0)),
     "profit_milestone": _case(_gate("profit_milestone", bar_n=12, milestone_ret=0.002)),
     "rolling_max_exit": _case(_gate("rolling_max_exit", window_bars=12, min_bars=12, min_peak_ret=0.001)),
-    # overlays
+    # overlays & clock windows
     "fix_bounce": _case(_gate("fix_bounce", start_hhmm="15:00", duration_minutes=25, vol_days=5, min_vol_pct=10.0)),
+    "clock_block": _case(_gate("clock_block", start_hhmm="10:20", duration_minutes=10, tz="Europe/London")),
     # engine
     "margin_check": _case(SIZING, leverage=5.0, differs_from="ema_strength_sizing"),
     "warmup": _case(periods={"warmup_days": 5}),

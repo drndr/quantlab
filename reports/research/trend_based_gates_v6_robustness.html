@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>trend_based_gates_v6 · Robustness report · Quantlab</title>
+  <style>#heatmap { font-size:12px }
+#heatmap :is(td,th):not(:first-child) { text-align:center; padding:9px 6px }
+#heatmap td:not(:first-child,:last-child) {
+  border:2px solid var(--surface);
+  border-radius:6px;
+  background:#24272e;
+  --alpha:clamp(.06, .06 + var(--magnitude) * .016, .42);
+}
+#heatmap td.gain:not(:last-child) { background:rgb(37 174 124 / var(--alpha)); color:#9af3d0 }
+#heatmap td.loss:not(:last-child) { background:rgb(220 75 76 / var(--alpha)); color:#ffb5af }
+#heatmap .missing { color:var(--muted) }
+#heatmap td:last-child { font-weight:600 }
+.card p.note { margin:0; padding:12px 22px; font-size:12px }
+.checks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-block:1px solid var(--line) }
+.checks dl { padding:12px 22px }
+.checks dl + dl { border-left:1px solid var(--line) }
+.checks div { display:flex; gap:8px; align-items:baseline; justify-content:space-between; padding:5px 0 }
+.checks dd { font-size:15px; letter-spacing:0; white-space:nowrap }
+.checks div:first-child dd { color:var(--gold) }
+.starts h2 { display:inline }
+.start-options { display:flex; flex-wrap:wrap; gap:4px; padding:0 20px 14px }
+.start-options button { padding:6px 12px; color:#bdc2cd; border-radius:6px; background:#24272e; font-size:13px }
+.start-options button[aria-pressed=true] { color:#17191e; background:var(--gold); font-weight:600 }
+.starts .summary { grid-template-columns:repeat(5,1fr); border-block:1px solid var(--line); padding-block:14px }
+.starts dd { font-size:21px }
+.starts #start-median,.starts .actual { color:var(--gold) }
+.starts .plot { margin:22px 22px 36px 78px; cursor:crosshair; touch-action:pan-y }
+.start-bar { flex:1; position:relative }
+.start-bar i { position:absolute; left:10%; width:80%; background:#79a9dc; min-height:2px; border-radius:2px }
+.start-bar i.loss { background:#ff8984 }
+.start-bar.selected { background:#efbd671c }
+.start-bar.selected i { background:var(--gold) }
+.starts .empty { position:absolute; inset:44% 0 auto; text-align:center }
+#start-detail { display:flex; flex-wrap:wrap; gap:8px 18px; padding:12px 22px; background:#202229;
+  justify-content:space-between; color:var(--muted); font-size:13px }
+#start-detail b { font-weight:600; color:#f3f4f6; white-space:nowrap }
+#start-detail .actual { color:var(--gold) }
+#start-detail .gain { color:#64d7ac }
+#start-detail .loss { color:#ff8984 }
+@media (max-width:920px) {
+  .starts .summary { grid-template-columns:repeat(3,1fr); row-gap:12px }
+  .starts .summary div:nth-child(4) { border:none }
+}
+@media (max-width:640px) {
+  .starts .summary { grid-template-columns:repeat(2,1fr) }
+  .starts .summary div:nth-child(odd) { border:none }
+  .starts .summary div:nth-child(4) { border-left:1px solid var(--line) }
+  .starts .plot { margin-inline:58px 12px }
+  .start-options { padding-inline:12px }
+  .start-options button { font-size:12px; padding:6px 9px }
+  #start-detail { padding:10px 14px; gap:5px 12px; font-size:12px }
+}
+.charts.shifts { border-block:1px solid var(--line); gap:1px; background:var(--line) }
+.shifts .chart { background:var(--surface) }
+.shifts svg { display:block; width:100%; margin-top:14px; fill:#79a9dc }
+.shifts .chart:has(.badge) svg { fill:var(--holdout) }
+.shifts rect:hover { fill:#c4defa }
+.shifts .actual,.shifts b { color:var(--gold); font-weight:600 }
+.shifts .heading.note { font-size:12px; margin-bottom:12px }
+.feeds { --duka:#82baff }
+.feed-body { display:grid; grid-template-columns:1.15fr 1fr; border-block:1px solid var(--line) }
+.feeds .chart { min-width:0; border-top:1px solid var(--line) }
+.feeds .canvas { height:228px }
+.feeds .curve,.feeds .heading.note span:first-child,.feeds .tip div:first-child { color:var(--duka) }
+.feeds .heading.note span:last-child,.feeds .guide + .guide,.feeds .tip div + div { color:var(--gold) }
+.feeds .tip div + div { margin-top:5px }
+.feeds polyline + polyline { stroke:var(--gold); stroke-dasharray:6 3 }
+.feeds .scroll { border-radius:0; border-left:1px solid var(--line) }
+.feeds table { height:100% }
+.feeds .summary { border-bottom:1px solid var(--line) }
+.feeds dd { font-size:22px }
+@media (max-width:980px) {
+  .feed-body { grid-template-columns:minmax(0,1fr) }
+  .feeds .scroll { border-left:0 }
+  .feeds .summary { grid-template-columns:1fr 1fr; row-gap:14px }
+  .feeds .summary div:nth-child(odd) { border:none }
+}
+@media (max-width:1060px) {
+  .checks { grid-template-columns:1fr }
+  .checks dl + dl { border:0; border-top:1px solid var(--line) }
+}
+@media (max-width:640px) {
+  .checks dl,.card p.note { padding:10px 14px }
+  .checks dd { font-size:14px }
+  header .brand { flex-wrap:wrap; height:auto; padding-block:12px }
+}
+.plot { flex:1; position:relative; display:flex; margin:40px 0 32px 49px }
+.grid { position:absolute; left:0; width:100%; border-top:1px dashed #35383f; font-size:11px; color:var(--muted) }
+.grid span { position:absolute; right:calc(100% + 8px); white-space:nowrap; line-height:0 }
+.zero { border-top:1px solid #60636b }
+.curve { margin:30px 9px 31px 54px; color:var(--gold); cursor:crosshair; touch-action:pan-y }
+.curve svg { position:absolute; width:100%; height:100%; overflow:visible; stroke-width:1.75 }
+.date { position:absolute; top:calc(100% + 11px); color:#bec2cb; font-size:12px; white-space:nowrap }
+.guide { position:absolute; height:100%; border-left:1px dashed #b5bac5 }
+.guide i { display:block; position:absolute; width:10px; height:10px; background:currentColor; border:2px solid var(--surface);
+  border-radius:50%; transform:translate(-55%,-50%) }
+.tip { position:absolute; padding:7px 10px; background:#101115f5; color:#f3f4f6; border:1px solid #454851;
+  white-space:pre; border-radius:6px; font-size:12px; line-height:1.65; pointer-events:none }
+.tip::first-line { color:#b5bac5; font-size:11px }
+:root {
+  color-scheme:dark;
+  --surface:#191b20;
+  --line:#303238;
+  --muted:#a5abb8;
+  --gold:#efbd67;
+  --holdout:#c1aeff;
+  font:14px/1.45 "Segoe UI",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  background:#101114;
+  color:#f3f4f6;
+}
+* { box-sizing:border-box }
+body,h1,h2,h3,dl,dd { margin:0 }
+.wrap { width:min(1136px,92%); margin:auto }
+header { background:#15161a; border-bottom:1px solid var(--line) }
+.brand,.heading,.instrument { display:flex; align-items:center; gap:10px }
+.brand { height:60px }
+.brand svg { width:29px; fill:var(--gold) }
+.brand strong { font-size:20px; letter-spacing:-.7px }
+.kind { margin-left:6px; border-left:1px solid #404249; padding-left:16px; color:#bec2cb; font-weight:500 }
+.instrument { margin-left:auto; font-size:13px; font-weight:600 }
+.instrument b { color:#b8bdc6; background:#23262c; border-radius:5px; padding:2px 7px; font-size:12px }
+main { padding:22px 0 32px; display:grid; grid-template-columns:minmax(0,1fr); gap:18px }
+h1 { font-size:26px; letter-spacing:-.8px; overflow-wrap:anywhere; font-weight:600 }
+h2,h3 { font-size:17px; letter-spacing:-.3px; font-weight:600 }
+.heading { justify-content:space-between; flex-wrap:wrap }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:14px; min-width:0 }
+.summary { display:grid; grid-template-columns:repeat(4,1fr); padding:18px 0 }
+.summary div { padding:0 22px }
+.summary div + div { border-left:1px solid var(--line) }
+dt,.note,.costs-label,.costs-detail { color:var(--muted); font-size:13px }
+dd { font-size:26px; font-weight:600; letter-spacing:-.65px }
+.gain { color:#64d7ac }
+.loss { color:#ff8984 }
+.legend,.badge,.holdout td:first-child,.curve.holdout { color:var(--holdout) }
+.legend::before,.badge::before,.holdout td:first-child::before {
+  content:""; display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:2px;
+  background:repeating-linear-gradient(135deg,#ffffff45 0 2px,transparent 2px 6px) #8a71cc;
+}
+.badge { font-size:12px; font-weight:500; margin-left:8px; letter-spacing:0 }
+.table-heading { padding:14px 22px }
+.scroll { overflow:auto; border-radius:0 0 14px 14px }
+table { width:100%; border-spacing:0; font-size:13px; white-space:nowrap }
+th,td { padding:10px 9px; text-align:right; border-top:1px solid var(--line) }
+th { background:#202229; font-size:12px; color:#bdc2cd; font-weight:500 }
+th:first-child,td:first-child { position:sticky; left:0; text-align:left; padding-left:22px }
+td:first-child { font-weight:600; background:var(--surface) }
+th:last-child,td:last-child { padding-right:22px }
+tr:hover td { background:#23262c }
+button,summary { cursor:pointer; font:inherit; color:inherit }
+button { padding:0; border:0; background:none }
+th button::after { content:"↕"; margin-left:4px; color:#878e9d }
+th[aria-sort=ascending] button::after { content:"↑" }
+th[aria-sort=descending] button::after { content:"↓" }
+th[aria-sort] button,th[aria-sort] button::after,button:hover,summary:hover { color:var(--gold) }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+.charts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+.chart { padding:16px 21px }
+.chart .note b { font-size:15px; color:#f3f4f6; font-weight:600; margin-left:4px }
+.canvas { display:flex; height:235px; align-items:stretch }
+.curve svg { fill:none; stroke:currentColor; stroke-linejoin:round; stroke-linecap:round }
+.empty { margin:auto; color:var(--muted) }
+summary { padding:14px 22px; font-weight:600 }
+summary::marker { color:var(--muted) }
+.costs { padding:0 22px 14px }
+.costs-title { display:none }
+.costs-row { display:grid; grid-template-columns:130px 190px 1fr; gap:10px; padding:6px 0; font-size:13px }
+@media (max-width:900px) {
+  .charts { grid-template-columns:1fr }
+}
+@media (max-width:640px) {
+  main { gap:14px; padding-top:16px }
+  .brand { height:54px; gap:6px }
+  .brand strong { font-size:17px }
+  .kind { padding-left:9px; font-size:12px }
+  .instrument { font-size:11px; gap:5px }
+  h1 { font-size:22px }
+  h2,h3 { font-size:15px }
+  .summary { grid-template-columns:1fr 1fr; row-gap:14px; padding:14px 0 }
+  .summary div { padding:0 14px }
+  .summary div:nth-child(odd) { border:none }
+  dd { font-size:22px }
+  .chart,.table-heading,summary { padding:13px 14px }
+  .heading { gap:5px }
+  .note,dt,.badge { font-size:12px }
+  th:first-child,td:first-child { padding-left:14px; border-right:1px solid var(--line) }
+  .canvas { height:215px }
+  .curve { margin:24px 4px 28px 44px }
+  .date,.grid { font-size:10px }
+  .costs { padding:0 14px 12px }
+  .costs-row { grid-template-columns:1fr auto; gap:3px }
+  .costs-detail { grid-column:1/-1 }
+}
+</style>
+</head>
+<body>
+  <header><div class="wrap brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23V13l6-4v14zm10 0V6l6-4v21zm10 0V11l6-4v16zM4 26h16l5 4H9z"/></svg>
+    <strong>Quantlab</strong><span class="kind">Robustness report</span><span class="instrument">XAUUSD <b>5m</b></span>
+  </div></header>
+  <main class="wrap">
+    <h1>trend_based_gates_v6</h1>
+    <section class="card">
+      <div class="heading table-heading"><h2>Yearly breakdown</h2><span class="note">Each year starts independently</span></div>
+      <div class="scroll">
+      <table id="perf-table">
+        <thead><tr><th data-sort="text">Period</th><th data-sort="num">PnL</th><th data-sort="num">Buy &amp; hold</th><th data-sort="num">vs B&amp;H</th><th data-sort="num">Max DD</th><th data-sort="num">Sharpe</th><th data-sort="text">Sharpe CI</th><th data-sort="num">Win Rate</th><th data-sort="num">Avg Win</th><th data-sort="num">Avg Loss</th><th data-sort="num">Exposure%</th><th data-sort="num"># Trades</th></tr></thead>
+        <tbody><tr class="holdout"><td>2019</td>
+          <td class="loss">-5.29%</td><td>18.39%</td>
+          <td class="loss">-23.68 pp</td>
+          <td class="loss">-21.12%</td>
+          <td>-0.27</td><td>-2.42 / 1.57</td>
+          <td>36.95%</td><td>0.88%</td><td>-0.55%</td>
+          <td>21.72%</td><td>203</td></tr><tr><td>2020</td>
+          <td class="gain">36.50%</td><td>24.81%</td>
+          <td class="gain">+11.69 pp</td>
+          <td class="loss">-11.83%</td>
+          <td>1.34</td><td>-0.14 / 2.69</td>
+          <td>40.18%</td><td>1.63%</td><td>-0.83%</td>
+          <td>24.44%</td><td>219</td></tr><tr><td>2021</td>
+          <td class="gain">3.28%</td><td>-4.15%</td>
+          <td class="gain">+7.43 pp</td>
+          <td class="loss">-17.15%</td>
+          <td>-0.07</td><td>-2.16 / 1.72</td>
+          <td>37.07%</td><td>1.33%</td><td>-0.74%</td>
+          <td>22.24%</td><td>205</td></tr><tr><td>2022</td>
+          <td class="gain">5.49%</td><td>-0.43%</td>
+          <td class="gain">+5.93 pp</td>
+          <td class="loss">-19.38%</td>
+          <td>0.42</td><td>-1.33 / 1.99</td>
+          <td>37.30%</td><td>1.59%</td><td>-0.87%</td>
+          <td>19.90%</td><td>185</td></tr><tr><td>2023</td>
+          <td class="gain">43.41%</td><td>12.72%</td>
+          <td class="gain">+30.69 pp</td>
+          <td class="loss">-15.36%</td>
+          <td>1.52</td><td>-0.66 / 3.09</td>
+          <td>36.36%</td><td>1.73%</td><td>-0.68%</td>
+          <td>22.01%</td><td>198</td></tr><tr><td>2024</td>
+          <td class="gain">57.25%</td><td>27.11%</td>
+          <td class="gain">+30.15 pp</td>
+          <td class="loss">-19.59%</td>
+          <td>1.87</td><td>-0.01 / 3.71</td>
+          <td>40.17%</td><td>1.91%</td><td>-0.92%</td>
+          <td>25.48%</td><td>234</td></tr><tr><td>2025</td>
+          <td class="gain">264.13%</td><td>64.52%</td>
+          <td class="gain">+199.61 pp</td>
+          <td class="loss">-9.24%</td>
+          <td>3.61</td><td>2.15 / 4.95</td>
+          <td>42.62%</td><td>2.43%</td><td>-0.81%</td>
+          <td>31.21%</td><td>237</td></tr><tr class="holdout"><td>2026</td>
+          <td class="gain">168.66%</td><td>-15.62%</td>
+          <td class="gain">+184.28 pp</td>
+          <td class="loss">-18.56%</td>
+          <td>2.31</td><td>-0.06 / 4.24</td>
+          <td>38.29%</td><td>4.10%</td><td>-1.48%</td>
+          <td>18.24%</td><td>175</td></tr></tbody>
+      </table>
+    </div>
+    </section>
+    <section class="card">
+      <div class="heading table-heading"><h2>Monthly breakdown</h2><span class="note"><span class="legend">Holdouts</span> excluded from summaries</span></div>
+      <div class="scroll">
+      <table id="heatmap">
+        <thead><tr><th>Year</th><th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th><th>Total</th></tr></thead>
+        <tbody><tr class="holdout"><td>2019</td><td class="gain" style="--magnitude:4.036">4.04%</td><td class="loss" style="--magnitude:0.370">-0.37%</td><td class="gain" style="--magnitude:2.155">2.15%</td><td class="gain" style="--magnitude:0.071">0.07%</td><td class="loss" style="--magnitude:2.169">-2.17%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="loss" style="--magnitude:0.473">-0.47%</td><td class="gain" style="--magnitude:3.961">3.96%</td><td class="loss" style="--magnitude:6.888">-6.89%</td><td class="loss" style="--magnitude:5.697">-5.70%</td><td class="loss" style="--magnitude:3.222">-3.22%</td><td class="gain" style="--magnitude:3.307">3.31%</td><td class="loss">-5.29%</td></tr><tr><td>2020</td><td class="gain" style="--magnitude:10.302">10.30%</td><td class="gain" style="--magnitude:7.683">7.68%</td><td class="gain" style="--magnitude:4.009">4.01%</td><td class="gain" style="--magnitude:7.098">7.10%</td><td class="gain" style="--magnitude:4.380">4.38%</td><td class="loss" style="--magnitude:0.041">-0.04%</td><td class="gain" style="--magnitude:1.420">1.42%</td><td class="gain" style="--magnitude:10.016">10.02%</td><td class="loss" style="--magnitude:8.200">-8.20%</td><td class="loss" style="--magnitude:1.736">-1.74%</td><td class="gain" style="--magnitude:2.972">2.97%</td><td class="loss" style="--magnitude:1.400">-1.40%</td><td class="gain">36.50%</td></tr><tr><td>2021</td><td class="gain" style="--magnitude:4.590">4.59%</td><td class="gain" style="--magnitude:1.334">1.33%</td><td class="loss" style="--magnitude:12.468">-12.47%</td><td class="gain" style="--magnitude:5.656">5.66%</td><td class="gain" style="--magnitude:14.901">14.90%</td><td class="gain" style="--magnitude:0.014">0.01%</td><td class="loss" style="--magnitude:5.861">-5.86%</td><td class="loss" style="--magnitude:0.813">-0.81%</td><td class="loss" style="--magnitude:1.274">-1.27%</td><td class="gain" style="--magnitude:1.427">1.43%</td><td class="loss" style="--magnitude:9.774">-9.77%</td><td class="gain" style="--magnitude:5.543">5.54%</td><td class="gain">3.28%</td></tr><tr><td>2022</td><td class="loss" style="--magnitude:2.593">-2.59%</td><td class="gain" style="--magnitude:8.493">8.49%</td><td class="gain" style="--magnitude:6.662">6.66%</td><td class="gain" style="--magnitude:1.512">1.51%</td><td class="loss" style="--magnitude:2.398">-2.40%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="gain" style="--magnitude:0.477">0.48%</td><td class="loss" style="--magnitude:2.109">-2.11%</td><td class="loss" style="--magnitude:9.392">-9.39%</td><td class="gain" style="--magnitude:3.596">3.60%</td><td class="loss" style="--magnitude:0.599">-0.60%</td><td class="gain" style="--magnitude:1.844">1.84%</td><td class="gain">5.49%</td></tr><tr><td>2023</td><td class="gain" style="--magnitude:3.019">3.02%</td><td class="loss" style="--magnitude:4.358">-4.36%</td><td class="gain" style="--magnitude:29.858">29.86%</td><td class="loss" style="--magnitude:4.863">-4.86%</td><td class="loss" style="--magnitude:4.254">-4.25%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="loss" style="--magnitude:5.449">-5.45%</td><td class="gain" style="--magnitude:2.815">2.82%</td><td class="loss" style="--magnitude:5.748">-5.75%</td><td class="gain" style="--magnitude:12.707">12.71%</td><td class="gain" style="--magnitude:7.809">7.81%</td><td class="gain" style="--magnitude:11.872">11.87%</td><td class="gain">43.41%</td></tr><tr><td>2024</td><td class="loss" style="--magnitude:4.088">-4.09%</td><td class="loss" style="--magnitude:7.223">-7.22%</td><td class="gain" style="--magnitude:17.386">17.39%</td><td class="loss" style="--magnitude:1.854">-1.85%</td><td class="gain" style="--magnitude:18.809">18.81%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="gain" style="--magnitude:23.767">23.77%</td><td class="loss" style="--magnitude:17.628">-17.63%</td><td class="gain" style="--magnitude:12.276">12.28%</td><td class="gain" style="--magnitude:9.049">9.05%</td><td class="gain" style="--magnitude:8.892">8.89%</td><td class="loss" style="--magnitude:2.134">-2.13%</td><td class="gain">57.25%</td></tr><tr><td>2025</td><td class="gain" style="--magnitude:24.343">24.34%</td><td class="gain" style="--magnitude:9.810">9.81%</td><td class="gain" style="--magnitude:23.512">23.51%</td><td class="gain" style="--magnitude:59.458">59.46%</td><td class="gain" style="--magnitude:22.650">22.65%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="gain" style="--magnitude:5.640">5.64%</td><td class="loss" style="--magnitude:10.208">-10.21%</td><td class="gain" style="--magnitude:40.367">40.37%</td><td class="gain" style="--magnitude:49.895">49.89%</td><td class="gain" style="--magnitude:24.032">24.03%</td><td class="gain" style="--magnitude:14.635">14.64%</td><td class="gain">264.13%</td></tr><tr class="holdout"><td>2026</td><td class="gain" style="--magnitude:142.351">142.35%</td><td class="loss" style="--magnitude:3.553">-3.55%</td><td class="gain" style="--magnitude:9.106">9.11%</td><td class="loss" style="--magnitude:2.082">-2.08%</td><td class="loss" style="--magnitude:11.345">-11.34%</td><td class="" style="--magnitude:0.000">0.00%</td><td class="gain" style="--magnitude:12.723">12.72%</td><td class="gain" style="--magnitude:54.242">54.24%</td><td class="loss" style="--magnitude:6.662">-6.66%</td><td class="loss" style="--magnitude:8.091">-8.09%</td><td class="gain" style="--magnitude:10.782">10.78%</td><td class="loss" style="--magnitude:28.809">-28.81%</td><td class="gain">168.66%</td></tr></tbody>
+      </table>
+    </div>
+      <p class="note">Each month shows the change in equity from the same yearly run, as a percentage of that year’s starting balance. A dash means no data. Last close 18 Dec 2026, 22:00 UTC.</p>
+    </section>
+    <section class="card">
+      <div class="heading table-heading"><h2>Profit concentration</h2><span class="note">Tuning years only</span></div>
+      <div class="checks">
+      <dl>
+        <div><dt>Sum of annual returns</dt><dd>410.07%</dd></div>
+        <div><dt>Without best year · 2025</dt><dd>145.93%</dd></div>
+        <div><dt>Without best month · Apr 2025</dt><dd>350.61%</dd></div>
+      </dl>
+      <dl>
+        <div><dt>Net P&amp;L</dt><dd>$4,100.65</dd></div>
+        <div><dt>Without best 5 trades</dt><dd>$3,171.80</dd></div>
+        <div><dt>Without best 5 days</dt><dd>$2,933.44</dd></div>
+      </dl>
+      <dl>
+        <div><dt>Best year’s share of profit</dt><dd>64.41%</dd></div>
+        <div><dt>Profitable months</dt><dd>43 / 72</dd></div>
+        <div><dt>Longest losing streak</dt><dd>13 trades</dd></div>
+      </dl>
+    </div>
+    <p class="note">Each check subtracts the selected contribution separately, without replaying trades. Losing streaks reset each year.</p>
+    </section>
+    <section class="card starts" id="start-sensitivity">
+      <div class="heading table-heading">
+        <div><h2>Start date sensitivity</h2><span class="badge">Includes holdouts</span></div>
+        <span class="note">84 monthly starts · $1,000.00 each · Ends 18 Dec 2026 UTC</span>
+      </div>
+      <div class="start-options" role="group" aria-label="Chart metric"><button type="button" data-key="pnl">Net P&amp;L</button><button type="button" data-key="sharpe">Sharpe</button><button type="button" data-key="dd">Max DD (%)</button><button type="button" data-key="dollars">Max DD ($)</button><button type="button" data-key="minimum">Min equity</button></div>
+      <dl class="summary">
+        <div><dt>Median</dt><dd id="start-median"></dd></div>
+        <div><dt>Worst <span id="worst-month"></span></dt><dd id="start-worst"></dd></div>
+        <div><dt>Profitable starts</dt><dd>100.0%</dd></div>
+        <div><dt>Drawdown over 20%</dt><dd>20.2%</dd></div>
+        <div><dt>Survived</dt><dd>84 / 84</dd></div>
+      </dl>
+      <div class="canvas"><div class="plot" id="start-plot" data-starts='[{&quot;start&quot;:&quot;2019-01&quot;,&quot;pnl&quot;:5770.408124368805,&quot;sharpe&quot;:1.3960490086904578,&quot;dd&quot;:-21.11653157585448,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:898.0829401549831,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-02&quot;,&quot;pnl&quot;:5730.050905896602,&quot;sharpe&quot;:1.3780249414690282,&quot;dd&quot;:-21.89257796405981,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:857.7257216827744,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-03&quot;,&quot;pnl&quot;:5733.755025341043,&quot;sharpe&quot;:1.3849531354559832,&quot;dd&quot;:-21.818980422873434,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:861.4298411272149,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-04&quot;,&quot;pnl&quot;:5712.209177688272,&quot;sharpe&quot;:1.3752218886365088,&quot;dd&quot;:-22.25414743198827,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:839.8839934744436,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-05&quot;,&quot;pnl&quot;:5711.501373101605,&quot;sharpe&quot;:1.401322544592728,&quot;dd&quot;:-22.268737821987305,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:839.1761888877764,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-06&quot;,&quot;pnl&quot;:5733.191382845488,&quot;sharpe&quot;:1.4143606406038052,&quot;dd&quot;:-21.830147559201208,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:860.8661986316596,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-07&quot;,&quot;pnl&quot;:5733.191382845488,&quot;sharpe&quot;:1.4217285804551307,&quot;dd&quot;:-21.830147559201208,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:860.8661986316596,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-08&quot;,&quot;pnl&quot;:5737.917015779655,&quot;sharpe&quot;:1.435217402602201,&quot;dd&quot;:-21.736873538160474,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:865.5918315658272,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-09&quot;,&quot;pnl&quot;:5698.304221557715,&quot;sharpe&quot;:1.4307397915147657,&quot;dd&quot;:-20.439890023100205,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:825.9790373438872,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-10&quot;,&quot;pnl&quot;:5767.186568613267,&quot;sharpe&quot;:1.5088665437524658,&quot;dd&quot;:-14.966818742427835,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:894.8613843994434,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-11&quot;,&quot;pnl&quot;:5824.231218891048,&quot;sharpe&quot;:1.5800498402261687,&quot;dd&quot;:-14.455430752899478,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:951.9060346772247,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2019-12&quot;,&quot;pnl&quot;:5856.382179974381,&quot;sharpe&quot;:1.619150447670552,&quot;dd&quot;:-14.182314728839629,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:984.0569957605574,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-01&quot;,&quot;pnl&quot;:5823.316750672156,&quot;sharpe&quot;:1.591467617091491,&quot;dd&quot;:-14.463352914607563,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:998.1670000000003,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-02&quot;,&quot;pnl&quot;:5718.875246669382,&quot;sharpe&quot;:1.549292417068675,&quot;dd&quot;:-15.42908660569945,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:971.3578638944458,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-03&quot;,&quot;pnl&quot;:5643.47294238049,&quot;sharpe&quot;:1.4907791217757167,&quot;dd&quot;:-16.210529225044688,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:929.8998626750005,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-04&quot;,&quot;pnl&quot;:5603.383673904103,&quot;sharpe&quot;:1.5112292395200295,&quot;dd&quot;:-16.65912223830478,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:989.9105149444446,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-05&quot;,&quot;pnl&quot;:5532.402677986054,&quot;sharpe&quot;:1.4859253619746076,&quot;dd&quot;:-17.517422974963846,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:944.6283782916665,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-06&quot;,&quot;pnl&quot;:5489.01613112773,&quot;sharpe&quot;:1.4605128244990622,&quot;dd&quot;:-18.087019558868246,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:924.0579281702795,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-07&quot;,&quot;pnl&quot;:5490.236131127729,&quot;sharpe&quot;:1.4757901272148597,&quot;dd&quot;:-18.070497201694856,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:925.2779281702793,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-08&quot;,&quot;pnl&quot;:5474.811636740794,&quot;sharpe&quot;:1.5172522286800476,&quot;dd&quot;:-18.281637532789695,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:961.164000000001,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-09&quot;,&quot;pnl&quot;:5374.653809127234,&quot;sharpe&quot;:1.443655833235195,&quot;dd&quot;:-19.782557339531703,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:868.5042407266685,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-10&quot;,&quot;pnl&quot;:5456.655143082751,&quot;sharpe&quot;:1.515020163235651,&quot;dd&quot;:-18.536585694487663,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:950.5055746822154,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-11&quot;,&quot;pnl&quot;:5474.013144958578,&quot;sharpe&quot;:1.5601950397561417,&quot;dd&quot;:-18.292702203012045,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:967.8635765580461,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2020-12&quot;,&quot;pnl&quot;:5444.2944609058095,&quot;sharpe&quot;:1.5714835323741632,&quot;dd&quot;:-18.71425805078688,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:938.1448925052725,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-01&quot;,&quot;pnl&quot;:5437.606028107759,&quot;sharpe&quot;:1.5605930256728986,&quot;dd&quot;:-18.811825056774765,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:931.4564597072183,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-02&quot;,&quot;pnl&quot;:5391.705662433059,&quot;sharpe&quot;:1.5717540045128275,&quot;dd&quot;:-19.509858551965277,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:885.5560940325006,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-03&quot;,&quot;pnl&quot;:5378.369276408064,&quot;sharpe&quot;:1.578737260566759,&quot;dd&quot;:-19.722490787715465,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:872.2197080075009,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-04&quot;,&quot;pnl&quot;:5503.045568400527,&quot;sharpe&quot;:1.7029833845867122,&quot;dd&quot;:-17.898825092547643,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:999.85,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-05&quot;,&quot;pnl&quot;:5446.482720793036,&quot;sharpe&quot;:1.6759084848341426,&quot;dd&quot;:-18.6825563269289,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:970.0874093388688,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-06&quot;,&quot;pnl&quot;:5297.333834787541,&quot;sharpe&quot;:1.577492801050678,&quot;dd&quot;:-21.121210292415572,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:820.9385233333411,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-07&quot;,&quot;pnl&quot;:5297.333834787541,&quot;sharpe&quot;:1.5972993560574669,&quot;dd&quot;:-21.121210292415572,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:820.9385233333411,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-08&quot;,&quot;pnl&quot;:5355.943205320851,&quot;sharpe&quot;:1.6828249902146128,&quot;dd&quot;:-20.090691743778066,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:879.5478938666723,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-09&quot;,&quot;pnl&quot;:5364.076500690291,&quot;sharpe&quot;:1.7385654900967746,&quot;dd&quot;:-19.95557760334562,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:887.6811892361153,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-10&quot;,&quot;pnl&quot;:5376.273153584731,&quot;sharpe&quot;:1.7522040270065928,&quot;dd&quot;:-19.756333089476808,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:899.8778421305578,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-11&quot;,&quot;pnl&quot;:5362.546653756959,&quot;sharpe&quot;:1.7735790382979173,&quot;dd&quot;:-19.98085319772742,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:886.1513423027828,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2021-12&quot;,&quot;pnl&quot;:5460.287342856942,&quot;sharpe&quot;:1.9089191222144621,&quot;dd&quot;:-18.485016022746102,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:983.8920314027752,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-01&quot;,&quot;pnl&quot;:5400.2929850208375,&quot;sharpe&quot;:1.8813639688340387,&quot;dd&quot;:-19.37535411452328,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:923.8976735666694,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-02&quot;,&quot;pnl&quot;:5426.219663715279,&quot;sharpe&quot;:1.9434620691658626,&quot;dd&quot;:-18.98028388623193,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:949.8243522611117,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-03&quot;,&quot;pnl&quot;:5341.2938517419625,&quot;sharpe&quot;:1.838452012121074,&quot;dd&quot;:-20.338726287175067,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:945.2537937844305,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-04&quot;,&quot;pnl&quot;:5274.673880505871,&quot;sharpe&quot;:1.8486212486875626,&quot;dd&quot;:-16.54940594371128,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:878.6338225483335,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-05&quot;,&quot;pnl&quot;:5259.5588297519835,&quot;sharpe&quot;:1.853008728371288,&quot;dd&quot;:-16.27287836287561,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:863.5187717944455,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-06&quot;,&quot;pnl&quot;:5283.535456929761,&quot;sharpe&quot;:1.9040970859098318,&quot;dd&quot;:-15.962990006139123,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:887.4953989722229,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-07&quot;,&quot;pnl&quot;:5283.535456929761,&quot;sharpe&quot;:1.9224254560516743,&quot;dd&quot;:-15.962990006139123,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:887.4953989722229,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-08&quot;,&quot;pnl&quot;:5278.76450157976,&quot;sharpe&quot;:1.9483781926758772,&quot;dd&quot;:-16.023708526417334,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:882.724443622223,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-09&quot;,&quot;pnl&quot;:5299.851790868647,&quot;sharpe&quot;:2.001945672786942,&quot;dd&quot;:-15.758770274859046,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:903.8117329111109,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-10&quot;,&quot;pnl&quot;:5393.770057957522,&quot;sharpe&quot;:2.12589685911013,&quot;dd&quot;:-14.677896997558982,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:997.7300000000001,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-11&quot;,&quot;pnl&quot;:5357.805511201974,&quot;sharpe&quot;:2.1676132348663817,&quot;dd&quot;:-15.073810232068062,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:970.7610000000005,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2022-12&quot;,&quot;pnl&quot;:5363.796317757529,&quot;sharpe&quot;:2.166062795217006,&quot;dd&quot;:-15.006384919136329,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:985.8525241805559,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-01&quot;,&quot;pnl&quot;:5333.235985282807,&quot;sharpe&quot;:2.216544216944495,&quot;dd&quot;:-15.356792275799581,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:981.6597625333301,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-02&quot;,&quot;pnl&quot;:5303.048547741976,&quot;sharpe&quot;:2.2397240035254766,&quot;dd&quot;:-15.719369423905027,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:951.4723249924999,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-03&quot;,&quot;pnl&quot;:5347.219222749478,&quot;sharpe&quot;:2.294952885614217,&quot;dd&quot;:-15.194449945948152,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:995.6430000000001,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-04&quot;,&quot;pnl&quot;:5048.048341673387,&quot;sharpe&quot;:2.1487967635400422,&quot;dd&quot;:-18.987293846613372,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:822.5911696986141,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-05&quot;,&quot;pnl&quot;:5096.676415950605,&quot;sharpe&quot;:2.2559773508078167,&quot;dd&quot;:-17.992958591427644,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:871.2192439758352,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-06&quot;,&quot;pnl&quot;:5139.212252037826,&quot;sharpe&quot;:2.354221320443884,&quot;dd&quot;:-16.484774256439604,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:913.7550800630592,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-07&quot;,&quot;pnl&quot;:5138.612252037826,&quot;sharpe&quot;:2.3919680138997763,&quot;dd&quot;:-16.491314818391224,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:913.1550800630588,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-08&quot;,&quot;pnl&quot;:5193.700082923937,&quot;sharpe&quot;:2.516520869700442,&quot;dd&quot;:-15.911682508855185,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:968.2429109491679,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-09&quot;,&quot;pnl&quot;:5165.545354208103,&quot;sharpe&quot;:2.539966086603858,&quot;dd&quot;:-16.202741815146048,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:940.088182233335,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-10&quot;,&quot;pnl&quot;:5223.027171974772,&quot;sharpe&quot;:2.6416760463453697,&quot;dd&quot;:-15.619418425108211,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:997.5700000000003,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-11&quot;,&quot;pnl&quot;:5095.960434583102,&quot;sharpe&quot;:2.6294580635350786,&quot;dd&quot;:-16.96994353083152,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:999.85,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2023-12&quot;,&quot;pnl&quot;:5017.86658859977,&quot;sharpe&quot;:2.56459095495136,&quot;dd&quot;:-17.92233923703641,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:992.2969999999999,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-01&quot;,&quot;pnl&quot;:4899.14948005532,&quot;sharpe&quot;:2.5282354551590056,&quot;dd&quot;:-19.594035707941703,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:875.2641368055542,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-02&quot;,&quot;pnl&quot;:4940.027480055326,&quot;sharpe&quot;:2.6092553687290674,&quot;dd&quot;:-18.984310855067076,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:916.1421368055563,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-03&quot;,&quot;pnl&quot;:5014.0853432497815,&quot;sharpe&quot;:2.7049708496063865,&quot;dd&quot;:-17.97117427545396,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:990.2000000000004,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-04&quot;,&quot;pnl&quot;:4837.557532413654,&quot;sharpe&quot;:2.615744980511483,&quot;dd&quot;:-20.590448189516596,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:961.7925713472159,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-05&quot;,&quot;pnl&quot;:4856.934961066438,&quot;sharpe&quot;:2.7857075929917055,&quot;dd&quot;:-18.082164680841984,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:981.1699999999997,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-06&quot;,&quot;pnl&quot;:4668.849067874754,&quot;sharpe&quot;:2.629290358222745,&quot;dd&quot;:-20.750791044252537,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:977.0360000000004,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-07&quot;,&quot;pnl&quot;:4668.849067874754,&quot;sharpe&quot;:2.676792287596058,&quot;dd&quot;:-20.750791044252537,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:977.0360000000004,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-08&quot;,&quot;pnl&quot;:4431.927599655324,&quot;sharpe&quot;:2.4745675502090663,&quot;dd&quot;:-25.48932340653529,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:773.0609364722164,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-09&quot;,&quot;pnl&quot;:4607.464620583102,&quot;sharpe&quot;:2.8903472334516027,&quot;dd&quot;:-9.050682394617892,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:948.5979573999978,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-10&quot;,&quot;pnl&quot;:4484.705739330602,&quot;sharpe&quot;:2.87756607749556,&quot;dd&quot;:-9.929367833452174,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:963.3365021583327,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-11&quot;,&quot;pnl&quot;:4394.213473550048,&quot;sharpe&quot;:2.8730523256741396,&quot;dd&quot;:-10.694755586689764,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:993.8399999999998,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2024-12&quot;,&quot;pnl&quot;:4305.295195043382,&quot;sharpe&quot;:2.8599020372275854,&quot;dd&quot;:-9.370527392883087,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:959.4853522666685,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-01&quot;,&quot;pnl&quot;:4327.9714994383785,&quot;sharpe&quot;:2.898270919332509,&quot;dd&quot;:-9.240333403607703,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:993.1230000000002,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-02&quot;,&quot;pnl&quot;:4084.5419344425472,&quot;sharpe&quot;:2.722336081440161,&quot;dd&quot;:-10.86014090032278,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:998.1500000000002,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-03&quot;,&quot;pnl&quot;:3986.4454998317206,&quot;sharpe&quot;:2.742566065589854,&quot;dd&quot;:-11.685622742243362,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:952.1813017474987,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-04&quot;,&quot;pnl&quot;:3745.5407100758866,&quot;sharpe&quot;:2.5454728746372717,&quot;dd&quot;:-14.367549996951546,&quot;dollars&quot;:-494.7836152160835,&quot;minimum&quot;:898.8529999999987,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-05&quot;,&quot;pnl&quot;:3156.744627809144,&quot;sharpe&quot;:2.3646139666799195,&quot;dd&quot;:-15.532947238203398,&quot;dollars&quot;:-494.7836152161044,&quot;minimum&quot;:999.85,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-06&quot;,&quot;pnl&quot;:2930.247893842472,&quot;sharpe&quot;:2.359310640465181,&quot;dd&quot;:-17.86754923929177,&quot;dollars&quot;:-494.7836152161053,&quot;minimum&quot;:935.0272938333296,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-07&quot;,&quot;pnl&quot;:2930.247893842472,&quot;sharpe&quot;:2.3639261937105545,&quot;dd&quot;:-17.86754923929177,&quot;dollars&quot;:-494.7836152161053,&quot;minimum&quot;:935.0272938333296,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-08&quot;,&quot;pnl&quot;:2873.8458626008014,&quot;sharpe&quot;:2.4011325431627575,&quot;dd&quot;:-18.79890993347081,&quot;dollars&quot;:-494.7836152161053,&quot;minimum&quot;:878.6252625916671,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-09&quot;,&quot;pnl&quot;:2983.4976000091483,&quot;sharpe&quot;:2.660127197158059,&quot;dd&quot;:-13.223557725020907,&quot;dollars&quot;:-494.7836152161053,&quot;minimum&quot;:988.2770000000006,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-10&quot;,&quot;pnl&quot;:2567.0651908091077,&quot;sharpe&quot;:2.362288110786395,&quot;dd&quot;:-16.457730897098678,&quot;dollars&quot;:-494.7836152161053,&quot;minimum&quot;:925.7290000000005,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-11&quot;,&quot;pnl&quot;:2073.314042478558,&quot;sharpe&quot;:2.327119552265012,&quot;dd&quot;:-19.18897829671362,&quot;dollars&quot;:-494.7836152161053,&quot;minimum&quot;:928.6950000000002,&quot;survived&quot;:true},{&quot;start&quot;:&quot;2025-12&quot;,&quot;pnl&quot;:1838.1934991607923,&quot;sharpe&quot;:2.1218877771921463,&quot;dd&quot;:-17.314269315088094,&quot;dollars&quot;:-494.7836152161053,&quot;minimum&quot;:895.7758633749938,&quot;survived&quot;:true}]'
+        role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="83"></div></div>
+      <div id="start-detail"></div>
+      <p class="note">Each month starts a fresh account after indicator warm-up. Runs overlap, last at least
+      12 months and share the same end date. Earlier starts have more time to earn or lose money.
+      Survival requires positive equity and margin level above 50% at every close. Forced liquidation is not simulated. Excluded from scoring.</p>
+    </section>
+    <section class="card">
+      <div class="heading table-heading"><h2>Position shifts</h2><span class="note">Continuous periods · Seed 42</span></div>
+      <div class="charts shifts"><div class="chart">
+      <div class="heading"><h3>2020-2022</h3><span>Beat <b>89.9%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2020-2022">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$1,562.30 to -$1,446.01 · 2 shifts</title></rect><rect x="10" y="103.00" width="9" height="1.00" rx="1"><title>-$1,446.01 to -$1,329.73 · 10 shifts</title></rect><rect x="20" y="103.00" width="9" height="1.00" rx="1"><title>-$1,329.73 to -$1,213.45 · 10 shifts</title></rect><rect x="30" y="100.31" width="9" height="3.69" rx="1"><title>-$1,213.45 to -$1,097.16 · 38 shifts</title></rect><rect x="40" y="96.91" width="9" height="7.09" rx="1"><title>-$1,097.16 to -$980.88 · 73 shifts</title></rect><rect x="50" y="92.45" width="9" height="11.55" rx="1"><title>-$980.88 to -$864.60 · 119 shifts</title></rect><rect x="60" y="84.00" width="9" height="20.00" rx="1"><title>-$864.60 to -$748.31 · 206 shifts</title></rect><rect x="70" y="73.42" width="9" height="30.58" rx="1"><title>-$748.31 to -$632.03 · 315 shifts</title></rect><rect x="80" y="57.50" width="9" height="46.50" rx="1"><title>-$632.03 to -$515.75 · 479 shifts</title></rect><rect x="90" y="40.80" width="9" height="63.20" rx="1"><title>-$515.75 to -$399.46 · 651 shifts</title></rect><rect x="100" y="25.07" width="9" height="78.93" rx="1"><title>-$399.46 to -$283.18 · 813 shifts</title></rect><rect x="110" y="8.56" width="9" height="95.44" rx="1"><title>-$283.18 to -$166.90 · 983 shifts</title></rect><rect x="120" y="6.43" width="9" height="97.57" rx="1"><title>-$166.90 to -$50.61 · 1,005 shifts</title></rect><rect x="130" y="4.00" width="9" height="100.00" rx="1"><title>-$50.61 to $65.67 · 1,030 shifts</title></rect><rect x="140" y="9.73" width="9" height="94.27" rx="1"><title>$65.67 to $181.95 · 971 shifts</title></rect><rect x="150" y="16.33" width="9" height="87.67" rx="1"><title>$181.95 to $298.24 · 903 shifts</title></rect><rect x="160" y="31.57" width="9" height="72.43" rx="1"><title>$298.24 to $414.52 · 746 shifts</title></rect><rect x="170" y="51.28" width="9" height="52.72" rx="1"><title>$414.52 to $530.80 · 543 shifts</title></rect><rect x="180" y="64.68" width="9" height="39.32" rx="1"><title>$530.80 to $647.09 · 405 shifts</title></rect><rect x="190" y="78.95" width="9" height="25.05" rx="1"><title>$647.09 to $763.37 · 258 shifts</title></rect><rect x="200" y="87.59" width="9" height="16.41" rx="1"><title>$763.37 to $879.65 · 169 shifts</title></rect><rect x="210" y="95.55" width="9" height="8.45" rx="1"><title>$879.65 to $995.94 · 87 shifts</title></rect><rect x="220" y="99.15" width="9" height="4.85" rx="1"><title>$995.94 to $1,112.22 · 50 shifts</title></rect><rect x="230" y="100.70" width="9" height="3.30" rx="1"><title>$1,112.22 to $1,228.50 · 34 shifts</title></rect><rect x="240" y="102.54" width="9" height="1.46" rx="1"><title>$1,228.50 to $1,344.78 · 15 shifts</title></rect><rect x="250" y="102.83" width="9" height="1.17" rx="1"><title>$1,344.78 to $1,461.07 · 12 shifts</title></rect><rect x="260" y="103.00" width="9" height="1.00" rx="1"><title>$1,461.07 to $1,577.35 · 5 shifts</title></rect><rect x="270" y="103.00" width="9" height="1.00" rx="1"><title>$1,577.35 to $1,693.63 · 4 shifts</title></rect><rect x="280" y="103.00" width="9" height="1.00" rx="1"><title>$1,693.63 to $1,809.92 · 3 shifts</title></rect><rect x="290" y="103.00" width="9" height="1.00" rx="1"><title>$1,809.92 to $1,926.20 · 4 shifts</title></rect><rect x="300" y="103.00" width="9" height="1.00" rx="1"><title>$1,926.20 to $2,042.48 · 4 shifts</title></rect><rect x="320" y="103.00" width="9" height="1.00" rx="1"><title>$2,158.77 to $2,275.05 · 5 shifts</title></rect><rect x="330" y="103.00" width="9" height="1.00" rx="1"><title>$2,275.05 to $2,391.33 · 4 shifts</title></rect><rect x="340" y="103.00" width="9" height="1.00" rx="1"><title>$2,391.33 to $2,507.62 · 6 shifts</title></rect><rect x="350" y="103.00" width="9" height="1.00" rx="1"><title>$2,507.62 to $2,623.90 · 4 shifts</title></rect><rect x="360" y="103.00" width="9" height="1.00" rx="1"><title>$2,623.90 to $2,740.18 · 6 shifts</title></rect><rect x="370" y="103.00" width="9" height="1.00" rx="1"><title>$2,740.18 to $2,856.47 · 5 shifts</title></rect><rect x="380" y="103.00" width="9" height="1.00" rx="1"><title>$2,856.47 to $2,972.75 · 4 shifts</title></rect><rect x="390" y="103.00" width="9" height="1.00" rx="1"><title>$2,972.75 to $3,089.03 · 2 shifts</title></rect><rect x="400" y="103.00" width="9" height="1.00" rx="1"><title>$3,089.03 to $3,205.32 · 1 shifts</title></rect><rect x="410" y="103.00" width="9" height="1.00" rx="1"><title>$3,205.32 to $3,321.60 · 2 shifts</title></rect><rect x="420" y="103.00" width="9" height="1.00" rx="1"><title>$3,321.60 to $3,437.88 · 2 shifts</title></rect><rect x="430" y="103.00" width="9" height="1.00" rx="1"><title>$3,437.88 to $3,554.17 · 4 shifts</title></rect><rect x="440" y="103.00" width="9" height="1.00" rx="1"><title>$3,554.17 to $3,670.45 · 2 shifts</title></rect><rect x="450" y="103.00" width="9" height="1.00" rx="1"><title>$3,670.45 to $3,786.73 · 5 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$3,903.02 to $4,019.30 · 1 shifts</title></rect><path d="M182.00 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$1,562.30</span><span>$4,019.30</span></div>
+      <div class="heading"><span class="actual">Actual $554.07</span>
+        <span class="note">Middle 90% &nbsp; -$730.08 to $725.16</span></div>
+    </div><div class="chart">
+      <div class="heading"><h3>2023-2025</h3><span>Beat <b>99.4%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2023-2025">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$2,663.85 to -$2,423.08 · 3 shifts</title></rect><rect x="10" y="103.00" width="9" height="1.00" rx="1"><title>-$2,423.08 to -$2,182.30 · 4 shifts</title></rect><rect x="20" y="103.00" width="9" height="1.00" rx="1"><title>-$2,182.30 to -$1,941.53 · 13 shifts</title></rect><rect x="30" y="101.69" width="9" height="2.31" rx="1"><title>-$1,941.53 to -$1,700.75 · 33 shifts</title></rect><rect x="40" y="97.14" width="9" height="6.86" rx="1"><title>-$1,700.75 to -$1,459.98 · 98 shifts</title></rect><rect x="50" y="89.44" width="9" height="14.56" rx="1"><title>-$1,459.98 to -$1,219.20 · 208 shifts</title></rect><rect x="60" y="76.85" width="9" height="27.15" rx="1"><title>-$1,219.20 to -$978.43 · 388 shifts</title></rect><rect x="70" y="55.64" width="9" height="48.36" rx="1"><title>-$978.43 to -$737.65 · 691 shifts</title></rect><rect x="80" y="35.07" width="9" height="68.93" rx="1"><title>-$737.65 to -$496.88 · 985 shifts</title></rect><rect x="90" y="15.41" width="9" height="88.59" rx="1"><title>-$496.88 to -$256.10 · 1,266 shifts</title></rect><rect x="100" y="4.00" width="9" height="100.00" rx="1"><title>-$256.10 to -$15.33 · 1,429 shifts</title></rect><rect x="110" y="11.84" width="9" height="92.16" rx="1"><title>-$15.33 to $225.45 · 1,317 shifts</title></rect><rect x="120" y="21.56" width="9" height="82.44" rx="1"><title>$225.45 to $466.22 · 1,178 shifts</title></rect><rect x="130" y="42.35" width="9" height="61.65" rx="1"><title>$466.22 to $707.00 · 881 shifts</title></rect><rect x="140" y="59.98" width="9" height="44.02" rx="1"><title>$707.00 to $947.77 · 629 shifts</title></rect><rect x="150" y="76.85" width="9" height="27.15" rx="1"><title>$947.77 to $1,188.55 · 388 shifts</title></rect><rect x="160" y="89.65" width="9" height="14.35" rx="1"><title>$1,188.55 to $1,429.32 · 205 shifts</title></rect><rect x="170" y="95.32" width="9" height="8.68" rx="1"><title>$1,429.32 to $1,670.10 · 124 shifts</title></rect><rect x="180" y="100.01" width="9" height="3.99" rx="1"><title>$1,670.10 to $1,910.87 · 57 shifts</title></rect><rect x="190" y="102.39" width="9" height="1.61" rx="1"><title>$1,910.87 to $2,151.65 · 23 shifts</title></rect><rect x="200" y="103.00" width="9" height="1.00" rx="1"><title>$2,151.65 to $2,392.42 · 11 shifts</title></rect><rect x="210" y="103.00" width="9" height="1.00" rx="1"><title>$2,392.42 to $2,633.20 · 10 shifts</title></rect><rect x="220" y="103.00" width="9" height="1.00" rx="1"><title>$2,633.20 to $2,873.97 · 5 shifts</title></rect><rect x="230" y="103.00" width="9" height="1.00" rx="1"><title>$2,873.97 to $3,114.75 · 3 shifts</title></rect><rect x="240" y="103.00" width="9" height="1.00" rx="1"><title>$3,114.75 to $3,355.52 · 8 shifts</title></rect><rect x="250" y="103.00" width="9" height="1.00" rx="1"><title>$3,355.52 to $3,596.30 · 6 shifts</title></rect><rect x="260" y="103.00" width="9" height="1.00" rx="1"><title>$3,596.30 to $3,837.07 · 8 shifts</title></rect><rect x="270" y="103.00" width="9" height="1.00" rx="1"><title>$3,837.07 to $4,077.85 · 4 shifts</title></rect><rect x="280" y="103.00" width="9" height="1.00" rx="1"><title>$4,077.85 to $4,318.62 · 2 shifts</title></rect><rect x="290" y="103.00" width="9" height="1.00" rx="1"><title>$4,318.62 to $4,559.40 · 1 shifts</title></rect><rect x="310" y="103.00" width="9" height="1.00" rx="1"><title>$4,800.17 to $5,040.95 · 2 shifts</title></rect><rect x="320" y="103.00" width="9" height="1.00" rx="1"><title>$5,040.95 to $5,281.72 · 1 shifts</title></rect><rect x="350" y="103.00" width="9" height="1.00" rx="1"><title>$5,763.27 to $6,004.05 · 1 shifts</title></rect><rect x="360" y="103.00" width="9" height="1.00" rx="1"><title>$6,004.05 to $6,244.82 · 1 shifts</title></rect><rect x="380" y="103.00" width="9" height="1.00" rx="1"><title>$6,485.60 to $6,726.37 · 2 shifts</title></rect><rect x="390" y="103.00" width="9" height="1.00" rx="1"><title>$6,726.37 to $6,967.15 · 1 shifts</title></rect><rect x="410" y="103.00" width="9" height="1.00" rx="1"><title>$7,207.92 to $7,448.70 · 3 shifts</title></rect><rect x="420" y="103.00" width="9" height="1.00" rx="1"><title>$7,448.70 to $7,689.47 · 2 shifts</title></rect><rect x="430" y="103.00" width="9" height="1.00" rx="1"><title>$7,689.47 to $7,930.25 · 2 shifts</title></rect><rect x="450" y="103.00" width="9" height="1.00" rx="1"><title>$8,171.02 to $8,411.80 · 2 shifts</title></rect><rect x="460" y="103.00" width="9" height="1.00" rx="1"><title>$8,411.80 to $8,652.57 · 4 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$8,652.57 to $8,893.35 · 1 shifts</title></rect><path d="M221.58 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$2,663.85</span><span>$8,893.35</span></div>
+      <div class="heading"><span class="actual">Actual $2,671.34</span>
+        <span class="note">Middle 90% &nbsp; -$1,117.50 to $1,180.23</span></div>
+    </div><div class="chart">
+      <div class="heading"><h3>2019<span class="badge">Holdout</span></h3><span>Beat <b>30.4%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2019">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$575.62 to -$524.00 · 1 shifts</title></rect><rect x="10" y="103.00" width="9" height="1.00" rx="1"><title>-$524.00 to -$472.39 · 1 shifts</title></rect><rect x="20" y="103.00" width="9" height="1.00" rx="1"><title>-$472.39 to -$420.77 · 6 shifts</title></rect><rect x="30" y="101.48" width="9" height="2.52" rx="1"><title>-$420.77 to -$369.16 · 39 shifts</title></rect><rect x="40" y="99.21" width="9" height="4.79" rx="1"><title>-$369.16 to -$317.54 · 74 shifts</title></rect><rect x="50" y="94.23" width="9" height="9.77" rx="1"><title>-$317.54 to -$265.92 · 151 shifts</title></rect><rect x="60" y="84.98" width="9" height="19.02" rx="1"><title>-$265.92 to -$214.31 · 294 shifts</title></rect><rect x="70" y="64.87" width="9" height="39.13" rx="1"><title>-$214.31 to -$162.69 · 605 shifts</title></rect><rect x="80" y="45.91" width="9" height="58.09" rx="1"><title>-$162.69 to -$111.07 · 898 shifts</title></rect><rect x="90" y="23.28" width="9" height="80.72" rx="1"><title>-$111.07 to -$59.46 · 1,248 shifts</title></rect><rect x="100" y="4.00" width="9" height="100.00" rx="1"><title>-$59.46 to -$7.84 · 1,546 shifts</title></rect><rect x="110" y="6.52" width="9" height="97.48" rx="1"><title>-$7.84 to $43.77 · 1,507 shifts</title></rect><rect x="120" y="20.17" width="9" height="83.83" rx="1"><title>$43.77 to $95.39 · 1,296 shifts</title></rect><rect x="130" y="47.34" width="9" height="56.66" rx="1"><title>$95.39 to $147.01 · 876 shifts</title></rect><rect x="140" y="65.25" width="9" height="38.75" rx="1"><title>$147.01 to $198.62 · 599 shifts</title></rect><rect x="150" y="77.61" width="9" height="26.39" rx="1"><title>$198.62 to $250.24 · 408 shifts</title></rect><rect x="160" y="87.51" width="9" height="16.49" rx="1"><title>$250.24 to $301.85 · 255 shifts</title></rect><rect x="170" y="95.85" width="9" height="8.15" rx="1"><title>$301.85 to $353.47 · 126 shifts</title></rect><rect x="180" y="101.61" width="9" height="2.39" rx="1"><title>$353.47 to $405.09 · 37 shifts</title></rect><rect x="190" y="103.00" width="9" height="1.00" rx="1"><title>$405.09 to $456.70 · 8 shifts</title></rect><rect x="200" y="103.00" width="9" height="1.00" rx="1"><title>$456.70 to $508.32 · 3 shifts</title></rect><rect x="220" y="103.00" width="9" height="1.00" rx="1"><title>$559.93 to $611.55 · 3 shifts</title></rect><rect x="250" y="103.00" width="9" height="1.00" rx="1"><title>$714.78 to $766.40 · 1 shifts</title></rect><rect x="270" y="103.00" width="9" height="1.00" rx="1"><title>$818.02 to $869.63 · 1 shifts</title></rect><rect x="280" y="103.00" width="9" height="1.00" rx="1"><title>$869.63 to $921.25 · 1 shifts</title></rect><rect x="290" y="103.00" width="9" height="1.00" rx="1"><title>$921.25 to $972.86 · 1 shifts</title></rect><rect x="390" y="103.00" width="9" height="1.00" rx="1"><title>$1,437.41 to $1,489.02 · 1 shifts</title></rect><rect x="400" y="103.00" width="9" height="1.00" rx="1"><title>$1,489.02 to $1,540.64 · 2 shifts</title></rect><rect x="420" y="103.00" width="9" height="1.00" rx="1"><title>$1,592.26 to $1,643.87 · 3 shifts</title></rect><rect x="430" y="103.00" width="9" height="1.00" rx="1"><title>$1,643.87 to $1,695.49 · 2 shifts</title></rect><rect x="440" y="103.00" width="9" height="1.00" rx="1"><title>$1,695.49 to $1,747.11 · 1 shifts</title></rect><rect x="460" y="103.00" width="9" height="1.00" rx="1"><title>$1,798.72 to $1,850.34 · 3 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$1,850.34 to $1,901.95 · 3 shifts</title></rect><path d="M98.06 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$575.62</span><span>$1,901.95</span></div>
+      <div class="heading"><span class="actual">Actual -$69.47</span>
+        <span class="note">Middle 90% &nbsp; -$223.71 to $244.08</span></div>
+    </div><div class="chart">
+      <div class="heading"><h3>2026<span class="badge">Holdout</span></h3><span>Beat <b>97.5%</b> of shifts</span></div>
+      <svg viewBox="-2 0 484 108" role="img" aria-label="Shifted timing distribution for 2026">
+        <rect x="0" y="103.00" width="9" height="1.00" rx="1"><title>-$4,504.93 to -$4,162.26 · 4 shifts</title></rect><rect x="20" y="103.00" width="9" height="1.00" rx="1"><title>-$3,819.59 to -$3,476.91 · 2 shifts</title></rect><rect x="30" y="103.00" width="9" height="1.00" rx="1"><title>-$3,476.91 to -$3,134.24 · 8 shifts</title></rect><rect x="40" y="101.94" width="9" height="2.06" rx="1"><title>-$3,134.24 to -$2,791.57 · 28 shifts</title></rect><rect x="50" y="99.50" width="9" height="4.50" rx="1"><title>-$2,791.57 to -$2,448.89 · 61 shifts</title></rect><rect x="60" y="96.34" width="9" height="7.66" rx="1"><title>-$2,448.89 to -$2,106.22 · 104 shifts</title></rect><rect x="70" y="86.68" width="9" height="17.32" rx="1"><title>-$2,106.22 to -$1,763.55 · 235 shifts</title></rect><rect x="80" y="75.85" width="9" height="28.15" rx="1"><title>-$1,763.55 to -$1,420.87 · 382 shifts</title></rect><rect x="90" y="57.06" width="9" height="46.94" rx="1"><title>-$1,420.87 to -$1,078.20 · 637 shifts</title></rect><rect x="100" y="34.73" width="9" height="69.27" rx="1"><title>-$1,078.20 to -$735.52 · 940 shifts</title></rect><rect x="110" y="19.25" width="9" height="84.75" rx="1"><title>-$735.52 to -$392.85 · 1,150 shifts</title></rect><rect x="120" y="4.00" width="9" height="100.00" rx="1"><title>-$392.85 to -$50.18 · 1,357 shifts</title></rect><rect x="130" y="5.03" width="9" height="98.97" rx="1"><title>-$50.18 to $292.50 · 1,343 shifts</title></rect><rect x="140" y="16.82" width="9" height="87.18" rx="1"><title>$292.50 to $635.17 · 1,183 shifts</title></rect><rect x="150" y="33.55" width="9" height="70.45" rx="1"><title>$635.17 to $977.84 · 956 shifts</title></rect><rect x="160" y="53.37" width="9" height="50.63" rx="1"><title>$977.84 to $1,320.52 · 687 shifts</title></rect><rect x="170" y="73.49" width="9" height="30.51" rx="1"><title>$1,320.52 to $1,663.19 · 414 shifts</title></rect><rect x="180" y="86.46" width="9" height="17.54" rx="1"><title>$1,663.19 to $2,005.86 · 238 shifts</title></rect><rect x="190" y="95.38" width="9" height="8.62" rx="1"><title>$2,005.86 to $2,348.54 · 117 shifts</title></rect><rect x="200" y="99.21" width="9" height="4.79" rx="1"><title>$2,348.54 to $2,691.21 · 65 shifts</title></rect><rect x="210" y="101.79" width="9" height="2.21" rx="1"><title>$2,691.21 to $3,033.89 · 30 shifts</title></rect><rect x="220" y="102.97" width="9" height="1.03" rx="1"><title>$3,033.89 to $3,376.56 · 14 shifts</title></rect><rect x="230" y="103.00" width="9" height="1.00" rx="1"><title>$3,376.56 to $3,719.23 · 6 shifts</title></rect><rect x="240" y="103.00" width="9" height="1.00" rx="1"><title>$3,719.23 to $4,061.91 · 8 shifts</title></rect><rect x="250" y="103.00" width="9" height="1.00" rx="1"><title>$4,061.91 to $4,404.58 · 5 shifts</title></rect><rect x="280" y="103.00" width="9" height="1.00" rx="1"><title>$5,089.93 to $5,432.60 · 3 shifts</title></rect><rect x="290" y="103.00" width="9" height="1.00" rx="1"><title>$5,432.60 to $5,775.27 · 4 shifts</title></rect><rect x="310" y="103.00" width="9" height="1.00" rx="1"><title>$6,117.95 to $6,460.62 · 1 shifts</title></rect><rect x="320" y="103.00" width="9" height="1.00" rx="1"><title>$6,460.62 to $6,803.29 · 1 shifts</title></rect><rect x="360" y="103.00" width="9" height="1.00" rx="1"><title>$7,831.32 to $8,173.99 · 1 shifts</title></rect><rect x="370" y="103.00" width="9" height="1.00" rx="1"><title>$8,173.99 to $8,516.66 · 1 shifts</title></rect><rect x="380" y="103.00" width="9" height="1.00" rx="1"><title>$8,516.66 to $8,859.34 · 1 shifts</title></rect><rect x="390" y="103.00" width="9" height="1.00" rx="1"><title>$8,859.34 to $9,202.01 · 1 shifts</title></rect><rect x="430" y="103.00" width="9" height="1.00" rx="1"><title>$10,230.03 to $10,572.70 · 3 shifts</title></rect><rect x="440" y="103.00" width="9" height="1.00" rx="1"><title>$10,572.70 to $10,915.38 · 3 shifts</title></rect><rect x="450" y="103.00" width="9" height="1.00" rx="1"><title>$10,915.38 to $11,258.05 · 2 shifts</title></rect><rect x="460" y="103.00" width="9" height="1.00" rx="1"><title>$11,258.05 to $11,600.73 · 1 shifts</title></rect><rect x="470" y="103.00" width="9" height="1.00" rx="1"><title>$11,600.73 to $11,943.40 · 4 shifts</title></rect><path d="M191.86 0v107" stroke="var(--gold)" stroke-width="2.5"/>
+      </svg>
+      <div class="heading note"><span>-$4,504.93</span><span>$11,943.40</span></div>
+      <div class="heading"><span class="actual">Actual $2,069.47</span>
+        <span class="note">Middle 90% &nbsp; -$1,689.00 to $1,671.42</span></div>
+    </div></div>
+      <p class="note">Each of 10,000 trials shifts the position sequence within each year, keeping average exposure fixed.
+      The gold line marks actual gross timing P&amp;L. The percentage shows how often shifted positions earned less.</p>
+    </section>
+    <section class="card feeds">
+      <div class="heading table-heading">
+        <h2>Feed comparison <span class="badge">2026 holdout</span></h2>
+        <span class="note">22 Apr 2026 – 18 Dec 2026 UTC · 21 days of warm-up</span>
+      </div>
+      <div class="feed-body">
+        <div class="chart">
+          <div class="heading note"><span>Dukascopy <b>$1,228.41</b></span>
+            <span>IC Markets Demo <b>$1,229.23</b></span></div>
+          <div class="canvas" id="feed-curve" data-curves='[[[1776816000,1000.0,0.0,0.0],[1776860700,1000.0,0.0,0.0],[1776909000,1000.0,0.0,0.0],[1776953700,1000.0,0.0,0.0],[1777002000,1000.0,0.0,0.0],[1777046700,1000.0,0.0,0.0],[1777267800,1000.0,0.0,0.0],[1777312500,1000.0,0.0,0.0],[1777360800,1000.0,0.0,0.0],[1777405500,1000.0,0.0,0.0],[1777453800,1000.0,0.0,0.0],[1777502100,1000.0,0.0,0.0],[1777546800,1000.0,0.0,0.0],[1777595100,1000.0,0.0,0.0],[1777663200,1005.09,0.0,0.0],[1777851900,960.08,-4.478,-45.01],[1777860900,965.04,-3.984,-40.05],[1777905600,965.04,-3.984,-40.05],[1777953900,965.04,-3.984,-40.05],[1778044200,972.02,-3.29,-33.07],[1778045700,954.4,-5.043,-50.69],[1778046900,966.62,-3.827,-38.47],[1778064900,1088.72,0.0,0.0],[1778070000,986.43,-9.395,-102.29],[1778128500,977.48,-10.217,-111.24],[1778138100,1088.17,-0.051,-0.55],[1778166000,1116.6,0.0,0.0],[1778170800,1003.97,-10.087,-112.63],[1778184600,1015.12,-9.088,-101.48],[1778230800,1003.46,-10.133,-113.14],[1778248800,1027.3,-7.998,-89.31],[1778271600,933.58,-16.392,-183.03],[1778454000,937.36,-16.053,-179.25],[1778522100,936.21,-16.156,-180.4],[1778545200,1032.66,-7.518,-83.94],[1778547000,1010.02,-9.545,-106.58],[1778556300,937.86,-16.008,-178.74],[1778591700,937.86,-16.008,-178.74],[1778639700,896.34,-19.726,-220.26],[1778640600,897.17,-19.652,-219.43],[1778640900,882.04,-21.007,-234.56],[1778684700,887.67,-20.503,-228.93],[1778733000,887.67,-20.503,-228.93],[1778777700,887.67,-20.503,-228.93],[1778826000,887.67,-20.503,-228.93],[1778870700,887.67,-20.503,-228.93],[1779091800,887.67,-20.503,-228.93],[1779136500,887.67,-20.503,-228.93],[1779184800,887.67,-20.503,-228.93],[1779233100,887.67,-20.503,-228.93],[1779277800,887.67,-20.503,-228.93],[1779326100,887.67,-20.503,-228.93],[1779370800,887.67,-20.503,-228.93],[1779419100,887.67,-20.503,-228.93],[1779677100,901.51,-19.263,-215.09],[1779680700,879.44,-21.24,-237.16],[1779709200,896.77,-19.687,-219.83],[1779711600,852.92,-23.614,-263.68],[1779750900,898.52,-19.531,-218.09],[1779754200,839.23,-24.841,-277.37],[1779786900,839.23,-24.841,-277.37],[1779835200,839.23,-24.841,-277.37],[1779879900,839.23,-24.841,-277.37],[1779928200,839.23,-24.841,-277.37],[1780015200,836.88,-25.051,-279.72],[1780017600,885.81,-20.669,-230.79],[1780026000,840.8,-24.7,-275.8],[1780063800,938.2,-15.977,-178.4],[1780067700,1015.72,-9.035,-100.88],[1780265100,876.57,-21.497,-240.03],[1780287000,886.55,-20.603,-230.05],[1780331700,886.55,-20.603,-230.05],[1780380000,886.55,-20.603,-230.05],[1780424700,886.55,-20.603,-230.05],[1780473000,886.55,-20.603,-230.05],[1780517700,886.55,-20.603,-230.05],[1780566000,886.55,-20.603,-230.05],[1780614300,886.55,-20.603,-230.05],[1780659000,886.55,-20.603,-230.05],[1780880100,886.55,-20.603,-230.05],[1780924800,886.55,-20.603,-230.05],[1780973100,886.55,-20.603,-230.05],[1781017800,886.55,-20.603,-230.05],[1781066100,886.55,-20.603,-230.05],[1781110800,886.55,-20.603,-230.05],[1781159100,886.55,-20.603,-230.05],[1781203800,886.55,-20.603,-230.05],[1781252100,886.55,-20.603,-230.05],[1781296800,886.55,-20.603,-230.05],[1781517900,886.55,-20.603,-230.05],[1781566200,886.55,-20.603,-230.05],[1781610900,886.55,-20.603,-230.05],[1781659200,886.55,-20.603,-230.05],[1781703900,886.55,-20.603,-230.05],[1781752200,886.55,-20.603,-230.05],[1781796900,886.55,-20.603,-230.05],[1781845200,886.55,-20.603,-230.05],[1782080700,886.55,-20.603,-230.05],[1782125400,886.55,-20.603,-230.05],[1782173700,886.55,-20.603,-230.05],[1782218400,886.55,-20.603,-230.05],[1782266700,886.55,-20.603,-230.05],[1782311400,886.55,-20.603,-230.05],[1782359700,886.55,-20.603,-230.05],[1782404400,886.55,-20.603,-230.05],[1782452700,886.55,-20.603,-230.05],[1782497400,886.55,-20.603,-230.05],[1782718500,886.55,-20.603,-230.05],[1782763200,886.55,-20.603,-230.05],[1782811500,886.55,-20.603,-230.05],[1782859800,886.55,-20.603,-230.05],[1782921900,900.77,-19.329,-215.83],[1782936300,789.85,-29.263,-326.75],[1782990600,783.19,-29.859,-333.41],[1782996000,938.45,-15.955,-178.15],[1783025400,937.5,-16.04,-179.1],[1783042500,1083.27,-2.985,-33.33],[1783059300,1021.92,-8.48,-94.68],[1783079100,1075.35,-3.695,-41.25],[1783090500,1037.41,-7.092,-79.19],[1783368900,1032.35,-7.546,-84.25],[1783370100,1039.2,-6.932,-77.4],[1783377300,1045.91,-6.331,-70.69],[1783386000,1001.24,-10.331,-115.36],[1783419000,1004.1,-10.075,-112.5],[1783467300,1004.1,-10.075,-112.5],[1783512000,1004.1,-10.075,-112.5],[1783560300,1004.1,-10.075,-112.5],[1783620000,1017.93,-8.837,-98.67],[1783626300,986.37,-11.663,-130.23],[1783653300,987.22,-11.587,-129.38],[1783698000,987.22,-11.587,-129.38],[1783919100,987.22,-11.587,-129.38],[1783963800,987.22,-11.587,-129.38],[1784012100,987.22,-11.587,-129.38],[1784056800,987.22,-11.587,-129.38],[1784105100,987.22,-11.587,-129.38],[1784153400,987.22,-11.587,-129.38],[1784198100,987.22,-11.587,-129.38],[1784246400,987.22,-11.587,-129.38],[1784291100,987.22,-11.587,-129.38],[1784512200,987.22,-11.587,-129.38],[1784556900,987.22,-11.587,-129.38],[1784610300,987.07,-11.6,-129.53],[1784648100,1059.92,-5.076,-56.68],[1784656200,1032.11,-7.567,-84.49],[1784690400,1174.93,0.0,0.0],[1784700300,1165.49,-0.803,-9.44],[1784706600,1117.23,-4.911,-57.7],[1784742900,1139.91,-2.981,-35.02],[1784750100,1115.44,-5.063,-59.49],[1784791200,1116.23,-4.996,-58.7],[1784835900,1116.23,-4.996,-58.7],[1784884200,1116.23,-4.996,-58.7],[1785117600,1127.14,-4.067,-47.79],[1785141300,1065.91,-9.279,-109.02],[1785150000,1076.71,-8.36,-98.22],[1785198300,1076.71,-8.36,-98.22],[1785243000,1076.71,-8.36,-98.22],[1785291300,1076.71,-8.36,-98.22],[1785377100,1094.23,-6.868,-80.7],[1785382800,1017.98,-13.358,-156.95],[1785424500,998.08,-15.052,-176.85],[1785428700,1064.76,-9.377,-110.17],[1785441900,1061.72,-9.635,-113.21],[1785460500,1003.94,-14.553,-170.99],[1785477300,1013.78,-13.716,-161.15],[1785522000,1013.78,-13.716,-161.15],[1785743100,1013.78,-13.716,-161.15],[1785787800,1013.78,-13.716,-161.15],[1785849600,988.76,-15.845,-186.17],[1785863100,1065.74,-9.293,-109.19],[1785913200,1029.64,-12.366,-145.29],[1785924900,977.32,-16.819,-197.61],[1785929100,1015.62,-13.559,-159.31],[1785977100,1244.13,0.0,0.0],[1785982200,1273.9,0.0,0.0],[1785998400,1178.5,-7.489,-95.4],[1786022100,1178.5,-7.489,-95.4],[1786081500,1170.97,-8.08,-102.93],[1786106400,1369.81,0.0,0.0],[1786115100,1369.81,0.0,0.0],[1786336200,1369.81,0.0,0.0],[1786414500,1453.8,0.0,0.0],[1786427700,1326.4,-8.763,-127.4],[1786429200,1345.51,-7.449,-108.29],[1786513800,1318.8,-9.286,-135.0],[1786521300,1365.78,-6.054,-88.02],[1786525200,1352.07,-6.998,-101.73],[1786539600,1442.47,-0.779,-11.33],[1786566900,1382.53,-4.902,-71.27],[1786615200,1382.53,-4.902,-71.27],[1786663500,1382.53,-4.902,-71.27],[1786708200,1382.53,-4.902,-71.27],[1786738200,1352.69,-6.955,-101.11],[1786952700,1393.7,-4.134,-60.1],[1786970700,1332.2,-8.364,-121.6],[1787014800,1355.31,-6.775,-98.49],[1787019000,1286.07,-11.537,-167.73],[1787022300,1290.29,-11.247,-163.51],[1787067000,1290.29,-11.247,-163.51],[1787148300,1290.14,-11.257,-163.66],[1787156100,1365.14,-6.099,-88.66],[1787164200,1320.09,-9.197,-133.71],[1787172900,1417.19,-2.518,-36.61],[1787251800,1346.14,-7.405,-107.66],[1787252100,1352.61,-6.96,-101.19],[1787274000,1322.82,-9.01,-130.98],[1787301000,1460.86,0.0,0.0],[1787316000,1439.17,-4.674,-70.57],[1787332200,1571.57,0.0,0.0],[1787532000,1511.78,-4.508,-71.36],[1787552400,1621.47,0.0,0.0],[1787578500,1671.36,0.0,0.0],[1787592300,1585.1,-5.161,-86.26],[1787615400,1594.08,-4.624,-77.28],[1787698800,1642.69,-1.715,-28.66],[1787705700,1569.39,-6.101,-101.96],[1787712300,1605.56,-3.937,-65.79],[1787716800,1556.2,-6.89,-115.15],[1787753100,1556.2,-6.89,-115.15],[1787801400,1556.2,-6.89,-115.15],[1787846100,1556.2,-6.89,-115.15],[1787894400,1556.2,-6.89,-115.15],[1787939100,1556.2,-6.89,-115.15],[1788160200,1556.2,-6.89,-115.15],[1788204900,1556.2,-6.89,-115.15],[1788253200,1556.2,-6.89,-115.15],[1788301500,1556.2,-6.89,-115.15],[1788346200,1556.2,-6.89,-115.15],[1788431100,1512.91,-9.48,-158.44],[1788438900,1607.12,-3.843,-64.23],[1788443400,1589.98,-4.869,-81.37],[1788448800,1693.71,0.0,0.0],[1788487500,1622.06,-4.231,-71.66],[1788532200,1622.06,-4.231,-71.66],[1788753300,1622.06,-4.231,-71.66],[1788798000,1622.06,-4.231,-71.66],[1788855300,1622.06,-4.231,-71.66],[1788900000,1622.06,-4.231,-71.66],[1788948300,1622.06,-4.231,-71.66],[1788996600,1622.06,-4.231,-71.66],[1789041300,1622.06,-4.231,-71.66],[1789089600,1622.06,-4.231,-71.66],[1789134300,1622.06,-4.231,-71.66],[1789355400,1622.06,-4.231,-71.66],[1789400100,1622.06,-4.231,-71.66],[1789448400,1622.06,-4.231,-71.66],[1789493100,1622.06,-4.231,-71.66],[1789567500,1593.0,-5.946,-100.72],[1789571400,1650.7,-2.54,-43.02],[1789586100,1639.25,-3.216,-54.47],[1789654200,1660.77,-1.945,-32.95],[1789677300,1588.05,-6.239,-105.67],[1789718700,1588.61,-6.206,-105.11],[1789725000,1553.24,-8.294,-140.48],[1789730100,1580.49,-6.685,-113.23],[1789734300,1518.12,-10.368,-175.6],[1789948500,1541.77,-8.971,-151.95],[1789993200,1541.77,-8.971,-151.95],[1790041500,1541.77,-8.971,-151.95],[1790121900,1548.14,-8.595,-145.58],[1790129400,1489.59,-12.052,-204.13],[1790134500,1489.59,-12.052,-204.13],[1790179200,1489.59,-12.052,-204.13],[1790227500,1489.59,-12.052,-204.13],[1790272200,1489.59,-12.052,-204.13],[1790320500,1489.59,-12.052,-204.13],[1790365200,1489.59,-12.052,-204.13],[1790586300,1489.59,-12.052,-204.13],[1790634600,1489.59,-12.052,-204.13],[1790679300,1489.59,-12.052,-204.13],[1790727600,1489.59,-12.052,-204.13],[1790772300,1489.59,-12.052,-204.13],[1790820600,1489.59,-12.052,-204.13],[1790865300,1489.59,-12.052,-204.13],[1790936700,1456.39,-14.012,-237.33],[1790944500,1563.96,-7.661,-129.76],[1790958300,1554.6,-8.214,-139.12],[1791179400,1554.6,-8.214,-139.12],[1791224100,1554.6,-8.214,-139.12],[1791313500,1566.22,-7.528,-127.5],[1791316200,1545.02,-8.779,-148.7],[1791317400,1548.68,-8.563,-145.04],[1791327300,1534.7,-9.389,-159.02],[1791365400,1537.54,-9.221,-156.18],[1791413700,1537.54,-9.221,-156.18],[1791458400,1537.54,-9.221,-156.18],[1791512100,1531.81,-9.559,-161.91],[1791524400,1593.85,-5.896,-99.87],[1791757500,1532.28,-9.531,-161.43],[1791767100,1590.13,-6.115,-103.58],[1791773100,1579.61,-6.737,-114.1],[1791782100,1536.91,-9.258,-156.8],[1791864300,1537.1,-9.246,-156.61],[1791865200,1544.92,-8.785,-148.79],[1791868800,1556.1,-8.125,-137.61],[1791896700,1514.13,-10.603,-179.58],[1791910200,1516.56,-10.459,-177.15],[1791958500,1516.56,-10.459,-177.15],[1792003200,1516.56,-10.459,-177.15],[1792089600,1513.1,-10.664,-180.61],[1792094400,1551.56,-8.393,-142.15],[1792098000,1542.79,-8.911,-150.93],[1792131300,1479.42,-12.652,-214.29],[1792146600,1519.29,-10.298,-174.42],[1792164600,1455.38,-14.072,-238.33],[1792395300,1471.77,-13.104,-221.95],[1792400700,1435.4,-15.251,-258.31],[1792410300,1435.4,-15.251,-258.31],[1792458600,1435.4,-15.251,-258.31],[1792503300,1435.4,-15.251,-258.31],[1792551600,1435.4,-15.251,-258.31],[1792596300,1435.4,-15.251,-258.31],[1792644600,1435.4,-15.251,-258.31],[1792689300,1435.4,-15.251,-258.31],[1792737600,1435.4,-15.251,-258.31],[1792782300,1435.4,-15.251,-258.31],[1793003400,1435.4,-15.251,-258.31],[1793048100,1435.4,-15.251,-258.31],[1793126700,1429.5,-15.599,-264.21],[1793141100,1445.85,-14.634,-247.86],[1793146200,1457.11,-13.969,-236.6],[1793154600,1408.36,-16.848,-285.35],[1793189400,1408.68,-16.829,-285.03],[1793237700,1408.68,-16.829,-285.03],[1793282400,1408.68,-16.829,-285.03],[1793330700,1408.68,-16.829,-285.03],[1793375400,1408.68,-16.829,-285.03],[1793600100,1408.68,-16.829,-285.03],[1793644800,1408.68,-16.829,-285.03],[1793693100,1408.68,-16.829,-285.03],[1793775900,1408.53,-16.838,-285.18],[1793783400,1466.49,-13.416,-227.22],[1793805600,1441.23,-14.907,-252.48],[1793814600,1517.74,-10.39,-175.97],[1793835300,1500.23,-11.423,-193.48],[1793850900,1662.76,-1.828,-30.95],[1793879100,1649.84,-2.59,-43.87],[1793889900,1570.31,-7.286,-123.41],[1793927400,1579.93,-6.718,-113.79],[1794182400,1561.79,-7.789,-131.92],[1794190500,1712.43,0.0,0.0],[1794198900,1710.42,-0.118,-2.01],[1794211200,1623.49,-5.194,-88.94],[1794255900,1644.09,-3.991,-68.34],[1794270900,1592.54,-7.001,-119.89],[1794286200,1593.49,-6.946,-118.94],[1794330900,1593.49,-6.946,-118.94],[1794379200,1593.49,-6.946,-118.94],[1794423900,1593.49,-6.946,-118.94],[1794472200,1593.49,-6.946,-118.94],[1794516900,1593.49,-6.946,-118.94],[1794565200,1593.49,-6.946,-118.94],[1794786300,1593.49,-6.946,-118.94],[1794831000,1593.49,-6.946,-118.94],[1794879300,1593.49,-6.946,-118.94],[1794924000,1593.49,-6.946,-118.94],[1794972300,1593.49,-6.946,-118.94],[1795017000,1593.49,-6.946,-118.94],[1795065300,1593.49,-6.946,-118.94],[1795110000,1593.49,-6.946,-118.94],[1795158300,1593.49,-6.946,-118.94],[1795203000,1593.49,-6.946,-118.94],[1795424100,1593.49,-6.946,-118.94],[1795468800,1593.49,-6.946,-118.94],[1795517100,1593.49,-6.946,-118.94],[1795565400,1593.49,-6.946,-118.94],[1795610100,1593.49,-6.946,-118.94],[1795658400,1593.49,-6.946,-118.94],[1795703100,1593.49,-6.946,-118.94],[1795770300,1642.56,-4.08,-69.87],[1795788900,1543.61,-9.858,-168.82],[1795805100,1553.28,-9.294,-159.15],[1796017500,1501.82,-12.299,-210.61],[1796034300,1516.5,-11.441,-195.93],[1796119200,1510.75,-11.778,-201.68],[1796125200,1550.71,-9.444,-161.72],[1796128800,1551.39,-9.404,-161.04],[1796136000,1470.04,-14.155,-242.39],[1796175600,1480.21,-13.561,-232.22],[1796220000,1466.16,-14.382,-246.27],[1796244000,1481.93,-13.46,-230.5],[1796264400,1406.74,-17.851,-305.69],[1796275800,1388.24,-18.931,-324.19],[1796303700,1505.33,-12.094,-207.1],[1796314200,1490.37,-12.967,-222.06],[1796339700,1417.7,-17.211,-294.73],[1796361600,1417.7,-17.211,-294.73],[1796603400,1539.68,-10.088,-172.75],[1796607900,1408.63,-17.741,-303.8],[1796627400,1428.41,-16.586,-284.02],[1796702100,1434.16,-16.25,-278.27],[1796705400,1394.3,-18.578,-318.13],[1796728800,1430.92,-16.439,-281.51],[1796733300,1399.22,-18.291,-313.21],[1796765100,1399.22,-18.291,-313.21],[1796829300,1464.39,-14.485,-248.04],[1796858100,1379.77,-19.426,-332.66],[1796863200,1387.79,-18.958,-324.64],[1796867100,1260.28,-26.404,-452.15],[1796906400,1266.52,-26.04,-445.91],[1796954700,1266.52,-26.04,-445.91],[1796999400,1266.52,-26.04,-445.91],[1797220500,1266.52,-26.04,-445.91],[1797265200,1266.52,-26.04,-445.91],[1797313500,1266.52,-26.04,-445.91],[1797358200,1266.52,-26.04,-445.91],[1797406500,1266.52,-26.04,-445.91],[1797451200,1266.52,-26.04,-445.91],[1797540000,1271.26,-25.763,-441.17],[1797543900,1234.44,-27.913,-477.99],[1797548700,1237.41,-27.74,-475.02],[1797549600,1228.41,-28.265,-484.02],[1797592500,1228.41,-28.265,-484.02],[1797631200,1228.41,-28.265,-484.02]],[[1776816000,1000.0,0.0,0.0],[1776861300,1000.0,0.0,0.0],[1776909600,1000.0,0.0,0.0],[1776954300,1000.0,0.0,0.0],[1777002600,1000.0,0.0,0.0],[1777047300,1000.0,0.0,0.0],[1777268400,1000.0,0.0,0.0],[1777313100,1000.0,0.0,0.0],[1777361400,1000.0,0.0,0.0],[1777406100,1000.0,0.0,0.0],[1777454400,1000.0,0.0,0.0],[1777502700,1000.0,0.0,0.0],[1777547400,1000.0,0.0,0.0],[1777595700,1000.0,0.0,0.0],[1777663200,1005.1,0.0,0.0],[1777851900,960.22,-4.465,-44.88],[1777861500,965.2,-3.97,-39.9],[1777906200,965.2,-3.97,-39.9],[1777954500,965.2,-3.97,-39.9],[1778045700,954.54,-5.03,-50.56],[1778047200,987.08,-1.793,-18.02],[1778048400,977.7,-2.726,-27.4],[1778064900,1088.3,0.0,0.0],[1778070000,985.85,-9.414,-102.45],[1778128500,985.69,-9.428,-102.61],[1778138100,1096.57,0.0,0.0],[1778166000,1125.06,0.0,0.0],[1778170800,1012.17,-10.034,-112.89],[1778185200,1023.68,-9.011,-101.38],[1778230800,1012.31,-10.022,-112.75],[1778248800,1034.59,-8.041,-90.47],[1778271600,941.02,-16.358,-184.04],[1778454600,944.83,-16.02,-180.23],[1778522100,943.66,-16.124,-181.4],[1778545200,1040.11,-7.551,-84.95],[1778548200,1002.79,-10.868,-122.27],[1778556300,945.58,-15.953,-179.48],[1778592300,945.58,-15.953,-179.48],[1778640300,900.57,-19.954,-224.49],[1778640600,904.6,-19.596,-220.46],[1778640900,889.73,-20.917,-235.33],[1778685300,895.49,-20.406,-229.57],[1778733600,895.49,-20.406,-229.57],[1778778300,895.49,-20.406,-229.57],[1778826600,895.49,-20.406,-229.57],[1778871300,895.49,-20.406,-229.57],[1779092400,895.49,-20.406,-229.57],[1779137100,895.49,-20.406,-229.57],[1779185400,895.49,-20.406,-229.57],[1779233700,895.49,-20.406,-229.57],[1779278400,895.49,-20.406,-229.57],[1779326700,895.49,-20.406,-229.57],[1779371400,895.49,-20.406,-229.57],[1779419700,895.49,-20.406,-229.57],[1779677100,909.28,-19.18,-215.78],[1779680700,887.26,-21.137,-237.8],[1779709200,904.91,-19.568,-220.15],[1779711600,861.3,-23.444,-263.76],[1779750900,906.59,-19.419,-218.47],[1779754200,847.68,-24.655,-277.38],[1779787500,847.68,-24.655,-277.38],[1779836100,847.68,-24.655,-277.38],[1779880800,847.68,-24.655,-277.38],[1779929100,847.68,-24.655,-277.38],[1780016100,845.2,-24.875,-279.86],[1780017600,894.39,-20.503,-230.67],[1780026000,849.56,-24.488,-275.5],[1780066500,958.75,-14.783,-166.31],[1780067700,1024.87,-8.906,-100.19],[1780265100,885.2,-21.32,-239.86],[1780287900,895.04,-20.445,-230.02],[1780332600,895.04,-20.445,-230.02],[1780380900,895.04,-20.445,-230.02],[1780425600,895.04,-20.445,-230.02],[1780473900,895.04,-20.445,-230.02],[1780518600,895.04,-20.445,-230.02],[1780566900,895.04,-20.445,-230.02],[1780615200,895.04,-20.445,-230.02],[1780659900,895.04,-20.445,-230.02],[1780881000,895.04,-20.445,-230.02],[1780925700,895.04,-20.445,-230.02],[1780974000,895.04,-20.445,-230.02],[1781018700,895.04,-20.445,-230.02],[1781067000,895.04,-20.445,-230.02],[1781111700,895.04,-20.445,-230.02],[1781160000,895.04,-20.445,-230.02],[1781204700,895.04,-20.445,-230.02],[1781253000,895.04,-20.445,-230.02],[1781297700,895.04,-20.445,-230.02],[1781520000,895.04,-20.445,-230.02],[1781568300,895.04,-20.445,-230.02],[1781613000,895.04,-20.445,-230.02],[1781661300,895.04,-20.445,-230.02],[1781706000,895.04,-20.445,-230.02],[1781754300,895.04,-20.445,-230.02],[1781799000,895.04,-20.445,-230.02],[1781847300,895.04,-20.445,-230.02],[1782082800,895.04,-20.445,-230.02],[1782127500,895.04,-20.445,-230.02],[1782175800,895.04,-20.445,-230.02],[1782220500,895.04,-20.445,-230.02],[1782268800,895.04,-20.445,-230.02],[1782313500,895.04,-20.445,-230.02],[1782361800,895.04,-20.445,-230.02],[1782406500,895.04,-20.445,-230.02],[1782454800,895.04,-20.445,-230.02],[1782499500,895.04,-20.445,-230.02],[1782727800,895.04,-20.445,-230.02],[1782776400,895.04,-20.445,-230.02],[1782821100,895.04,-20.445,-230.02],[1782869400,895.04,-20.445,-230.02],[1782921900,909.64,-19.148,-215.42],[1782936300,798.62,-29.016,-326.44],[1782990600,791.89,-29.614,-333.17],[1782996000,946.99,-15.828,-178.07],[1783025400,946.11,-15.906,-178.95],[1783042500,1091.4,-2.992,-33.66],[1783059300,1030.38,-8.415,-94.68],[1783079100,1083.14,-3.726,-41.92],[1783290900,1045.33,-7.086,-79.73],[1783377300,1053.9,-6.325,-71.16],[1783383300,1029.32,-8.51,-95.74],[1783384200,1036.82,-7.843,-88.24],[1783386000,1009.28,-10.291,-115.78],[1783428600,1012.15,-10.036,-112.91],[1783476900,1012.15,-10.036,-112.91],[1783521600,1012.15,-10.036,-112.91],[1783613100,1005.1,-10.663,-119.96],[1783614300,1014.66,-9.813,-110.4],[1783620000,1025.58,-8.842,-99.48],[1783626300,993.69,-11.677,-131.37],[1783662900,1000.08,-11.109,-124.98],[1783707600,1000.08,-11.109,-124.98],[1783928700,1000.08,-11.109,-124.98],[1783973400,1000.08,-11.109,-124.98],[1784021700,1000.08,-11.109,-124.98],[1784070000,1000.08,-11.109,-124.98],[1784114700,1000.08,-11.109,-124.98],[1784163000,1000.08,-11.109,-124.98],[1784207700,1000.08,-11.109,-124.98],[1784256000,1000.08,-11.109,-124.98],[1784300700,1000.08,-11.109,-124.98],[1784521800,1000.08,-11.109,-124.98],[1784610300,999.93,-11.122,-125.13],[1784614500,1045.53,-7.069,-79.53],[1784641500,1003.25,-10.827,-121.81],[1784658900,1079.37,-4.061,-45.69],[1784671800,1065.1,-5.33,-59.96],[1784690400,1187.42,0.0,0.0],[1784741400,1159.26,-2.372,-28.16],[1784750100,1128.44,-4.967,-58.98],[1784752500,1128.86,-4.932,-58.56],[1784800800,1128.86,-4.932,-58.56],[1784849100,1128.86,-4.932,-58.56],[1785114000,1120.63,-5.625,-66.79],[1785114300,1134.12,-4.489,-53.3],[1785117600,1139.53,-4.033,-47.89],[1785141300,1078.64,-9.161,-108.78],[1785159600,1089.38,-8.257,-98.04],[1785207900,1089.38,-8.257,-98.04],[1785252600,1089.38,-8.257,-98.04],[1785300900,1089.38,-8.257,-98.04],[1785377100,1106.8,-6.79,-80.62],[1785382800,1030.46,-13.219,-156.96],[1785424500,1010.29,-14.917,-177.13],[1785428700,1077.12,-9.289,-110.3],[1785441900,1074.18,-9.537,-113.24],[1785460500,1016.04,-14.433,-171.38],[1785486900,1025.71,-13.619,-161.71],[1785531600,1025.71,-13.619,-161.71],[1785752700,1025.71,-13.619,-161.71],[1785801000,1025.71,-13.619,-161.71],[1785849600,1000.58,-15.735,-186.84],[1785863100,1077.68,-9.242,-109.74],[1785924900,988.78,-16.729,-198.64],[1785932700,1109.13,-6.593,-78.29],[1785938700,1107.74,-6.71,-79.68],[1785982200,1285.58,0.0,0.0],[1785996300,1218.06,-5.252,-67.52],[1785998400,1190.05,-7.431,-95.53],[1786031700,1190.05,-7.431,-95.53],[1786081500,1182.61,-8.01,-102.97],[1786106400,1381.2,0.0,0.0],[1786124700,1381.2,0.0,0.0],[1786345800,1381.2,0.0,0.0],[1786414500,1465.53,0.0,0.0],[1786427700,1337.89,-8.709,-127.64],[1786438800,1356.68,-7.427,-108.85],[1786513800,1329.56,-9.278,-135.97],[1786530600,1417.15,-3.301,-48.38],[1786539600,1452.75,-0.872,-12.78],[1786554000,1381.31,-5.747,-84.22],[1786580100,1393.19,-4.936,-72.34],[1786624800,1393.19,-4.936,-72.34],[1786673100,1393.19,-4.936,-72.34],[1786717800,1393.19,-4.936,-72.34],[1786738200,1363.16,-6.985,-102.37],[1786952700,1393.13,-4.94,-72.4],[1786981500,1325.76,-9.537,-139.77],[1787014800,1341.68,-8.451,-123.85],[1787019000,1272.47,-13.173,-193.06],[1787031900,1277.01,-12.864,-188.52],[1787076600,1277.01,-12.864,-188.52],[1787148300,1276.86,-12.874,-188.67],[1787169300,1378.74,-5.922,-86.79],[1787172900,1403.59,-4.226,-61.94],[1787190900,1322.49,-9.761,-143.05],[1787255700,1351.7,-7.768,-113.84],[1787264100,1325.13,-9.58,-140.4],[1787274000,1309.5,-10.647,-156.03],[1787303700,1487.0,0.0,0.0],[1787316000,1425.56,-4.697,-70.26],[1787530500,1569.8,0.0,0.0],[1787532000,1497.81,-4.586,-71.99],[1787576100,1631.89,0.0,0.0],[1787578500,1657.71,0.0,0.0],[1787592300,1571.34,-5.21,-86.37],[1787625000,1580.19,-4.676,-77.52],[1787698800,1629.14,-1.724,-28.57],[1787716800,1542.39,-6.957,-115.32],[1787718000,1542.39,-6.957,-115.32],[1787762700,1542.39,-6.957,-115.32],[1787811000,1542.39,-6.957,-115.32],[1787855700,1542.39,-6.957,-115.32],[1787904000,1542.39,-6.957,-115.32],[1787948700,1542.39,-6.957,-115.32],[1788169800,1542.39,-6.957,-115.32],[1788218100,1542.39,-6.957,-115.32],[1788262800,1542.39,-6.957,-115.32],[1788311100,1542.39,-6.957,-115.32],[1788355800,1542.39,-6.957,-115.32],[1788431100,1498.55,-9.601,-159.16],[1788448500,1666.34,0.0,0.0],[1788448800,1679.49,0.0,0.0],[1788467100,1600.57,-4.699,-78.92],[1788497100,1607.21,-4.303,-72.28],[1788541800,1607.21,-4.303,-72.28],[1788762900,1607.21,-4.303,-72.28],[1788820200,1607.21,-4.303,-72.28],[1788864900,1607.21,-4.303,-72.28],[1788913200,1607.21,-4.303,-72.28],[1788957900,1607.21,-4.303,-72.28],[1789006200,1607.21,-4.303,-72.28],[1789050900,1607.21,-4.303,-72.28],[1789099200,1607.21,-4.303,-72.28],[1789143900,1607.21,-4.303,-72.28],[1789365000,1607.21,-4.303,-72.28],[1789409700,1607.21,-4.303,-72.28],[1789458000,1607.21,-4.303,-72.28],[1789502700,1607.21,-4.303,-72.28],[1789567500,1578.57,-6.009,-100.92],[1789571400,1635.88,-2.596,-43.61],[1789599300,1624.43,-3.278,-55.06],[1789654200,1645.79,-2.006,-33.7],[1789677300,1573.87,-6.289,-105.62],[1789718700,1574.55,-6.248,-104.94],[1789734300,1503.57,-10.474,-175.92],[1789737000,1527.35,-9.058,-152.14],[1789958100,1527.35,-9.058,-152.14],[1790002800,1527.35,-9.058,-152.14],[1790051100,1527.35,-9.058,-152.14],[1790121900,1534.53,-8.631,-144.96],[1790129400,1475.85,-12.125,-203.64],[1790144100,1475.85,-12.125,-203.64],[1790188800,1475.85,-12.125,-203.64],[1790237100,1475.85,-12.125,-203.64],[1790281800,1475.85,-12.125,-203.64],[1790330100,1475.85,-12.125,-203.64],[1790551200,1475.85,-12.125,-203.64],[1790595900,1475.85,-12.125,-203.64],[1790644200,1475.85,-12.125,-203.64],[1790688900,1475.85,-12.125,-203.64],[1790737200,1475.85,-12.125,-203.64],[1790781900,1475.85,-12.125,-203.64],[1790830200,1475.85,-12.125,-203.64],[1790874900,1475.85,-12.125,-203.64],[1790936700,1442.59,-14.105,-236.9],[1790944500,1550.0,-7.71,-129.49],[1790967900,1540.81,-8.257,-138.68],[1791189000,1540.81,-8.257,-138.68],[1791233700,1540.81,-8.257,-138.68],[1791313500,1552.52,-7.56,-126.97],[1791327300,1520.77,-9.45,-158.72],[1791330900,1530.75,-8.856,-148.74],[1791331500,1523.74,-9.274,-155.75],[1791375000,1523.74,-9.274,-155.75],[1791423300,1523.74,-9.274,-155.75],[1791512100,1518.24,-9.601,-161.25],[1791514800,1532.83,-8.732,-146.66],[1791516300,1526.88,-9.087,-152.61],[1791524400,1580.32,-5.905,-99.17],[1791757500,1518.66,-9.576,-160.83],[1791767100,1576.77,-6.116,-102.72],[1791782100,1523.02,-9.316,-156.47],[1791782700,1523.47,-9.29,-156.02],[1791868800,1542.24,-8.172,-137.25],[1791873600,1516.1,-9.728,-163.39],[1791880200,1531.88,-8.789,-147.61],[1791896700,1500.08,-10.682,-179.41],[1791919800,1502.5,-10.538,-176.99],[1791968100,1502.5,-10.538,-176.99],[1792016400,1502.5,-10.538,-176.99],[1792094400,1537.57,-8.45,-141.92],[1792109100,1493.21,-11.091,-186.27],[1792131300,1476.99,-12.057,-202.49],[1792142100,1520.4,-9.472,-159.08],[1792154100,1509.74,-10.107,-169.74],[1792164600,1452.44,-13.519,-227.04],[1792395300,1469.16,-12.523,-210.32],[1792400700,1432.56,-14.702,-246.92],[1792419900,1432.56,-14.702,-246.92],[1792468200,1432.56,-14.702,-246.92],[1792512900,1432.56,-14.702,-246.92],[1792561200,1432.56,-14.702,-246.92],[1792605900,1432.56,-14.702,-246.92],[1792654200,1432.56,-14.702,-246.92],[1792698900,1432.56,-14.702,-246.92],[1792747200,1432.56,-14.702,-246.92],[1792968300,1432.56,-14.702,-246.92],[1793013000,1432.56,-14.702,-246.92],[1793061300,1432.56,-14.702,-246.92],[1793146200,1454.36,-13.404,-225.13],[1793154000,1407.61,-16.188,-271.88],[1793154600,1405.5,-16.314,-273.99],[1793154900,1406.09,-16.279,-273.4],[1793199000,1406.09,-16.279,-273.4],[1793247300,1406.09,-16.279,-273.4],[1793292000,1406.09,-16.279,-273.4],[1793340300,1406.09,-16.279,-273.4],[1793385000,1406.09,-16.279,-273.4],[1793609700,1406.09,-16.279,-273.4],[1793654400,1406.09,-16.279,-273.4],[1793702700,1406.09,-16.279,-273.4],[1793775900,1405.94,-16.287,-273.55],[1793795400,1468.67,-12.552,-210.82],[1793805600,1438.06,-14.375,-241.43],[1793843400,1629.86,-2.955,-49.63],[1793850900,1659.64,-1.182,-19.85],[1793857800,1599.57,-4.758,-79.92],[1793889300,1639.86,-2.359,-39.63],[1793889900,1566.68,-6.717,-112.81],[1793937000,1576.85,-6.111,-102.64],[1794182400,1558.73,-7.19,-120.75],[1794190500,1709.45,0.0,0.0],[1794203700,1697.99,-0.67,-11.46],[1794211200,1620.43,-5.208,-89.02],[1794255900,1641.43,-3.979,-68.02],[1794270900,1589.99,-6.989,-119.47],[1794295800,1590.86,-6.938,-118.6],[1794340500,1590.86,-6.938,-118.6],[1794388800,1590.86,-6.938,-118.6],[1794433500,1590.86,-6.938,-118.6],[1794481800,1590.86,-6.938,-118.6],[1794530100,1590.86,-6.938,-118.6],[1794574800,1590.86,-6.938,-118.6],[1794795900,1590.86,-6.938,-118.6],[1794840600,1590.86,-6.938,-118.6],[1794888900,1590.86,-6.938,-118.6],[1794933600,1590.86,-6.938,-118.6],[1794981900,1590.86,-6.938,-118.6],[1795026600,1590.86,-6.938,-118.6],[1795074900,1590.86,-6.938,-118.6],[1795119600,1590.86,-6.938,-118.6],[1795167900,1590.86,-6.938,-118.6],[1795389000,1590.86,-6.938,-118.6],[1795433700,1590.86,-6.938,-118.6],[1795482000,1590.86,-6.938,-118.6],[1795526700,1590.86,-6.938,-118.6],[1795575000,1590.86,-6.938,-118.6],[1795619700,1590.86,-6.938,-118.6],[1795668000,1590.86,-6.938,-118.6],[1795765500,1582.85,-7.406,-126.61],[1795769400,1632.74,-4.488,-76.72],[1795770300,1639.69,-4.081,-69.77],[1795788900,1541.1,-9.849,-168.36],[1795998900,1550.49,-9.299,-158.97],[1796017500,1498.83,-12.321,-210.63],[1796043600,1513.56,-11.46,-195.9],[1796128800,1548.46,-9.418,-161.0],[1796136000,1466.84,-14.193,-242.62],[1796136600,1477.05,-13.595,-232.41],[1796184900,1477.05,-13.595,-232.41],[1796225400,1422.34,-16.796,-287.12],[1796244000,1478.59,-13.505,-230.87],[1796275800,1385.31,-18.962,-324.14],[1796277900,1389.58,-18.712,-319.87],[1796303700,1504.13,-12.011,-205.32],[1796327400,1486.73,-13.029,-222.72],[1796339700,1416.41,-17.143,-293.05],[1796409900,1411.14,-17.451,-298.32],[1796412300,1473.08,-13.828,-236.38],[1796603400,1537.86,-10.038,-171.6],[1796607900,1407.39,-17.67,-302.07],[1796636700,1430.3,-16.33,-279.16],[1796705400,1396.23,-18.323,-313.23],[1796713500,1436.22,-15.984,-273.24],[1796730900,1428.4,-16.441,-281.06],[1796733300,1400.48,-18.075,-308.98],[1796819100,1389.0,-18.746,-320.46],[1796822100,1409.88,-17.525,-299.58],[1796829300,1465.91,-14.247,-243.55],[1796867100,1261.63,-26.197,-447.82],[1796871000,1267.31,-25.865,-442.14],[1796915700,1267.31,-25.865,-442.14],[1796964000,1267.31,-25.865,-442.14],[1797008700,1267.31,-25.865,-442.14],[1797229800,1267.31,-25.865,-442.14],[1797274500,1267.31,-25.865,-442.14],[1797322800,1267.31,-25.865,-442.14],[1797367500,1267.31,-25.865,-442.14],[1797415800,1267.31,-25.865,-442.14],[1797464100,1267.31,-25.865,-442.14],[1797540000,1272.14,-25.582,-437.31],[1797549600,1229.23,-28.092,-480.22],[1797557100,1229.23,-28.092,-480.22],[1797601800,1229.23,-28.092,-480.22],[1797631200,1229.23,-28.092,-480.22]]]'></div>
+        </div>
+        <div class="scroll">
+      <table id="feed-table">
+        <thead><tr><th>Metric</th><th>Dukascopy</th><th>IC Markets</th><th>IC − Duka</th></tr></thead>
+        <tbody><tr><td>Net return</td><td>22.84%</td><td>22.92%</td><td>+0.08 pp</td></tr><tr><td>Max drawdown</td><td>-29.86%</td><td>-29.61%</td><td>+0.25 pp</td></tr><tr><td>Sharpe</td><td>0.806</td><td>0.809</td><td>+0.003</td></tr><tr><td>Trades</td><td>93</td><td>93</td><td>0</td></tr><tr><td>Exposure</td><td>13.56%</td><td>13.55%</td><td>-0.01 pp</td></tr><tr><td>Total costs</td><td>$72.82</td><td>$72.82</td><td>$0.00</td></tr></tbody>
+      </table>
+    </div>
+      </div>
+      <dl class="summary">
+        <div><dt>Position agreement</dt><dd>99.94%</dd></div>
+        <div><dt>Active agreement</dt><dd>99.55%</dd></div>
+        <div><dt>5m price change correlation</dt><dd>0.99935</dd></div>
+        <div><dt>Shared bar coverage</dt><dd>99.93%</dd></div>
+      </dl>
+      <p class="note">Each run uses its own bars, identical cost settings and no forced liquidation.
+      Agreement measures matching position sizes at shared closes. Active agreement excludes bars when both are flat.<br>
+      47,480 shared 5m bars · 32 only on Dukascopy ·
+      1 only on ICMarketsEU-Demo · Excluded from scoring</p>
+    </section>
+  </main>
+  <script>// Sort only the table rows. The period charts keep their original order.
+for (const th of document.querySelectorAll("th[data-sort]")) {
+  const table = th.closest("table");
+  const button = document.createElement("button");
+  button.textContent = th.textContent;
+  th.replaceChildren(button);
+  button.onclick = () => {
+    const asc = th.getAttribute("aria-sort") === "descending";
+    table.querySelector("th[aria-sort]")?.removeAttribute("aria-sort");
+    th.setAttribute("aria-sort", asc ? "ascending" : "descending");
+    const body = table.tBodies[0];
+    const cell = row => row.cells[th.cellIndex].textContent;
+    const number = row => parseFloat(row.cells[th.cellIndex].dataset.value ?? cell(row).replaceAll(",", ""));
+    const rows = Array.from(body.rows).sort((a, b) => {
+      if (th.dataset.sort === "text") return cell(a).localeCompare(cell(b)) * (asc ? 1 : -1);
+      const x = number(a), y = number(b);
+      if (isNaN(x) || isNaN(y)) return Number(isNaN(x)) - Number(isNaN(y));
+      return asc ? x - y : y - x;
+    });
+    body.append(...rows);
+  };
+}
+function gridLine(plot, bottom, text, zero = false) {
+  const line = document.createElement("div");
+  line.className = zero ? "grid zero" : "grid";
+  line.style.bottom = bottom + "%";
+  const tick = document.createElement("span");
+  tick.textContent = text;
+  line.append(tick);
+  plot.append(line);
+}
+
+function showCurve(chart, points, label, holdout, second, drawdown = false) {
+  if (!points?.length) {
+    chart.innerHTML = '<p class="empty">No saved curve for this period. A performance run will create one.</p>';
+    return;
+  }
+  const plot = document.createElement("div");
+  plot.className = holdout ? "plot curve holdout" : "plot curve";
+  chart.append(plot);
+  const series = second ? [points, second] : [points];
+  const valueOf = p => p[drawdown ? 2 : 1];
+  const values = series.flatMap(line => line.map(valueOf));
+  const min = Math.min(...values), max = Math.max(...values);
+  const step = tickStep(max - min || 1);
+  const low = Math.floor(min / step) * step - (max === min ? step : 0);
+  const high = Math.ceil(max / step) * step;
+  const y = value => 100 * (high - value) / (high - low);
+  for (let i = Math.round(low / step); i <= Math.round(high / step); i++) {
+    const n = +(i * step).toFixed(3);
+    gridLine(plot, 100 - y(n), drawdown ? n + "%" : "$" + n.toLocaleString("en-US"), n === 0);
+  }
+  const start = points[0][0], span = points.at(-1)[0] - start || 1;
+  const x = t => 100 * (t - start) / span;
+  for (let i = 0; i <= 4; i++) {
+    const label = document.createElement("span");
+    label.className = "date";
+    label.style.left = (i * 25) + "%";
+    label.style.transform = "translateX(" + (i === 0 ? 0 : i === 4 ? -100 : -50) + "%)";
+    const date = new Date((start + span * i / 4) * 1000);
+    label.textContent = date.toLocaleDateString("en-US", {timeZone:"UTC", month:"short"}) +
+      " ’" + date.toISOString().slice(2, 4);
+    plot.append(label);
+  }
+  const wash = "wash-" + chart.id;
+  const paths = series.map(line => line.map(p => x(p[0]).toFixed(3) + "," + y(valueOf(p)).toFixed(3)).join(" "));
+  plot.insertAdjacentHTML("beforeend", `
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="${wash}" x1="0" x2="0" y1="0" y2="1">
+        <stop stop-color="currentColor" stop-opacity=".29"/><stop offset="1" stop-color="currentColor" stop-opacity=".025"/>
+      </linearGradient></defs>
+      ${second || drawdown ? "" : `<polygon fill="url(#${wash})" stroke="none" points="0,100 ${paths[0]} 100,100"/>`}
+      ${paths.map(path => `<polyline vector-effect="non-scaling-stroke" points="${path}"/>`).join("")}
+    </svg>
+    ${'<div class="guide" hidden><i></i></div>'.repeat(series.length)}<div class="tip" hidden></div>`);
+
+  const guides = plot.querySelectorAll(".guide"), tip = plot.querySelector(".tip");
+  function nearest(line, t) {
+    const i = line.findIndex(point => point[0] >= t);
+    if (i < 0) return line.length - 1;
+    return i > 0 && t - line[i-1][0] < line[i][0] - t ? i-1 : i;
+  }
+  // Each line was sampled independently. Inspect real observations on a shared time axis.
+  const timeline = second ? [...points, ...second].sort((a,b) => a[0]-b[0])
+    .filter((p,i,all) => !i || p[0] !== all[i-1][0]) : points;
+  let index = timeline.length - 1;
+  function inspect(i) {
+    index = i;
+    const t = timeline[i][0];
+    tip.hidden = false;
+    tip.replaceChildren();
+    series.forEach((line, j) => {
+      const point = line[second ? nearest(line, t) : i];
+      const [time, equity, dd, dollars] = point;
+      const date = new Date(time * 1000).toISOString().slice(0, 16).replace("T", " ");
+      const sample = document.createElement("div");
+      sample.textContent = date + " UTC\n$" + equity.toLocaleString("en-US", {minimumFractionDigits:2}) +
+        "\nDD " + dd.toFixed(2) + "%" +
+        (dollars == null ? "" : " (" + dollars.toLocaleString("en-US", {style:"currency", currency:"USD"}) + ")");
+      tip.append(sample);
+      guides[j].hidden = false;
+      guides[j].style.left = x(time) + "%";
+      guides[j].firstElementChild.style.top = y(valueOf(point)) + "%";
+    });
+    const left = plot.clientWidth * x(t) / 100 - tip.offsetWidth / 2;
+    tip.style.left = Math.min(plot.clientWidth - tip.offsetWidth, Math.max(0, left)) + "px";
+    tip.style.top = y(valueOf(timeline[i])) < 40 ? plot.clientHeight - tip.offsetHeight + "px" : "4%";
+    plot.setAttribute("aria-valuenow", i);
+    plot.setAttribute("aria-valuetext", tip.innerText);
+  }
+  plot.tabIndex = 0;
+  plot.setAttribute("role", "slider");
+  plot.setAttribute("aria-label", (drawdown ? "Drawdown curve " : "Equity curve ") + label);
+  plot.setAttribute("aria-valuemin", 0);
+  plot.setAttribute("aria-valuemax", index);
+  plot.setAttribute("aria-valuenow", index);
+  plot.onpointerdown = plot.onpointermove = event => {
+    const rect = plot.getBoundingClientRect();
+    const t = start + (event.clientX - rect.left) / rect.width * span;
+    inspect(nearest(timeline, t));
+  };
+  plot.onfocus = () => inspect(index);
+  plot.onblur = () => { for (const guide of guides) guide.hidden = true; tip.hidden = true; };
+  plot.onpointerleave = event => { if (event.pointerType !== "touch") plot.onblur(); };
+  plot.onkeydown = event => {
+    const keys = {ArrowLeft:index-1, ArrowRight:index+1, ArrowDown:index-1, ArrowUp:index+1,
+                  Home:0, End:timeline.length-1};
+    if (!Object.hasOwn(keys, event.key)) return;
+    event.preventDefault();
+    inspect(Math.max(0, Math.min(timeline.length - 1, keys[event.key])));
+  };
+}
+
+function tickStep(range) {
+  const unit = 10 ** Math.floor(Math.log10(range / 4));
+  return [1, 2, 2.5, 5, 10].find(n => n * unit >= range / 4) * unit;
+}
+// Monthly account restarts, in chronological order. Keyboard and pointer share the same selection.
+(() => {
+  const plot = document.getElementById("start-plot");
+  const rows = JSON.parse(plot.dataset.starts);
+  const buttons = [...document.querySelectorAll(".start-options button")];
+  const money = new Intl.NumberFormat("en-US", {style:"currency", currency:"USD"});
+  const month = row => new Date(row.start + "-01T00:00Z").toLocaleDateString("en-US",
+    {month:"short", year:"numeric", timeZone:"UTC"});
+  const format = (key, n) => n == null ? "—" : key === "sharpe" ? n.toFixed(2) :
+    key === "dd" ? n.toFixed(2) + "%" : money.format(n);
+  const bars = [];
+  let index;
+
+  function inspect(i) {
+    index = Math.max(0, Math.min(i, rows.length - 1));
+    const row = rows[index];
+    bars.forEach((bar, j) => bar.classList.toggle("selected", index === j));
+    const detail = document.getElementById("start-detail");
+    detail.replaceChildren();
+    function item(label, value, style = "") {
+      const field = document.createElement("span");
+      field.append(label + " ");
+      const b = document.createElement("b");
+      b.textContent = value;
+      b.className = style;
+      field.append(b);
+      detail.append(field);
+    }
+    item("Start", month(row), "actual");
+    item("Net P&L", format("pnl", row.pnl));
+    item("Sharpe", format("sharpe", row.sharpe));
+    item("Max DD", format("dd", row.dd) + " / " + format("dollars", row.dollars));
+    item("Min equity", format("minimum", row.minimum));
+    item("", row.survived ? "Survived" : "Failed", row.survived ? "gain" : "loss");
+    plot.setAttribute("aria-valuenow", index);
+    plot.setAttribute("aria-valuetext", [...detail.children].map(c => c.textContent).join(", "));
+  }
+
+  function draw(button) {
+    const key = button.dataset.key;
+    buttons.forEach(b => b.setAttribute("aria-pressed", b === button));
+    plot.setAttribute("aria-label", button.textContent + " by start month");
+    plot.replaceChildren();
+    bars.length = 0;
+    const values = rows.map(r => r[key]).filter(Number.isFinite).sort((a,b) => a-b);
+    const mid = Math.floor(values.length / 2);
+    const median = values.length % 2 ? values[mid] : (values[mid-1] + values[mid]) / 2;
+    const worst = values.length ? rows.findIndex(r => r[key] === values[0]) : 0;
+    document.getElementById("start-median").textContent = values.length ? format(key, median) : "—";
+    document.getElementById("start-worst").textContent = format(key, values[0]);
+    document.getElementById("worst-month").textContent = values.length ? "· " + month(rows[worst]) : "";
+    const min = Math.min(0, ...values), max = Math.max(0, ...values);
+    const step = tickStep(max - min || 1);
+    const low = Math.floor(min / step), high = max === min ? 1 : Math.ceil(max / step);
+    const y = n => 100 * (n / step - low) / (high - low);
+    for (let j = low; j <= high; j++) {
+      const n = +(j * step).toFixed(4);
+      const label = key === "dd" ? n + "%" : key === "sharpe" ? n :
+        n.toLocaleString("en-US",{style:"currency",currency:"USD",minimumFractionDigits:0});
+      gridLine(plot, y(n), label, j === 0);
+    }
+    rows.forEach((row, i) => {
+      const n = row[key];
+      const bar = document.createElement("div");
+      bar.className = "start-bar";
+      const rect = document.createElement("i");
+      rect.style.bottom = Math.min(y(0), y(n)) + "%";
+      rect.style.height = Math.abs(y(n) - y(0)) + "%";
+      if (n == null) rect.hidden = true;
+      if (!row.survived || (key === "dd" ? n < -20 : key !== "dollars" && n < 0))
+        rect.className = "loss";
+      bar.append(rect);
+      plot.append(bar);
+      bars.push(bar);
+    });
+    const ticks = Math.min(rows.length, 5);
+    for (let i = 0; i < ticks; i++) {
+      const t = Math.round(i * (rows.length - 1) / Math.max(1, ticks - 1));
+      const tick = document.createElement("span");
+      tick.className = "date";
+      tick.textContent = month(rows[t]).replace(" 20", " ’");
+      tick.style.left = (t + .5) * 100 / rows.length + "%";
+      tick.style.transform = "translateX(" + (i === 0 ? 0 : i === ticks-1 ? -100 : -50) + "%)";
+      plot.append(tick);
+    }
+    if (!values.length) plot.insertAdjacentHTML("beforeend", '<span class="empty">No defined values</span>');
+    inspect(worst);
+  }
+
+  plot.onpointermove = plot.onpointerdown = event => {
+    const bounds = plot.getBoundingClientRect();
+    inspect(Math.floor((event.clientX - bounds.left) * rows.length / bounds.width));
+  };
+  plot.onkeydown = event => {
+    const target = {ArrowLeft:index-1, ArrowDown:index-1, ArrowRight:index+1, ArrowUp:index+1,
+                    Home:0, End:rows.length-1};
+    if (!Object.hasOwn(target, event.key)) return;
+    event.preventDefault();
+    inspect(target[event.key]);
+  };
+  buttons.forEach(button => button.onclick = () => draw(button));
+  draw(buttons[0]);
+})();
+
+const feedChart = document.getElementById("feed-curve");
+const [duka, ic] = JSON.parse(feedChart.dataset.curves);
+showCurve(feedChart, duka, "Dukascopy and IC Markets Demo", false, ic);
+</script>
+</body>
+</html>

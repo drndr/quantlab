@@ -75,13 +75,22 @@ CASES: dict[str, list[dict]] = {
     "fix_bounce_vol": [
         {"gate": "fix_bounce", "params": {"start_hhmm": "12:00", "duration_minutes": 180, "vol_days": 2, "min_vol_pct": 1.0}}
     ],
-    # Gates in combination, in the canonical order (current.yaml's pipeline).
+    "clock_block": [
+        {"gate": "clock_block", "params": {"start_hhmm": "08:00", "duration_minutes": 240, "tz": "Europe/London"}}
+    ],
+    "clock_block_suppress": [
+        {
+            "gate": "clock_block",
+            "params": {"start_hhmm": "00:00", "duration_minutes": 720, "tz": "Europe/London", "mode": "suppress_entry"},
+        }
+    ],
+    # Gates in combination, in the canonical order (current.yaml's v6 pipeline).
     "canonical": [
         {"gate": "ema_sep", "params": {"ema_fast": 20, "ema_slow": 80, "atr_n": 14, "sep_k": 0.05}},
         {"gate": "nochop", "params": {"ema": 20, "lookback": 40, "min_closes": 22}},
         {"gate": "time_filter", "params": {}},
-        {"gate": "ema_strength_sizing", "params": {"ema_fast": 8, "ema_slow": 30, "atr_n": 14, "strong_k": 3.0}},
         {"gate": "shock_exit", "params": {"shock_exit_abs_ret": 0.003}},
+        {"gate": "clock_block", "params": {"start_hhmm": "08:00", "duration_minutes": 240, "tz": "Europe/London"}},
     ],
 }
 

@@ -1,0 +1,83 @@
+# trend_based_gates_v6: stamped 2026-12-20, v4 plus clock_block (force flat 10:25-10:35 Europe/London across
+# the LBMA AM gold auction: decision bars 10:20 and 10:25 London under lag=1, placed after shock_exit).
+# Never edit a stamp: a changed strategy is a new file, and each file's hash is pinned in tests/test_research_configs.py.
+#
+# Tuning periods (quantlab-rnd run --config <this file>; data to 2025-12-31 22:00 UTC, fingerprint 70519237b93a):
+#   2020-2022   +47.80%   max drawdown -14.46%   Sharpe 0.75
+#   2023-2025  +364.66%   max drawdown -15.36%   Sharpe 2.31
+#   total      412.46%
+symbol: XAUUSD
+corr_symbol: XAGUSD
+corr2_symbol: EURUSD
+roots:
+  root_5m_ohlc: data/dukascopy_5m_ohlc
+  root_15m_ohlc: data/dukascopy_15m_ohlc
+periods:
+  mode: three_block
+  # Indicator warm-up before each period (slowest: EMA 300 on 15m bars).
+  warmup_days: 21
+  score_exclude:
+  - '2026'
+  # Second holdout (never scored, like score_exclude; may not overlap other periods).
+  holdout:
+  - name: '2019'
+    start: '2019-01-01'
+    end: '2019-12-31'
+  three_block:
+    p1:
+      name: 2020-2022
+      start: '2020-01-01'
+      end: '2022-12-31'
+    p2:
+      name: 2023-2025
+      start: '2023-01-01'
+      end: '2025-12-31'
+    p3:
+      name: '2026'
+      start: '2026-01-01'
+      end: today
+costs:  # IC Markets Raw Spread, XAUUSD (checked Nov 2026)
+  fee_per_lot: 3.5  # $7 per lot round turn
+  spread_per_lot: 4.0  # $0.08 average spread x 100 oz, half per side (fills at mid)
+  swap:  # overnight swap on longs at the 17:00 New York rollover (3 nights on Wednesday)
+    enabled: true
+    long_over_fed_funds: 1.10  # long swap -$48.97/lot/night = fed funds 3.88% + 1.10% a year
+trend:
+  fast: 30
+  slow: 110
+  ma_kind: ema
+  size: 2.0  # every trade at 0.02 lot (2 oz)
+time_filter:
+  events:  # data/econ_calendar/events.csv
+    FOMC: {pre_hours: 2.0, post_hours: 0.5}
+  months:
+    block:
+      - 6
+pipeline:
+  - gate: ema_sep
+    params:
+      ema_fast: 50
+      ema_slow: 300
+      atr_n: 20
+      sep_k: 0.07
+  - gate: nochop
+    params:
+      ema: 20
+      lookback: 40
+      min_closes: 25
+      entry_held: false
+  - gate: time_filter
+    params: {}
+  - gate: shock_exit
+    params:
+      shock_exit_abs_ret: 0.007
+      shock_exit_sigma_k: 0.0
+      shock_exit_sigma_window: 96
+      shock_cooldown_bars: 0
+  - gate: clock_block
+    params:
+      start_hhmm: '10:20'
+      duration_minutes: 10
+      tz: Europe/London
+      weekdays_only: true
+      mode: force_flat

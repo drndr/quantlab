@@ -66,3 +66,10 @@ pipeline:
       shock_exit_sigma_k: 0.0
       shock_exit_sigma_window: 96
       shock_cooldown_bars: 0
+  - gate: clock_block
+    params:
+      start_hhmm: '10:20'
+      duration_minutes: 10
+      tz: Europe/London
+      weekdays_only: true
+      mode: force_flat

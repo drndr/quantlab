@@ -317,6 +317,19 @@ class GateFixBounce(_ForbidExtra):
     params: FixBounceParams = Field(default_factory=FixBounceParams)
 
 
+class ClockBlockParams(_ForbidExtra):
+    start_hhmm: str = "10:20"
+    duration_minutes: int = 10
+    tz: str = "Europe/London"
+    weekdays_only: bool = True
+    mode: Literal["force_flat", "suppress_entry"] = "force_flat"
+
+
+class GateClockBlock(_ForbidExtra):
+    gate: Literal["clock_block"] = "clock_block"
+    params: ClockBlockParams = Field(default_factory=ClockBlockParams)
+
+
 PipelineGate = (
     GateHTFConfirm
     | GateEmaSep
@@ -332,6 +345,7 @@ PipelineGate = (
     | GateRollingMaxExit
     | GateShockExit
     | GateFixBounce
+    | GateClockBlock
 )
 
 
@@ -350,6 +364,7 @@ SCHEMA_GATE_NAMES: set[str] = {
     "rolling_max_exit",
     "shock_exit",
     "fix_bounce",
+    "clock_block",
 }
 
 
