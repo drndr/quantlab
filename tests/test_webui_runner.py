@@ -14,6 +14,28 @@ from quantlab.configs.schema import validate_config_file
 from quantlab.pipeline import PreparedPeriod
 
 
+def test_optional_demo_overlap_warms_up_both_feeds(tmp_path, monkeypatch):
+    cfg = validate_config_file(config.CONFIG_PATH)
+    monkeypatch.setattr(runner, "DATA", tmp_path)
+    cfg["roots"]["root_5m_ohlc"] = str(tmp_path / "duka")
+    cfg["periods"]["warmup_days"] = 1
+    assert runner.feed_comparison(cfg, "buy_and_hold") is None
+    for root in (tmp_path / "duka", tmp_path / "icmarkets_5m_ohlc" / "ICMarketsEU-Demo"):
+        folder = root / "XAUUSD" / "2026"
+        folder.mkdir(parents=True)
+        for day in ("2026-04-20", "2026-04-21", "2026-04-22"):
+            times = pd.date_range(day + " 00:05", periods=5, freq="5min", tz="UTC")
+            bars = pd.DataFrame(dict.fromkeys(["open", "high", "low", "close"], range(100, 105)), index=times)
+            bars.rename_axis("ts").reset_index().to_parquet(folder / f"{day}.parquet")
+    feeds = runner.feed_comparison(cfg, "buy_and_hold")
+    assert feeds["shared"] == 5 and feeds["agreement"] == 100
+    assert all(r.equity.iloc[0] == 1000 and r.total_costs == 0 for r in feeds["rows"])
+    html = runner.report_robustness(
+        periods={}, out_path=tmp_path / "report.html", title="Test", initial_capital=1000, feeds=feeds,
+    ).read_text(encoding="utf-8")
+    assert "2026 holdout" in html and "22 Apr 2026" in html and "showCurve(feedChart" in html
+
+
 def test_robustness_shifts_holdouts_after_the_tuning_blocks(monkeypatch, tmp_path):
     cfg = validate_config_file(config.CONFIG_PATH)
     names = ["2020-2022", "2023-2025", "2019", "2026"]

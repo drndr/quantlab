@@ -17,7 +17,7 @@ def report_hash(path: Path) -> str:
     return hashlib.sha256(path.read_text(encoding="utf-8").encode()).hexdigest()
 
 
-def _curve(equity: pd.Series) -> list:
+def equity_curve(equity: pd.Series) -> list:
     """UTC seconds, equity and drawdown %. Measure risk before sampling for display."""
     values = equity.to_numpy(dtype=float)
     if not len(values) or not np.isfinite(values).all() or values[0] <= 0:
@@ -59,13 +59,13 @@ def report_periods_equity_only(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     rows = period_metrics(periods, initial_capital, baseline_periods, equity_col=equity_col, returns_col=returns_col)
-    curves = {r.period: _curve(r.equity) for r in rows}
+    curves = {r.period: equity_curve(r.equity) for r in rows}
     exclude = set(score_exclude or [])
     benchmarks = {}
     for row in rows:
         bh = row.benchmark_equity
         if baseline_periods is not periods and bh is not None and bh.index.equals(row.equity.index):
-            points = _curve(bh)
+            points = equity_curve(bh)
             if points:
                 benchmarks[row.period] = points
     html = _render_equity(title, symbol, rows, curves, benchmarks, exclude, costs)

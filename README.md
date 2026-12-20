@@ -158,6 +158,8 @@ includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
   Expand a period to see its largest gains and losses, including execution costs.
 - **Robustness** breaks each independent yearly run into monthly contributions, shows profit concentration
   and compares timing in each tuning and holdout period with 10,000 within-year position shifts.
+  When IC Markets demo bars are available, it also compares equity and positions across both
+  feeds on the latest holdout, using identical cost settings.
 
 ### Baselines
 

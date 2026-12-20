@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from html import escape
 from pathlib import Path
 
 import pandas as pd
 
 from ..engine.metrics import PeriodMetrics, period_metrics, robustness_metrics
+from .generate_equity_report import equity_curve
 from .report_common import asset, number, report_page, tone
 
 _MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
@@ -111,6 +113,68 @@ def _shifts(shifts: dict | None, exclude: set[str]) -> str:
     </section>"""
 
 
+def _feed_section(stats: dict) -> str:
+    duka, ic = stats["rows"]
+    dates = duka.equity.index
+    fields = [
+        ("Net return", "pnl", "%"), ("Max drawdown", "max_drawdown", "%"),
+        ("Sharpe", "sharpe", ""), ("Trades", "n_trades", "count"),
+        ("Exposure", "exposure", "%"), ("Total costs", "total_costs", "$"),
+    ]
+
+    def cell(value, unit, delta=False):
+        if unit == "count":
+            return f"{value:+,}" if delta and value else f"{value:,}"
+        if unit == "":
+            if pd.isna(value):
+                return "—"
+            return f"{value:+.3f}" if delta and round(value, 3) else f"{value:.3f}"
+        if unit == "$":
+            return ("+" if delta and round(value, 2) > 0 else "") + _money(round(value, 2))
+        return number(value, " pp" if delta else "%", signed=delta and round(value, 2) != 0)
+
+    rows = [
+        f"<tr><td>{label}</td><td>{cell(getattr(duka, key), unit)}</td>"
+        f"<td>{cell(getattr(ic, key), unit)}</td><td>{cell(stats['delta'][key], unit, True)}</td></tr>"
+        for label, key, unit in fields
+    ]
+    curves = json.dumps([equity_curve(r.equity) for r in (duka, ic)], separators=(",", ":"))
+    corr = stats["correlation"]
+    return f"""
+    <section class="card feeds">
+      <div class="heading table-heading">
+        <h2>Feed comparison <span class="badge">{escape(stats['period'])} holdout</span></h2>
+        <span class="note">{dates[0]:%d %b %Y} – {dates[-1]:%d %b %Y} UTC · {stats['warmup']} days of warm-up</span>
+      </div>
+      <div class="feed-body">
+        <div class="chart">
+          <div class="heading note"><span>Dukascopy <b>{_money(duka.equity.iloc[-1])}</b></span>
+            <span>IC Markets Demo <b>{_money(ic.equity.iloc[-1])}</b></span></div>
+          <div class="canvas" id="feed-curve" data-curves='{curves}'></div>
+        </div>
+        {_table("feed-table", ["Metric", "Dukascopy", "IC Markets", "IC − Duka"], rows, sortable=False)}
+      </div>
+      <dl class="summary">
+        <div><dt>Position agreement</dt><dd>{_percent(stats['agreement'])}</dd></div>
+        <div><dt>Active agreement</dt><dd>{_percent(stats['active_agreement'])}</dd></div>
+        <div><dt>5m price change correlation</dt><dd>{f'{corr:.5f}' if pd.notna(corr) else '—'}</dd></div>
+        <div><dt>Shared bar coverage</dt><dd>{_percent(stats['coverage'])}</dd></div>
+      </dl>
+      <p class="note">Each run uses its own bars, identical cost settings and no forced liquidation.
+      Agreement measures matching position sizes at shared closes. Active agreement excludes bars when both are flat.<br>
+      {stats['shared']:,} shared 5m bars · {stats['duka_only']:,} only on Dukascopy ·
+      {stats['ic_only']:,} only on {escape(stats['server'])} · Excluded from scoring</p>
+    </section>"""
+
+
+def _feed_script() -> str:
+    return asset("curve.js") + """
+const feedChart = document.getElementById("feed-curve");
+const [duka, ic] = JSON.parse(feedChart.dataset.curves);
+showCurve(feedChart, duka, "Dukascopy and IC Markets Demo", false, ic);
+"""
+
+
 def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_title: str, shifts: dict | None) -> str:
     annual, heat = [], []
     for r in rows:
@@ -160,12 +224,16 @@ def report_robustness(
     table_title: str = "Yearly breakdown",
     symbol: str = "",
     shifts: dict | None = None,
+    feeds: dict | None = None,
 ) -> Path:
     rows = period_metrics(periods, initial_capital, baseline_periods, equity_col=equity_col, returns_col=returns_col)
     exclude = set(score_exclude or [])
     body = _render(rows, robustness_metrics(rows, exclude), exclude, table_title, shifts)
+    if feeds:
+        body += _feed_section(feeds)
     page = report_page(title=title, kind="Robustness report", symbol=symbol, body=body,
-                       costs=costs, css=asset("robustness.css"))
+                       costs=costs, css=asset("robustness.css") + (asset("curve.css") if feeds else ""),
+                       script=_feed_script() if feeds else "")
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(page, encoding="utf-8")

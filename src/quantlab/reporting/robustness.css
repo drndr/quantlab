@@ -24,6 +24,24 @@
 .shifts rect:hover { fill:#c4defa }
 .shifts .actual,.shifts b { color:var(--gold); font-weight:600 }
 .shifts .heading.note { font-size:12px; margin-bottom:12px }
+.feeds { --duka:#82baff }
+.feed-body { display:grid; grid-template-columns:1.15fr 1fr; border-block:1px solid var(--line) }
+.feeds .chart { min-width:0; border-top:1px solid var(--line) }
+.feeds .canvas { height:228px }
+.feeds .curve,.feeds .heading.note span:first-child,.feeds .tip div:first-child { color:var(--duka) }
+.feeds .heading.note span:last-child,.feeds .guide + .guide,.feeds .tip div + div { color:var(--gold) }
+.feeds .tip div + div { margin-top:5px }
+.feeds polyline + polyline { stroke:var(--gold); stroke-dasharray:6 3 }
+.feeds .scroll { border-radius:0; border-left:1px solid var(--line) }
+.feeds table { height:100% }
+.feeds .summary { border-bottom:1px solid var(--line) }
+.feeds dd { font-size:22px }
+@media (max-width:980px) {
+  .feed-body { grid-template-columns:minmax(0,1fr) }
+  .feeds .scroll { border-left:0 }
+  .feeds .summary { grid-template-columns:1fr 1fr; row-gap:14px }
+  .feeds .summary div:nth-child(odd) { border:none }
+}
 @media (max-width:1060px) {
   .checks { grid-template-columns:1fr }
   .checks dl + dl { border:0; border-top:1px solid var(--line) }

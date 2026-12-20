@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 
 import numpy as np
@@ -11,9 +12,10 @@ import yaml
 from .config import StrategyInfo, get_strategies
 from ..baselines import baseline_strategy, run_baseline
 from ..configs.schema import validate_config_dict
-from ..engine.metrics import shift_period
+from ..engine.metrics import feed_metrics, shift_period
+from ..paths import DATA
 from ..periods import build_periods, holdout_names
-from ..pipeline import backtest_config, cost_lines, prepare_periods, run_config_periods
+from ..pipeline import backtest_config, cost_lines, data_spec, prepare_periods, run_config_periods
 from .. import report_periods_equity_only, report_robustness
 from ..reporting.generate_trades_report import report_periods_trades_html
 
@@ -30,6 +32,50 @@ def position_shifts(cfg: dict, baseline: str | None = None) -> dict:
         p.name: shift_period({"strategy": frames[p.name]}, p.prices, 10_000, rng, bins=48)["annual"]["total"]["strategy"]
         for p in periods
     }
+
+
+def feed_comparison(cfg: dict, baseline: str | None = None) -> dict | None:
+    """Compare the latest holdout with the local demo archive, independently of scoring."""
+    strategy = baseline_strategy(baseline) if baseline else None
+    spec = data_spec(cfg, strategy=strategy)
+    holdouts = [p for p in spec.periods if p[0] in holdout_names(cfg)]
+    if not holdouts or spec.need_corr:
+        return None
+    name, first, last = max(holdouts, key=lambda p: p[1])
+    server = "ICMarketsEU-Demo"
+    roots = {f"root_{m}m_ohlc": DATA / f"icmarkets_{m}m_ohlc" / server for m in (5, 15)}
+
+    def dates(root):
+        return {dt.date.fromisoformat(p.stem) for p in (root / spec.symbol).glob("*/????-??-??.parquet")
+                if str(first) <= p.stem <= str(last)}
+
+    days = dates(roots["root_5m_ohlc"])
+    if not days:
+        return None
+    days &= dates(spec.root_5m)
+    if spec.need_htf:
+        days &= dates(roots["root_15m_ohlc"]) & dates(spec.root_15m)
+    if not days:
+        return None
+    # The first archived day may start mid-session. Warm up from the next UTC midnight.
+    start = min(days) + dt.timedelta(days=1 + spec.warmup_days)
+    if start > max(days):
+        return None
+    periods = [(name, start, max(days))]
+    config = backtest_config(cfg)
+
+    def run(feed):
+        prepared = prepare_periods(feed, periods, strategy=strategy)
+        if baseline:
+            bt = run_baseline(baseline, feed, prepared=prepared, bt_config=config)
+        else:
+            bt = run_config_periods(feed, prepared=prepared, bt_config=config)
+        return bt[name].assign(price=prepared[0].prices)
+
+    stats = feed_metrics(run(cfg), run({**cfg, "roots": roots}), config.initial_capital)
+    if stats:
+        stats.update(period=name, server=server, warmup=spec.warmup_days)
+    return stats
 
 
 def run_backtest(
@@ -53,11 +99,13 @@ def run_backtest(
         cfg = validate_config_dict(yaml.safe_load(info.config_path.read_text(encoding="utf-8")) or {})
 
         # Run timing on the original blocks before switching to annual resets.
-        shifts = None
+        shifts = feeds = None
         if variant not in {None, "robustness"}:
             raise ValueError(f"Invalid variant: {variant!r}")
         if variant == "robustness":
-            shifts = position_shifts(cfg, info.id if info.kind == "baseline" else None)
+            baseline = info.id if info.kind == "baseline" else None
+            shifts = position_shifts(cfg, baseline)
+            feeds = feed_comparison(cfg, baseline)
             cfg = {**cfg, "periods": {**(cfg.get("periods") or {}), "mode": "yearly"}}
 
         periods = build_periods(cfg)
@@ -87,7 +135,7 @@ def run_backtest(
             costs = cost_lines(config)
         _generate_report(
             results, info, report_path, cfg=cfg, baseline_results=baseline_results, variant=variant, costs=costs,
-            shifts=shifts,
+            shifts=shifts, feeds=feeds,
         )
 
         # Only the performance run also writes the trade breakdown.
@@ -126,6 +174,7 @@ def _generate_report(
     variant: str | None = None,
     costs: list[tuple[str, str, str]] | None = None,
     shifts: dict | None = None,
+    feeds: dict | None = None,
 ) -> None:
     """Write the performance (or robustness) report."""
     report_fn = report_robustness if (variant == "robustness") else report_periods_equity_only
@@ -137,7 +186,7 @@ def _generate_report(
         initial_capital={name: 1000.0 for name in results},
         score_exclude=holdout_names(cfg),
         symbol=cfg["symbol"],
-        **({"save_preview": True, "costs": costs} if variant is None else {"shifts": shifts}),
+        **({"save_preview": True, "costs": costs} if variant is None else {"shifts": shifts, "feeds": feeds}),
     )
 
 

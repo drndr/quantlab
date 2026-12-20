@@ -362,6 +362,7 @@ class PeriodMetrics:
     exposure: float = np.nan
     n_trades: int = 0
     benchmark_equity: pd.Series | None = None
+    total_costs: float = 0.0
 
 
 def period_metrics(
@@ -401,8 +402,32 @@ def period_metrics(
             sharpe_ci_lo=ci["lo"], sharpe_ci_hi=ci["hi"], exposure=exposure_from_position(bt),
             n_trades=stats["n_trades"], win_rate=100 * stats["win_rate"],
             avg_win=100 * stats["avg_win"], avg_loss=100 * stats["avg_loss"],
+            total_costs=stats.get("sum_costs", 0.0),
         ))
     return rows
+
+
+def feed_metrics(duka: pd.DataFrame, ic: pd.DataFrame, capital: float) -> dict | None:
+    """Keep native runs for performance. Compare executed sizes on shared closes only."""
+    shared = duka.index.intersection(ic.index)
+    if len(shared) < 2:
+        return None
+    left, right = duka.loc[shared], ic.loc[shared]
+    same = left.position == right.position
+    active = (left.position != 0) | (right.position != 0)
+    # Never turn a closure or a missing bar into a five-minute price change.
+    consecutive = shared.to_series().diff() == pd.Timedelta(minutes=5)
+    x, y = left.price.diff()[consecutive], right.price.diff()[consecutive]
+    rows = period_metrics({"Dukascopy": duka, "IC Markets": ic}, capital)
+    fields = ("pnl", "max_drawdown", "sharpe", "n_trades", "exposure", "total_costs")
+    return {
+        "rows": rows,
+        "delta": {k: getattr(rows[1], k) - getattr(rows[0], k) for k in fields},
+        "agreement": 100 * same.mean(), "active_agreement": 100 * same[active].mean(),
+        "correlation": x.corr(y) if x.nunique() > 1 and y.nunique() > 1 else np.nan,
+        "coverage": 100 * len(shared) / (len(duka) + len(ic) - len(shared)),
+        "shared": len(shared), "duka_only": len(duka) - len(shared), "ic_only": len(ic) - len(shared),
+    }
 
 
 def daily_pnl(equity: pd.Series, capital: float) -> pd.Series:

@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from quantlab.engine.metrics import (
-    exposure_from_position, max_drawdown, max_drawdown_percent, period_metrics, robustness_metrics, sharpe,
+    exposure_from_position, feed_metrics, max_drawdown, max_drawdown_percent, period_metrics, robustness_metrics, sharpe,
 )
 
 
@@ -23,6 +23,23 @@ def test_exposure_from_position_simple():
     bt = pd.DataFrame({"position": [0.0, 1.0, 1.0, 0.0]})
     # 2/4 bars in position
     assert exposure_from_position(bt) == 50.0
+
+
+def test_feed_comparison_keeps_native_runs_and_skips_gaps():
+    idx = pd.date_range("2026-05-01", periods=5, freq="5min", tz="UTC")
+    duka = pd.DataFrame({
+        "price": [100, 101, 103, 105, 120], "position": [0, 1, 2, 1, 0],
+        "equity": [100, 99, 101, 95, 110], "returns_net": 0., "costs": [0, 1, 0, 1, 0],
+        "swap": [0, 0, 0, 1, 0],
+    }, index=idx)
+    ic = duka.drop(idx[3]).assign(price=[100, 102, 106, 90], position=[0, 1, 1, 1])
+    ic.index = ic.index.as_unit("ms")
+    result = feed_metrics(duka, ic, 100)
+    assert result["coverage"] == 80 and result["duka_only"] == 1
+    assert result["agreement"] == 50 and result["active_agreement"] == pytest.approx(100 / 3)
+    assert result["correlation"] == pytest.approx(1)  # Only the two consecutive changes.
+    assert result["rows"][0].equity.min() == 95
+    assert result["delta"]["total_costs"] == -2
 
 
 def test_robustness_reconciles_months_and_excludes_holdouts_from_concentration():
