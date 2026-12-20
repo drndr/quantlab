@@ -71,13 +71,3 @@ def load_dukascopy_ohlc(
         out.index = out.index.tz_convert("UTC")
 
     return out
-
-
-def resample_last(prices: pd.Series, rule: str) -> pd.Series:
-    """Resample a price series to a lower frequency using last-observation in each bin."""
-    px = prices.dropna().copy()
-    px.index = pd.to_datetime(px.index)
-    px = px.sort_index()
-    out = px.resample(rule).last().dropna()
-    out.name = prices.name
-    return out

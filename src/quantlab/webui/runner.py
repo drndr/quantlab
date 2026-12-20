@@ -214,14 +214,3 @@ def report_exists(strategy_id: str, *, variant: str | None = None, kind: str = "
     """Check if a report already exists."""
     path = get_report_path(strategy_id, variant=variant, kind=kind)
     return path is not None and path.exists()
-
-
-def report_mtime(strategy_id: str, *, variant: str | None = None, kind: str = "equity") -> float | None:
-    """Return report modification time (unix seconds) or None."""
-    path = get_report_path(strategy_id, variant=variant, kind=kind)
-    if path is None or not path.exists():
-        return None
-    try:
-        return path.stat().st_mtime
-    except Exception:
-        return None

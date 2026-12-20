@@ -5,7 +5,6 @@ import pandas as pd
 from ...engine.backtest import prices_to_returns
 from ...time_filter import apply_time_filter
 
-from .types import SignalGate
 from .registry import register_gate
 
 

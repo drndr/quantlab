@@ -41,7 +41,6 @@ from .baselines import BASELINES, baseline_strategy, run_baseline
 from .periods import build_periods, holdout_names, tuning_periods as _tuning_periods
 from .pipeline import (
     DataSpec,
-    Period,
     PreparedPeriod,
     backtest_config,
     data_spec,

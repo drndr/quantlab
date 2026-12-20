@@ -11,75 +11,7 @@ Download/resample CLI: :mod:`quantlab.data.download`.
 import datetime as dt
 from pathlib import Path
 
-import pandas as pd
 import polars as pl
-
-
-def load_dukascopy_1s_mid(
-    *,
-    symbol: str,
-    start: dt.date,
-    end: dt.date,
-    root: str | Path = Path("data/dukascopy_1s"),
-) -> pd.Series:
-    """Load mid quotes from daily 1s Dukascopy parquet files as a pandas Series."""
-    root = Path(root)
-    paths: list[str] = []
-    cur = start
-    one = dt.timedelta(days=1)
-    while cur <= end:
-        p = root / symbol / str(cur.year) / f"{cur.isoformat()}.parquet"
-        if p.exists():
-            paths.append(str(p))
-        cur += one
-
-    if not paths:
-        raise FileNotFoundError(f"No parquet files found for {symbol} in {root} between {start} and {end}")
-
-    lf = pl.scan_parquet(paths).select(["ts", "mid"]).sort("ts")
-    df = lf.collect()
-
-    s = df.to_pandas().set_index("ts")["mid"].sort_index()
-    s.name = symbol
-    return s
-
-
-def load_dukascopy_mid_resample_last(
-    *,
-    symbol: str,
-    start: dt.date,
-    end: dt.date,
-    rule: str = "5m",
-    root: str | Path = Path("data/dukascopy_1s"),
-) -> pd.Series:
-    """Load Dukascopy 1s mid quotes and resample *in Polars* to reduce memory."""
-    root = Path(root)
-    paths: list[str] = []
-    cur = start
-    one = dt.timedelta(days=1)
-    while cur <= end:
-        p = root / symbol / str(cur.year) / f"{cur.isoformat()}.parquet"
-        if p.exists():
-            paths.append(str(p))
-        cur += one
-
-    if not paths:
-        raise FileNotFoundError(f"No parquet files found for {symbol} in {root} between {start} and {end}")
-
-    lf = (
-        pl.scan_parquet(paths)
-        .select(["ts", "mid"])
-        .sort("ts")
-        .group_by_dynamic(index_column="ts", every=rule, closed="left", label="right")
-        .agg(pl.col("mid").last().alias("mid"))
-        .drop_nulls()
-        .sort("ts")
-    )
-
-    df = lf.collect(streaming=True)
-    s = df.to_pandas().set_index("ts")["mid"].sort_index()
-    s.name = symbol
-    return s
 
 
 def resample_dukascopy_1s_to_bars(

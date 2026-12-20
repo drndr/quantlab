@@ -3,32 +3,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable, Any
+from typing import Protocol, runtime_checkable
 
 import pandas as pd
-import numpy as np
 
 from ..engine.backtest import backtest_positions_account_margin
 
+
 @dataclass
 class BacktestResult:
-    """Result of a backtest run. Metrics and trades are computed from `df` where they are needed."""
+    """Bar-by-bar results used to compute metrics and trades."""
 
-    df: pd.DataFrame  # Full backtest dataframe (equity, pnl, positions, etc.)
+    df: pd.DataFrame
+
 
 @dataclass
 class BacktestConfig:
-    """Configuration for backtest execution.
-
-    Costs:
-    - fee_per_lot + spread_per_lot: per lot per side (fills are at mid, so the spread
-      cost is half the spread).
-    - swap_long_over_fed_funds: overnight swap on long positions, % a year over the fed
-      funds rate (engine/swap.py). None = no swap.
-
-    IC Markets Raw Spread, XAUUSD (Nov 2026): fee 3.50 ($7 round turn), spread 4.00
-    ($0.08 average spread x 100 oz / 2), swap 1.10 (long swap -$48.97 per lot per night).
-    """
+    """Execution settings. The research config supplies commission, spread and swap."""
 
     initial_capital: float = 1000.0
     leverage: float | None = 20.0  # positive float (e.g. 20.0) or None for no margin constraints
@@ -38,26 +29,14 @@ class BacktestConfig:
     max_size: float = 2.0
     margin_policy: str = "skip_entry"
 
-    # Absolute costs per lot per side (recommended)
     fee_per_lot: float = 0.0       # $ per lot commission (per side)
     spread_per_lot: float = 0.0    # $ per lot spread cost (per side, since fills at mid)
     swap_long_over_fed_funds: float | None = None  # % a year over fed funds; None = no swap
 
-    # (legacy bps costs removed)
 
 @runtime_checkable
 class Strategy(Protocol):
-    """Protocol for trading strategies.
-
-    A strategy generates position signals from price data and optionally
-    runs a full backtest. Implementations can be:
-    - Simple functions wrapped in a class
-    - Complex composable strategies with gates/filters
-
-    Two-level design:
-    1. generate_positions() - pure signal generation, no engine params
-    2. run_backtest() - default implementation using engine
-    """
+    """Strategy interface for signal generation and backtesting."""
 
     @property
     def name(self) -> str:
@@ -66,12 +45,7 @@ class Strategy(Protocol):
 
     @property
     def data_requirements(self) -> dict[str, str]:
-        """Declare what data this strategy needs beyond the main price series.
-
-        Returns:
-            Dict mapping requirement name to description.
-            Example: {"bars_15m": "15-minute OHLC for HTF confirmation"}
-        """
+        """Map context keys to descriptions, e.g. bars_15m for 15-minute OHLC."""
         ...
 
     def generate_positions(
@@ -80,24 +54,9 @@ class Strategy(Protocol):
         *,
         context: dict | None = None,
     ) -> pd.Series:
-        """Generate position sizes from prices.
+        """Return target sizes aligned to prices, using the declared context data.
 
-        This is the core signal generation logic. It should be pure:
-        - No backtest parameters (leverage, costs, etc.)
-        - No execution logic
-        - Just: prices -> position signal
-
-        Args:
-            prices: Main price series (typically 5m close).
-            context: Optional additional data needed by the strategy:
-                - "bars_15m": DataFrame with 15m OHLC
-                - "prices_xag": Series for XAGUSD correlation
-                - "prices_eur": Series for EURUSD correlation
-                - etc.
-
-        Returns:
-            Position sizes aligned with prices index.
-            Typically 0/1/2 for long-only, or -1/0/1 for long/short.
+        The engine handles execution timing, margin and costs.
         """
         ...
 
@@ -109,39 +68,20 @@ class Strategy(Protocol):
         config: BacktestConfig | None = None,
         evaluate_from: pd.Timestamp | None = None,
     ) -> BacktestResult:
-        """Run a full backtest.
+        """Run the strategy with optional indicator warm-up before evaluate_from.
 
-        Default implementation uses backtest_positions_account_margin.
-        Subclasses can override for custom behavior.
-
-        Args:
-            prices: Main price series.
-            context: Additional data for signal generation.
-            config: Backtest engine configuration.
-            evaluate_from: If set, signals use all of `prices` (indicator warm-up) but
-                trading and metrics start at this timestamp.
-
-        Returns:
-            BacktestResult with the bar-by-bar dataframe.
+        All prices inform signals. Trading and measurement start at evaluate_from.
         """
         ...
 
 
 class StrategyBase:
-    """Base class for strategies with default backtest implementation.
+    """Run a strategy with the shared account engine.
 
-    Provides a default run_backtest() that:
-    - Calls generate_positions()
-    - Runs backtest_positions_account_margin()
-
-    Subclasses only need to implement:
-    - name property
-    - generate_positions()
-    - data_requirements (if needed)
-    - default_config (optional, for strategy-specific defaults)
+    Subclasses provide name and generate_positions. Override data_requirements
+    for extra inputs and default_max_size for a different default position cap.
     """
 
-    # Override in subclasses for strategy-specific defaults
     default_max_size: float = 2.0
 
     @property

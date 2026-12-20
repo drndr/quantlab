@@ -4,7 +4,6 @@ import pandas as pd
 
 from ...engine.backtest import prices_to_returns
 
-from .types import SignalGate
 from .registry import register_gate
 
 
@@ -303,10 +302,6 @@ class ShockExitGate:
 
     Timing: a shock is the return of bar t, known at bar t's close, so the position is
     zeroed from bar t; the engine fills that at the next bar's close (its one-bar lag).
-
-    Note: segment TTL was removed from the canonical strategy code (unused in the
-    promoted config). If we want TTL back later, re-introduce it as a separate
-    gate/module so it can be tested/ablationed cleanly.
     """
 
     def __init__(

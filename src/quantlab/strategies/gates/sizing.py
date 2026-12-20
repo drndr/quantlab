@@ -2,9 +2,6 @@ from __future__ import annotations
 
 import pandas as pd
 
-from ...engine.backtest import prices_to_returns
-
-from .types import SignalGate
 from .registry import register_gate
 
 

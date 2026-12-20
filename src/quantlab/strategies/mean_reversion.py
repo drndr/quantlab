@@ -1,11 +1,11 @@
-"""Mean reversion strategy using the new Strategy interface."""
+"""Mean reversion baseline."""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 
-from .base import StrategyBase, BacktestResult, BacktestConfig
+from .base import StrategyBase
 
 
 class MeanReversionStrategy(StrategyBase):

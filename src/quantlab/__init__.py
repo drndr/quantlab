@@ -1,8 +1,5 @@
 """Quantlab trading strategy backtesting library."""
 
-"""Quantlab trading strategy backtesting library."""
-
-# Public exports (keep the surface minimal)
 __all__ = ["report_periods_equity_only", "report_robustness"]
 
 

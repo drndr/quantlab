@@ -1,10 +1,10 @@
-"""Buy and hold strategy using the new Strategy interface."""
+"""Buy and hold baseline."""
 
 from __future__ import annotations
 
 import pandas as pd
 
-from .base import StrategyBase, BacktestResult, BacktestConfig
+from .base import StrategyBase
 
 
 class BuyAndHoldStrategy(StrategyBase):
