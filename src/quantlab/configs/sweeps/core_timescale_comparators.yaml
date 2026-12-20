@@ -1,4 +1,4 @@
-# Timescale study (reports/research/core_timescale.md): the comparators for the slower crossovers, all on the
+# Timescale study (reports/studies/core_timescale.md): the comparators for the slower crossovers, all on the
 # EMA 30/110 crossover with 90 days of warm-up, at the same three costs as core_timescale.yaml.
 # Pipelines: the core filters (ema_sep and nochop at v1's settings), then B3's 6h and 12h entry delays.
 # Run with --per-period. Not a search: no candidate is chosen from it.

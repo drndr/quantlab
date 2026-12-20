@@ -149,7 +149,7 @@ frozen evaluations when run, but subsequently influenced adoption and are now sp
   decision relied in part on the frozen 2026 holdout (both holdouts are now spent). Live Raw Spread fill slippage at
   `10:25` and `10:35` London remains unmeasured and should be monitored; revert to v4 if live all-in friction on
   incremental fills exceeds ~$0.27/oz RT (i.e., ~$0.20/oz effective spread or +$0.06/oz/side extra slippage).
-- [Report and reproduction script](reports/research/v6_auction_avoidance.md) · Code `980c7dc` plus `clock_block` gate,
+- [Report and reproduction script](reports/studies/v6_auction_avoidance.md) · Code `980c7dc` plus `clock_block` gate,
   tests, and v6 stamp.
 - Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v6.yaml --with-holdout 2019 2026 --format text`
 
@@ -189,7 +189,7 @@ as `trend_based_gates_v5.yaml` and tested frozen v5 against v4 on 2019 and 2026 
   −$548.91 vs v4 and pushing max drawdown from −18.27% to −34.59%.
 - **Decision:** **v5 is rejected; `current.yaml` stays v4.** `fix_bounce` stays as a tested gate and v5 stays stamped
   for the Explorer. Both holdouts have been spent on this overlay.
-- [Report and reproduction script](reports/research/fix_bounce_v5.md) · Code `8929e79` plus `fix_bounce` gate, tests and
+- [Report and reproduction script](reports/studies/fix_bounce_v5.md) · Code `8929e79` plus `fix_bounce` gate, tests and
   v5 stamp.
 - Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v5.yaml --with-holdout 2019 2026 --format text`
 
@@ -282,7 +282,7 @@ median yearly Sharpe in at least 4 of 6 years.
 - Decision: no risk-based sizing. v1's sizing stays and risk-normalized sizing is closed for now; other ATR forms,
   thresholds or windows on these years would be tuning. Whether `ema_strength_sizing` should stay is an open
   question.
-- [Report](reports/research/risk_sizing.md) · CSVs `reports/research/raw/risk_sizing_*.csv` (trades, variants,
+- [Report](reports/studies/risk_sizing.md) · CSVs `reports/studies/raw/risk_sizing_*.csv` (trades, variants,
   random, years). Code `0f85fb9`; the script is temporary and given in the report.
 - Rerun: `python risk_sizing.py` (from the report)
 
@@ -312,7 +312,7 @@ pooled one-sided p below 0.05, and above 0 in at least 4 of 6 years.
   experiment, but a weak one. v1 already holds 2 oz in 93–96% of trades, so within 1–2 oz it could only drop to
   1 oz when forecast risk is high. In 2023–25 the high-ATR third made the most dollars ($1,422) and the high-ER
   third about as much as the middle ($1,254 against $1,257).
-- [Report](reports/research/er_sizing.md) · CSVs `reports/research/raw/er_sizing_*.csv` (trades, stats, terciles).
+- [Report](reports/studies/er_sizing.md) · CSVs `reports/studies/raw/er_sizing_*.csv` (trades, stats, terciles).
   Code `0f85fb9`; the script is temporary and given in the report.
 - Rerun: `python er_sizing.py` (from the report)
 
@@ -339,7 +339,7 @@ decisions to rank with the trade's net return, above 0 in both periods and poole
 - Removing the lowest-ER third after the fact would have saved $108 in 2020–22 and cost $1,037 in 2023–25. That
   doesn't simulate a gate, which would also change entries, exits and re-entries.
 - Decision: no ER gate. ADX was not tested. Whether ER or volatility should size trades is the next entry's question.
-- [Report](reports/research/er_check.md) · CSVs `reports/research/raw/er_check_*.csv` (correlations, prediction,
+- [Report](reports/studies/er_check.md) · CSVs `reports/studies/raw/er_check_*.csv` (correlations, prediction,
   trades). Code `9d1e187`; the script is temporary and given in the report.
 - Rerun: `python er_check.py` (from the report)
 
@@ -380,7 +380,7 @@ to the cent.
 - **Decision:** no gate and no config change. The evidence supports one follow-up: measure IC Markets' own XAUUSD
   spread from MT5 tick history (on average, by session and at v1's fill times where the history reaches). Compare
   it with $0.08, with the $0.51 break-even and with the 20% drawdown cap. Real fills remain the final check.
-- [Report](reports/research/session_attribution.md) · CSVs `reports/research/raw/session_attribution_*.csv` (buckets,
+- [Report](reports/studies/session_attribution.md) · CSVs `reports/studies/raw/session_attribution_*.csv` (buckets,
   execution, fills, trades, weekends). Code `c48c566`; the script is temporary and given in the report.
 - Rerun: `python sessions.py` (from the report)
 
@@ -405,7 +405,7 @@ better in both.
   in advance. Sitting out months after a ratio at or below 1 would have given up $895 in 2023–25 to save $36 in
   2020–22.
 - Decision: no persistence gate. v1 is a bet on gold's regime that this can't time; gate work on these years stops.
-- [Report](reports/research/persistence_timing.md) · [monthly CSV](reports/research/raw/persistence_timing_months.csv).
+- [Report](reports/studies/persistence_timing.md) · [monthly CSV](reports/studies/raw/persistence_timing_months.csv).
   Code `1e2bc75`; the script is temporary and given in the report.
 - Rerun: `python persist.py` (from the report)
 
@@ -436,7 +436,7 @@ Run at the user's request after the search was written up, prices through 18 Dec
   and December. 2019 is within $10.
 - Decision: C1 is rejected and `current.yaml` stays v1. The holdouts have now judged C1 and shouldn't be used to
   pick among the search's other settings. The next step should bring new information, not more tuning.
-- [Report, "The holdouts"](reports/research/search_v3.md). Code `8691421` plus C1's config (now the v3 stamp), committed with this entry.
+- [Report, "The holdouts"](reports/studies/search_v3.md). Code `8691421` plus C1's config (now the v3 stamp), committed with this entry.
 - Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v3.yaml --with-holdout 2019 2026 --format json`
 
 ## 2026-12-19 · Can existing gates, recombined or retuned, beat v1?
@@ -465,7 +465,7 @@ plateau, a top-10% rank on each period alone, positive at +$0.20/oz and no losin
 - Decision: no finalist qualifies, `current.yaml` stays v1. C1 is kept as a study config (its holdouts, run
   afterwards, are in the entry above). Further tuning of these gates on these years looks unlikely to help; new
   information would.
-- [Report](reports/research/search_v3.md), config `configs/research/trend_based_gates_v3.yaml` (stamped later as v3). Search on `4a98f33`, CLI
+- [Report](reports/studies/search_v3.md), config `configs/research/trend_based_gates_v3.yaml` (stamped later as v3). Search on `4a98f33`, CLI
   checks on `8691421`; the search harness is temporary and given in the report.
 - Rerun: `quantlab-rnd timing --config src/quantlab/configs/research/trend_based_gates_v3.yaml --mirror --format json`
   (the search scripts and other commands are in the report)
@@ -495,7 +495,7 @@ drawdown and a higher Sharpe than 1× in both periods and a drawdown within 20% 
   Slower settings break even at far more slippage, e.g. $0.95 and $4.55/oz per side at 6×.
 - Decision: inconclusive, so the slower family does not qualify. No multiplier is picked. Work continues on the 5m
   crossover with the filters and a delay as risk candidates, and `current.yaml` stays v1.
-- [Report and figure](reports/research/core_timescale.md). Code `d0bd50b` plus the configs in `configs/studies/`
+- [Report and figure](reports/studies/core_timescale.md). Code `d0bd50b` plus the configs in `configs/studies/`
   and two sweeps in `configs/sweeps/`.
 - Rerun: `quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/core_timescale.yaml --per-period --format json`
   (the timing runs and checks are in the report)
@@ -526,7 +526,7 @@ of crossover exposure, which lies between 6h and 12h in every window, so no dela
 - Caveats: the 2020–22 margin is small (+$35, +$6 and +$28 by year) and has no noise yardstick; neighbouring
   delays differ by $100 or more in a single year. The filters' settings were chosen on these years; the delay
   lengths were not.
-- [Report](reports/research/core_delay.md). Code `7a89c7b` plus the configs in `configs/studies/`.
+- [Report](reports/studies/core_delay.md). Code `7a89c7b` plus the configs in `configs/studies/`.
 - Rerun: `quantlab-rnd timing --config src/quantlab/configs/studies/core_delay_6h.yaml --shifts 10000 --seed 42 --format json`
   (the other delays, and the Python for the tables, are in the report)
 
@@ -545,7 +545,7 @@ age-matched percentile.
 
 - Decision: the pair cleared 95 in only one period. Both were required. Keep the crossover as the
   research baseline and v1 in `current.yaml`. These are the same tuning years.
-- Code `84596f8`. [Report and Python rerun](reports/research/core_conditional.md) · [CSV](reports/research/raw/core_conditional.csv).
+- Code `84596f8`. [Report and Python rerun](reports/studies/core_conditional.md) · [CSV](reports/studies/raw/core_conditional.csv).
 
 ## 2026-12-18 · Do the core filters pick better trades, or only fewer?
 *Author: Opus 5.5*
@@ -573,7 +573,7 @@ no shock exit. The hypothesis, measures and decision rule were written down befo
 - Decision: by the rule fixed beforehand, neither filter stays. The core for the next phase is the crossover alone,
   and that phase asks whether it times gold or only holds it. The filters may return for risk, decided later with
   drawdown. `current.yaml` stays v1.
-- [Report](reports/research/core_filters.md). Code `53c4557` plus the configs in `configs/studies/`. Prices
+- [Report](reports/studies/core_filters.md). Code `53c4557` plus the configs in `configs/studies/`. Prices
   `70519237b93a`, calendar and rates `ab886828771b`.
 - Rerun: `quantlab-rnd timing --config src/quantlab/configs/studies/core.yaml --shifts 10000 --seed 42 --format text`
   (the other commands are in the report)
@@ -606,7 +606,7 @@ not tried.
 - Decision: **not adopted, and v1 stays** in `current.yaml`. Not stamped. The rules fixed beforehand adopted the
   finalist, but they did not cover the holdouts. Rejecting it on them uses the holdouts once to choose between
   v1 and the finalist. The finalist is kept as `configs/studies/v2_finalist.yaml`, to reproduce the report.
-- [Report](reports/research/v2_simplification.md). Code `69d209f` plus this study's sweep files. The finalist's
+- [Report](reports/studies/v2_simplification.md). Code `69d209f` plus this study's sweep files. The finalist's
   runs were reproduced at `53c4557` from `configs/studies/v2_finalist.yaml`, with identical results. Prices
   `70519237b93a`, calendar and rates `ab886828771b`.
 - Rerun: `quantlab-rnd sweep --sweep src/quantlab/configs/sweeps/v2_simplification.yaml --per-period --format text`
@@ -637,7 +637,7 @@ included), so falls become rises. Same shift study: 10,000 annual combinations, 
 - Against the proposal's bar: mirrored timing is positive in both periods, but neither version beats 95% in both.
   Mixed, as before.
 - Decision: none; v1 unchanged. Same paths upside down, not new data, and the mirror is not exact (EMAs, ATR, costs).
-- [Report](reports/research/v1_mirrored_timing.md). Code: `78ad113` plus `--mirror`, committed with this entry.
+- [Report](reports/studies/v1_mirrored_timing.md). Code: `78ad113` plus `--mirror`, committed with this entry.
   Prices `70519237b93a` (before mirroring), calendar and rates `ab886828771b`.
 - Rerun: `quantlab-rnd timing --config src/quantlab/configs/research/trend_based_gates_v1.yaml --mirror --shifts 10000 --seed 42 --format text`
 
@@ -664,7 +664,7 @@ they are exact. Timing in USD, gross; percentile = share of shifts below actual.
   hours earlier look ahead and stretch the upper tail. Without them v1's annual percentiles are 86.0 and 100.0.
   Fixed 276-bar steps, a sensitivity check that does not keep trading times, give 84.8 and 100.0.
 - Decision: none; v1 unchanged. Its timing has not been shown to transfer between markets.
-- [Report](reports/research/v1_shifted_timing.md). Code: `9ce83b7` plus `--shifts`, committed with this entry.
+- [Report](reports/studies/v1_shifted_timing.md). Code: `9ce83b7` plus `--shifts`, committed with this entry.
   Prices `70519237b93a`, calendar and rates `ab886828771b`.
 - Rerun: `quantlab-rnd timing --config src/quantlab/configs/research/trend_based_gates_v1.yaml --shifts 10000 --seed 42 --format text`
 
@@ -694,7 +694,7 @@ each window, so its years do not add up to the period. The other runs' gross, co
   gates were chosen on these years. 2025 alone supplied $1,623 of the timing. The ungated signal's timing
   also rose in 2023–25, so part of the gain may be a market that suited trend rules.
 - Decision: none; v1 unchanged. The other experiments on the source of v1's profit are deferred.
-- [Report with yearly tables](reports/research/v1_exposure_timing.md). Code: `6794d95` plus the `timing` command, committed
+- [Report with yearly tables](reports/studies/v1_exposure_timing.md). Code: `6794d95` plus the `timing` command, committed
   with this entry. Prices `70519237b93a`, calendar and rates `ab886828771b`.
 - Rerun: `quantlab-rnd timing --config src/quantlab/configs/research/trend_based_gates_v1.yaml --format text`
 
@@ -729,7 +729,7 @@ Removing the five best and five worst groups left gaps of −$104.79 at 23 and �
 
 - Keep v1 unchanged. The 23-close losses were more widely spread. A few late entries mattered
   more at 27. All three met the drawdown cap in 2023–25. The trade groups are known only in hindsight.
-- Code `c75f3f1`. [Study, changed trades and Python rerun](reports/research/v1_nochop_concentration.md).
+- Code `c75f3f1`. [Study, changed trades and Python rerun](reports/studies/v1_nochop_concentration.md).
 - Check the windows with `quantlab-rnd drawdown --config src/quantlab/configs/research/trend_based_gates_v1.yaml --set pipeline.1.params.min_closes=23 --top 1 --format text`. Repeat with `27`.
 
 ## 2026-12-16 · Why does the early drawdown deepen at 23 closes?

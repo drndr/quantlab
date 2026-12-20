@@ -135,7 +135,7 @@ for k in (23, 27):
             adjustment.loc[bars] = -delta.loc[bars]
             print(row.start, max_drawdown_percent(variant.equity + adjustment.cumsum()))
 
-out = Path("reports/research/raw/v1_nochop_concentration.csv")
+out = Path("reports/studies/raw/v1_nochop_concentration.csv")
 pd.DataFrame(rows).to_csv(out, index=False, float_format="%.8f", lineterminator="\n")
 ```
 

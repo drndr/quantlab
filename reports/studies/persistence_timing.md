@@ -132,7 +132,7 @@ The study uses a temporary script, not the CLI. Replace `<repo>` with the reposi
 """Does gold's trailing trend persistence predict v1's next month? Tuning years only (2020-25).
 
 Writes persist_months.csv (one row per month) and prints the tests fixed in
-reports/research/persistence_timing.md. Run from anywhere: python persist.py
+reports/studies/persistence_timing.md. Run from anywhere: python persist.py
 """
 import glob
 import os

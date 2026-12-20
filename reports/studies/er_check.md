@@ -149,7 +149,7 @@ ER or volatility should size trades is left to the [sizing diagnostic](er_sizing
 
 Step 1: is ER(40) on 15m bars a copy of ema_sep's or nochop's measure, over the bars the crossover holds long?
 Step 2: among v1's trades, does ER(40) at the entry decision rank with the trade's net return?
-Writes reports/research/raw/er_check_*.csv and prints the tables in reports/research/er_check.md.
+Writes reports/studies/raw/er_check_*.csv and prints the tables in reports/studies/er_check.md.
 Run with the repo's venv, from anywhere: python er_check.py
 """
 import os
@@ -169,7 +169,7 @@ from quantlab.strategies.gates.filters import EMASeparationGate, NoChopGate  # n
 from quantlab.strategies.trend_following import TrendStrategy  # noqa: E402
 
 V1 = "src/quantlab/configs/research/trend_based_gates_v1.yaml"
-OUT = "reports/research/raw/er_check_"
+OUT = "reports/studies/raw/er_check_"
 LOOKBACKS, PRIMARY = [10, 20, 40, 80], 40
 PERMS, SEED = 10_000, 42
 

@@ -350,7 +350,7 @@ def shifted_timing(
     shifts=None takes every offset once instead: the exact distribution, for a single block only.
 
     The percentile is the share of shifts strictly below the actual timing, the exceedance the rest.
-    They describe this sample. They are not p-values (see reports/research/v1_shifted_timing.md).
+    They describe this sample. They are not p-values (see reports/studies/v1_shifted_timing.md).
     """
     if shifts is None and len(set(blocks)) > 1:
         raise ValueError("shifts=None (every offset) needs a single block")

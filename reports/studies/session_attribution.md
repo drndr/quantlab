@@ -331,8 +331,8 @@ stands. Nothing here supports a session restriction or a weekend exit.
 """Session, execution-cost and weekend attribution of frozen v1. Tuning periods only (2020-22, 2023-25).
 
 Rearranges v1's own bar-by-bar backtest (no re-simulation) and Dukascopy's 1m bid/ask. Writes
-reports/research/raw/session_attribution_*.csv and prints the tables in
-reports/research/session_attribution.md. Run with the repo's venv, from anywhere: python sessions.py
+reports/studies/raw/session_attribution_*.csv and prints the tables in
+reports/studies/session_attribution.md. Run with the repo's venv, from anywhere: python sessions.py
 """
 import datetime as dt
 import glob
@@ -355,7 +355,7 @@ from quantlab.paths import FED_FUNDS  # noqa: E402
 from quantlab.pipeline import backtest_config, prepare_periods, run_config_periods  # noqa: E402
 
 V1 = "src/quantlab/configs/research/trend_based_gates_v1.yaml"
-OUT = "reports/research/raw/session_attribution_"
+OUT = "reports/studies/raw/session_attribution_"
 SESSIONS = ["Asian", "London", "Overlap", "New York", "Remaining"]
 GAPS = ["Weekend gap", "Other gap"]
 FIVE = pd.Timedelta("5min")

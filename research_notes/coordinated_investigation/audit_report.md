@@ -47,7 +47,7 @@ but its weaker drawdown during this episode favours retaining the band pending f
 - **Shock exit.** Removing it passed the five-point drawdown and twice-worst-loss limits. Matched by
   entry, nine changed exits averaged +$9.77 from removal in 2020–22 and eight averaged −$12.17 in
   2023–25. Keep it given the recent losses and small sample. This replicates
-  [simplification candidate 3](../../reports/research/v2_simplification.md).
+  [simplification candidate 3](../../reports/studies/v2_simplification.md).
 - **Entry-only band.** The corrected gate extended 27 / 28 signal bars before downstream filters.
   Only 1 / 5 executed bars changed, with identical entry timestamps. The tiny gain fails to justify a new rule.
 - **New filters.** All three reduced Sharpe in both periods. None beat controls after Holm correction

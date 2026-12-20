@@ -194,7 +194,7 @@ src/quantlab/
 ├── reporting/       Standalone HTML reports
 └── webui/           Explorer
 data/                Local prices, event calendar and rates
-reports/             Saved reports and raw research results
+reports/             Explorer HTML reports (baselines/, research/) and written studies (studies/)
 tests/               Unit and regression tests
 ```
 

@@ -122,7 +122,7 @@ from quantlab import rnd
 from quantlab.baselines import run_baseline
 from quantlab.engine.metrics import shifted_timing
 
-raw = Path("reports/research/raw")
+raw = Path("reports/studies/raw")
 names = {"ema_sep": "core_ema_sep", "nochop": "core_nochop", "both": "core"}
 cfg = {k: rnd._load_config(f"src/quantlab/configs/studies/{v}.yaml") for k, v in names.items()}
 core = cfg["both"]

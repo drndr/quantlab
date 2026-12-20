@@ -274,7 +274,7 @@ periods, with shallower drawdowns, but replacing the gate would change the strat
 
 Variants: v1's own sizing, constant 2 oz, 1 oz when ATR(20) in $/oz is elevated, 1 oz when ATR and ER(40) together
 are elevated, and for each informed variant 10,000 random trials that cut as many trades in each year.
-Writes reports/research/raw/risk_sizing_*.csv and prints the tables in reports/research/risk_sizing.md.
+Writes reports/studies/raw/risk_sizing_*.csv and prints the tables in reports/studies/risk_sizing.md.
 Run with the repo's venv, from anywhere: python risk_sizing.py
 """
 import os
@@ -295,8 +295,8 @@ from quantlab.strategies.base import StrategyBase  # noqa: E402
 from quantlab.strategies.trend_following import TrendStrategyWithGates  # noqa: E402
 
 V1 = "src/quantlab/configs/research/trend_based_gates_v1.yaml"
-OUT = "reports/research/raw/risk_sizing_"
-ER_SIZING = "reports/research/raw/er_sizing_trades.csv"
+OUT = "reports/studies/raw/risk_sizing_"
+ER_SIZING = "reports/studies/raw/er_sizing_trades.csv"
 WINDOW, MIN_PRIOR, TOP = 100, 20, 2 / 3  # previous entries compared with, entries needed first, cut above this quantile
 TRIALS, SEED, ENGINE_TRIALS, CHUNK = 10_000, 42, 4, 100
 INFORMED = ["v1", "atr", "atr_er"]  # variants with a random control

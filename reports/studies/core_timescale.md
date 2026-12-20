@@ -373,7 +373,7 @@ for name in r90:
 # Reproduction: 1x with 21 days against Phase B's crossover.
 r21 = run_config_periods(cfg1, prepared=rnd.prepare_periods(cfg1, periods, warmup_days=21))
 base = run_baseline("ma_crossover", core, prepared=rnd.prepare_periods(core, periods))
-saved = json.loads(Path("reports/research/raw/core_timing.json").read_text())
+saved = json.loads(Path("reports/studies/raw/core_timing.json").read_text())
 for name in r21:
     net = r21[name].equity.iloc[-1] - 1000
     ref = saved["periods"][name]["windows"]["total"]["MA crossover"]["net_pnl"]
@@ -405,7 +405,7 @@ import json
 import math
 from pathlib import Path
 
-raw = Path("reports/research/raw")
+raw = Path("reports/studies/raw")
 mult = [1, 3, 6, 12, 24]
 fast = {30: 1, 90: 3, 180: 6, 360: 12, 720: 24}
 periods = {"2020-2022": ("2020–22", "#257de0"), "2023-2025": ("2023–25", "#f47230")}
@@ -510,7 +510,7 @@ for key, title, col, row in panels:
 out.append(f'<text x="24" y="{H - 14}" font-size="11" fill="{INK2}">Multiplier of both EMA lengths (log scale). '
            'Dashed: condition 4 of the decision rule.</text>')
 out.append("</svg>")
-Path("reports/research/core_timescale.svg").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
+Path("reports/studies/core_timescale.svg").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
 print("written")
 ```
 

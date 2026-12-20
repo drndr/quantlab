@@ -189,7 +189,7 @@ upside is a modestly smaller drawdown at some cost in return. Nothing supports s
 
 Outcomes per trade, as returns on the gold notional: net return r, |r|, MAE and MFE (5m lows and highs while held).
 Spearman and partial Spearman (ER given ATR, ATR given ER), rank R2, and a mean slope of r on both indicators.
-Writes reports/research/raw/er_sizing_*.csv and prints the tables in reports/research/er_sizing.md.
+Writes reports/studies/raw/er_sizing_*.csv and prints the tables in reports/studies/er_sizing.md.
 Run with the repo's venv, from anywhere: python er_sizing.py
 """
 import os
@@ -208,8 +208,8 @@ from quantlab.data.loaders import load_dukascopy_ohlc  # noqa: E402
 from quantlab.pipeline import backtest_config, prepare_periods, run_config_periods  # noqa: E402
 
 V1 = "src/quantlab/configs/research/trend_based_gates_v1.yaml"
-OUT = "reports/research/raw/er_sizing_"
-ER_CHECK = "reports/research/raw/er_check_trades.csv"
+OUT = "reports/studies/raw/er_sizing_"
+ER_CHECK = "reports/studies/raw/er_check_trades.csv"
 OUTCOMES = ["r", "abs_r", "mae", "mfe"]
 PERMS, SEED = 10_000, 42
 

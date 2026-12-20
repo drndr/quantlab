@@ -1,4 +1,4 @@
-# Timescale study (reports/research/core_timescale.md): the EMA crossover at 1x, 3x, 6x, 12x and 24x the
+# Timescale study (reports/studies/core_timescale.md): the EMA crossover at 1x, 3x, 6x, 12x and 24x the
 # original 30/110, no gates, 90 days of warm-up, at three costs. spread_per_lot 4 is the configured
 # $0.04/oz per side; 14 and 24 add $0.10 and $0.20/oz of slippage per side.
 # Run with --per-period. Not a search: no candidate is chosen from it.

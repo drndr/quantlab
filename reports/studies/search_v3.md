@@ -997,9 +997,9 @@ for name in sys.argv[1:]:
 `export.py`
 
 ```python
-"""Write each stage's results as a compact CSV under reports/research/raw/ (temp)."""
+"""Write each stage's results as a compact CSV under reports/studies/raw/ (temp)."""
 import csv, json, shutil
-RAW = "<repo>/reports/research/raw/"
+RAW = "<repo>/reports/studies/raw/"
 COLS = ["key", "period", "spread_per_lot", "return_pct", "maxdd_pct", "sharpe", "trades", "time_long_pct", "turnover_oz",
         "net_2020", "net_2021", "net_2022", "net_2023", "net_2024", "net_2025"]
 def export(src, dst):

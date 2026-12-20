@@ -1,4 +1,4 @@
-# Entry-delay study (18 December 2026), reports/research/core_delay.md. The EMA 30/110 crossover with its
+# Entry-delay study (18 December 2026), reports/studies/core_delay.md. The EMA 30/110 crossover with its
 # entry delayed by 36 five-minute bars (3 hours of trading); exits unchanged. 1 oz on every trade, v1's
 # costs and periods. No filters, time filter, sizing gate or shock exit. Not a stamp.
 symbol: XAUUSD

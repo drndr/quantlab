@@ -1,5 +1,5 @@
 # v2 simplification finalist (18 December 2026): v1 with constant 2 oz, no shock exit and no FOMC windows.
-# Kept to reproduce reports/research/v2_simplification.md. Not a stamp and not adopted: it passed the
+# Kept to reproduce reports/studies/v2_simplification.md. Not a stamp and not adopted: it passed the
 # tuning-period checks but did worse than v1 on both holdouts, so current.yaml went back to v1.
 symbol: XAUUSD
 corr_symbol: XAGUSD

@@ -121,7 +121,7 @@ in `time_filter`.
 **How:** an entry waits until the signal has been on for `min_on_bars` bars; after an exit, new entries
 are blocked for `cooldown_bars` bars (the whole would-be trade is dropped). So `min_on_bars: D + 1` enters D bars
 late, and a signal on for fewer bars never trades. Exits are unchanged. Bars are counted, not clock time.
-Used as a fixed entry delay in [the delay study](reports/research/core_delay.md).
+Used as a fixed entry delay in [the delay study](reports/studies/core_delay.md).
 
 ## Exits
 

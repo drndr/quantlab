@@ -229,7 +229,7 @@ quantlab-rnd timing --config src/quantlab/configs/studies/core_delay_6h.yaml --s
 quantlab-rnd timing --config src/quantlab/configs/studies/core_delay_12h.yaml --shifts 10000 --seed 42 --format json
 ```
 
-Save each timing output as `reports/research/raw/core_delay_<length>_timing.json`. Thinning, costs saved and the
+Save each timing output as `reports/studies/raw/core_delay_<length>_timing.json`. Thinning, costs saved and the
 blend's net, costs and trades are arithmetic on the same fields, with the same weights as S\*. For the blend, the
 net, costs and trades are estimates.
 
@@ -242,7 +242,7 @@ from pathlib import Path
 
 import numpy as np
 
-raw = Path("reports/research/raw")
+raw = Path("reports/studies/raw")
 names = ["core", "core_delay_1h", "core_delay_3h", "core_delay_6h", "core_delay_12h"]
 runs = {n: json.loads((raw / f"{n}_timing.json").read_text()) for n in names}
 for period in ["2020-2022", "2023-2025"]:
