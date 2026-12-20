@@ -12,13 +12,42 @@ import yaml
 from .config import StrategyInfo, get_strategies, performance_periods
 from ..baselines import baseline_strategy, run_baseline
 from ..configs.schema import validate_config_dict
-from ..engine.metrics import feed_metrics, shift_period
+from ..engine.metrics import feed_metrics, shift_period, start_metrics
 from ..paths import DATA
 from ..periods import build_periods, holdout_names
 from ..pipeline import backtest_config, cost_lines, data_spec, prepare_periods, run_config_periods
 from .. import report_periods_equity_only, report_robustness
 from ..reporting.generate_trades_report import report_periods_trades_html
 from ..reporting.report_common import ALL_YEARS
+
+
+def start_date_sensitivity(cfg: dict, baseline: str | None = None) -> dict:
+    """Monthly restarts through the same last close. Only raw input bars are shared."""
+    _, first, end = performance_periods(cfg)[0]
+    year = pd.DateOffset(years=1)
+    month_starts = pd.date_range(first, pd.Timestamp(end) + pd.Timedelta(days=1) - year, freq="MS")
+    periods = [(d.strftime("%Y-%m"), d.date(), end) for d in month_starts]
+    if not periods:
+        return {"rows": []}
+
+    strategy = baseline_strategy(baseline) if baseline else None
+    prepared = prepare_periods(cfg, periods, strategy=strategy)
+    config = backtest_config(cfg)
+    last = prepared[0].prices.index[-1]
+    # A midnight close belongs to the preceding file. Ignore an unfinished final month.
+    until = (last - pd.Timedelta(1, "ns")).normalize() + pd.Timedelta(days=1)
+    rows = []
+    for p in prepared:
+        if pd.Timestamp(p.start, tz="UTC") + year > until:
+            break
+        if baseline:
+            frame = run_baseline(baseline, cfg, prepared=[p], bt_config=config)[p.name]
+        else:
+            frame = run_config_periods(cfg, prepared=[p], bt_config=config)[p.name]
+        leverage = None if baseline == "buy_and_hold" else config.leverage
+        rows.append({"start": p.name, **start_metrics(frame, p.prices, config.initial_capital, leverage)})
+    return {"rows": rows, "through": last.isoformat(), "capital": config.initial_capital,
+            "holdouts": bool(holdout_names(cfg)), "leveraged": baseline != "buy_and_hold"}
 
 
 def position_shifts(cfg: dict, baseline: str | None = None) -> dict:
@@ -100,11 +129,12 @@ def run_backtest(
         cfg = validate_config_dict(yaml.safe_load(info.config_path.read_text(encoding="utf-8")) or {})
 
         # Run timing on the original blocks before switching to annual resets.
-        shifts = feeds = None
+        shifts = feeds = starts = None
         if variant not in {None, "robustness"}:
             raise ValueError(f"Invalid variant: {variant!r}")
         if variant == "robustness":
             baseline = info.id if info.kind == "baseline" else None
+            starts = start_date_sensitivity(cfg, baseline)
             shifts = position_shifts(cfg, baseline)
             feeds = feed_comparison(cfg, baseline)
             cfg = {**cfg, "periods": {**(cfg.get("periods") or {}), "mode": "yearly"}}
@@ -136,7 +166,7 @@ def run_backtest(
             costs = cost_lines(config)
         _generate_report(
             results, info, report_path, cfg=cfg, baseline_results=baseline_results, variant=variant, costs=costs,
-            shifts=shifts, feeds=feeds,
+            shifts=shifts, feeds=feeds, starts=starts,
         )
 
         # Only the performance run also writes the trade breakdown.
@@ -176,6 +206,7 @@ def _generate_report(
     costs: list[tuple[str, str, str]] | None = None,
     shifts: dict | None = None,
     feeds: dict | None = None,
+    starts: dict | None = None,
 ) -> None:
     """Write the performance (or robustness) report."""
     report_fn = report_robustness if (variant == "robustness") else report_periods_equity_only
@@ -187,7 +218,8 @@ def _generate_report(
         initial_capital={name: 1000.0 for name in results},
         score_exclude=holdout_names(cfg) + ([ALL_YEARS] if variant is None else []),
         symbol=cfg["symbol"],
-        **({"save_preview": True, "costs": costs} if variant is None else {"shifts": shifts, "feeds": feeds}),
+        **({"save_preview": True, "costs": costs} if variant is None
+           else {"shifts": shifts, "feeds": feeds, "starts": starts}),
     )
 
 

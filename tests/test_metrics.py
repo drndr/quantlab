@@ -3,7 +3,7 @@ import pytest
 
 from quantlab.engine.metrics import (
     daily_returns_from_equity, exposure_from_position, feed_metrics, max_drawdown, max_drawdown_percent, period_metrics,
-    robustness_metrics, sharpe,
+    robustness_metrics, sharpe, start_metrics,
 )
 
 
@@ -11,6 +11,21 @@ def test_max_drawdown_uses_running_peak():
     e = pd.Series([100, 110, 100, 120, 90, 130])
     assert max_drawdown(e) == -0.25
     assert max_drawdown_percent(e) == -25.0
+
+
+def test_start_metrics_distinguish_drawdowns_and_check_margin_before_exit():
+    index = pd.date_range("2022-01-01", periods=5, tz="UTC")
+    prices = pd.Series(2000., index=index)
+    frame = pd.DataFrame({"equity": [1000, 100, 3000, 1800, 3200],
+                          "contract_units": [2, 0, 0, 0, 0]}, index=index)
+    result = start_metrics(frame, prices, 1000, 20)
+    assert result["dd"] == pytest.approx(-90)
+    assert result["dollars"] == -1200
+    assert result["pnl"] == 2200 and result["minimum"] == 100
+    assert not result["survived"]  # Exactly 50% margin at the first exit.
+    assert start_metrics(frame, prices, 1000, None)["survived"]
+    frame["equity"] = 1000
+    assert start_metrics(frame, prices, 1000, 20)["sharpe"] is None
 
 
 def test_sharpe_constant_is_nan():

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
+from .backtest import STOP_OUT_LEVEL, margin_levels
 from .trades import build_trade_ledger, trade_concentration, trade_summary, trade_windows
 
 if TYPE_CHECKING:
@@ -219,6 +220,26 @@ def max_drawdown_percent(equity) -> float:
 def max_drawdown_dollars(equity: pd.Series) -> float:
     """Largest dollar loss from a preceding peak, independent of the percentage trough."""
     return float((equity - equity.cummax()).min())
+
+
+def start_metrics(frame: pd.DataFrame, prices: pd.Series, capital: float, leverage: float | None) -> dict:
+    """One fresh account. Check stop-out at closes without simulating liquidation."""
+    equity = frame["equity"]
+    minimum = float(equity.min())
+    survived = minimum > 0
+    if leverage is not None:
+        levels = margin_levels(prices.loc[frame.index].to_numpy(), equity.to_numpy(),
+                               frame["contract_units"].to_numpy(), leverage)
+        survived = survived and bool((levels > STOP_OUT_LEVEL).all())
+    ratio = sharpe(equity)
+    return {
+        "pnl": float(equity.iloc[-1] - capital),
+        "sharpe": ratio if np.isfinite(ratio) else None,
+        "dd": max_drawdown_percent(equity),
+        "dollars": max_drawdown_dollars(equity),
+        "minimum": minimum,
+        "survived": survived,
+    }
 
 
 def longest_underwater_days(equity: pd.Series) -> float:

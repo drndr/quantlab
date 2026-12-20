@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from ..engine.backtest import STOP_OUT_LEVEL
 from ..engine.metrics import PeriodMetrics, period_metrics, robustness_metrics
 from .generate_equity_report import equity_curve
 from .report_common import asset, number, report_page, tone
@@ -73,6 +74,47 @@ def _concentration(stats: dict) -> str:
       </dl>
     </div>
     <p class="note">Each check subtracts the selected contribution separately, without replaying trades. Losing streaks reset each year.</p>"""
+
+
+def _start_section(starts: dict) -> str:
+    rows = starts["rows"]
+    title = '<h2>Start date sensitivity</h2>'
+    if not rows:
+        return f'<section class="card table-heading">{title}<p class="note">Requires 12 months of history.</p></section>'
+    badge = '<span class="badge">Includes holdouts</span>' if starts["holdouts"] else ""
+    end = pd.Timestamp(starts["through"])
+    survived = sum(r["survived"] for r in rows)
+    profitable = sum(r["pnl"] > 0 for r in rows)
+    breached = sum(r["dd"] < -20 for r in rows)
+    rule = (f"Survival requires positive equity and margin level above {STOP_OUT_LEVEL:.0%} at every close. "
+            "Forced liquidation is not simulated." if starts["leveraged"] else
+            "Survival requires positive equity at every close. Buy &amp; hold is unlevered.")
+    metrics = {"pnl": "Net P&L", "sharpe": "Sharpe", "dd": "Max DD (%)",
+               "dollars": "Max DD ($)", "minimum": "Min equity"}
+    buttons = "".join(f'<button type="button" data-key="{k}">{escape(label)}</button>'
+                      for k, label in metrics.items())
+    data = json.dumps(rows, separators=(",", ":"), allow_nan=False)
+    return f"""
+    <section class="card starts" id="start-sensitivity">
+      <div class="heading table-heading">
+        <div>{title}{badge}</div>
+        <span class="note">{len(rows)} monthly starts · {_money(starts["capital"])} each · Ends {end:%d %b %Y} UTC</span>
+      </div>
+      <div class="start-options" role="group" aria-label="Chart metric">{buttons}</div>
+      <dl class="summary">
+        <div><dt>Median</dt><dd id="start-median"></dd></div>
+        <div><dt>Worst <span id="worst-month"></span></dt><dd id="start-worst"></dd></div>
+        <div><dt>Profitable starts</dt><dd>{profitable / len(rows):.1%}</dd></div>
+        <div><dt>Drawdown over 20%</dt><dd>{breached / len(rows):.1%}</dd></div>
+        <div><dt>Survived</dt><dd>{survived} / {len(rows)}</dd></div>
+      </dl>
+      <div class="canvas"><div class="plot" id="start-plot" data-starts='{escape(data, quote=True)}'
+        role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="{len(rows)-1}"></div></div>
+      <div id="start-detail"></div>
+      <p class="note">Each month starts a fresh account after indicator warm-up. Runs overlap, last at least
+      12 months and share the same end date. Earlier starts have more time to earn or lose money.
+      {rule} Excluded from scoring.</p>
+    </section>"""
 
 
 def _distribution(name: str, shift: dict, holdout: bool) -> str:
@@ -168,14 +210,14 @@ def _feed_section(stats: dict) -> str:
 
 
 def _feed_script() -> str:
-    return asset("curve.js") + """
+    return """
 const feedChart = document.getElementById("feed-curve");
 const [duka, ic] = JSON.parse(feedChart.dataset.curves);
 showCurve(feedChart, duka, "Dukascopy and IC Markets Demo", false, ic);
 """
 
 
-def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_title: str, shifts: dict | None) -> str:
+def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_title: str) -> str:
     annual, heat = [], []
     for r in rows:
         marker = ' class="holdout"' if r.period in exclude else ""
@@ -207,7 +249,7 @@ def _render(rows: list[PeriodMetrics], stats: dict, exclude: set[str], table_tit
     <section class="card">
       <div class="heading table-heading"><h2>Profit concentration</h2><span class="note">Tuning years only</span></div>
       {_concentration(stats)}
-    </section>{_shifts(shifts, exclude)}"""
+    </section>"""
 
 
 def report_robustness(
@@ -225,15 +267,23 @@ def report_robustness(
     symbol: str = "",
     shifts: dict | None = None,
     feeds: dict | None = None,
+    starts: dict | None = None,
 ) -> Path:
     rows = period_metrics(periods, initial_capital, baseline_periods, equity_col=equity_col, returns_col=returns_col)
     exclude = set(score_exclude or [])
-    body = _render(rows, robustness_metrics(rows, exclude), exclude, table_title, shifts)
+    body = _render(rows, robustness_metrics(rows, exclude), exclude, table_title)
+    script = asset("curve.js") if feeds or starts else ""
+    if starts:
+        body += _start_section(starts)
+        if starts["rows"]:
+            script += asset("starts.js")
+    body += _shifts(shifts, exclude)
     if feeds:
         body += _feed_section(feeds)
+        script += _feed_script()
     page = report_page(title=title, kind="Robustness report", symbol=symbol, body=body,
-                       costs=costs, css=asset("robustness.css") + (asset("curve.css") if feeds else ""),
-                       script=_feed_script() if feeds else "")
+                       costs=costs, css=asset("robustness.css") + (asset("curve.css") if script else ""),
+                       script=script)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(page, encoding="utf-8")

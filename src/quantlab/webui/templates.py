@@ -68,6 +68,7 @@ def _snapshot(path: Path | None, cfg: dict, *, yearly: bool = False) -> list[dic
                 table.feed(line)
                 if table.headers and not table.in_table:
                     break
+            table.close()  # Flush buffered markup on short reports with inline CSS.
     except (OSError, UnicodeError):
         return []
     for row in table.rows:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from html import unescape
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +15,56 @@ import quantlab.webui.runner as runner
 from quantlab.configs.schema import validate_config_file
 from quantlab.pipeline import PreparedPeriod
 from quantlab.periods import tuning_periods
+
+
+@pytest.mark.parametrize("baseline", [None, "buy_and_hold", "ma_crossover", "mean_reversion"])
+def test_monthly_starts_match_independent_runs(monkeypatch, baseline):
+    import quantlab.pipeline as pipeline
+
+    cfg = validate_config_file(config.CONFIG_PATH)
+    cfg["periods"]["warmup_days"] = 2
+    index = pd.date_range("2022-12-30 01:00", "2024-03-16 00:00", freq="h", tz="UTC")
+    prices = pd.Series(1600 + 5 * np.sin(np.arange(len(index)) / 65), index=index)
+    bars = pd.DataFrame({"high": prices + 1, "low": prices - 1, "close": prices})
+    first, end = pd.Timestamp("2023-01-01").date(), pd.Timestamp("2024-04-30").date()
+    monkeypatch.setattr(runner, "performance_periods", lambda cfg: [("All years", first, end)])
+    loads = []
+
+    def load(symbol, start, end, **kwargs):
+        loads.append(start)
+        px = prices[prices.index > pd.Timestamp(start, tz="UTC")]
+        return {"prices": px, "bars_15m": bars.loc[px.index]}
+
+    monkeypatch.setattr(pipeline, "load_period_data", load)
+    result = runner.start_date_sensitivity(cfg, baseline)
+    assert len(loads) == 1
+    assert result["through"] == index[-1].isoformat()
+    # April has too little observed history, even though the requested end is April 30.
+    assert [r["start"] for r in result["rows"]] == ["2023-01", "2023-02", "2023-03"]
+    for row in result["rows"]:
+        name = row["start"]
+        periods = [(name, pd.Timestamp(name).date(), end)]
+        if baseline:
+            frame = runner.run_baseline(baseline, cfg, periods)[name]
+        else:
+            frame = runner.run_config_periods(cfg, periods)[name]
+        assert frame.equity.iloc[0] == 1000 and frame.position.iloc[0] == 0
+        assert row["pnl"] == pytest.approx(frame.equity.iloc[-1] - 1000)
+        assert row["minimum"] == pytest.approx(frame.equity.min())
+
+
+def test_start_report_short_history_and_flat_account(tmp_path):
+    path = tmp_path / "start.html"
+    args = dict(periods={}, out_path=path, title="Test", initial_capital=1000)
+    html = runner.report_robustness(**args, starts={"rows": []}).read_text(encoding="utf-8")
+    assert "Requires 12 months" in html
+    row = dict(start="2023-01", pnl=0., dd=0., dollars=0., minimum=1000., sharpe=None, survived=True)
+    starts = dict(rows=[row], through="2023-12-31T22:00:00Z", capital=1000, holdouts=True, leveraged=True)
+    html = runner.report_robustness(**args, starts=starts).read_text(encoding="utf-8")
+    assert "Start date sensitivity" in html and "Includes holdouts" in html
+    data = html.split("data-starts='", 1)[1].split("'", 1)[0]
+    assert json.loads(unescape(data)) == [row]
+    assert "Profitable starts</dt><dd>0.0%" in html
 
 
 def test_all_years_carries_equity_and_position_across_blocks(monkeypatch):

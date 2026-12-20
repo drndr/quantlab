@@ -9,6 +9,7 @@ import pandas as pd
 # positions at its stop-out level (IC Markets: 50%). The engine checks margin only on entry and
 # never closes a position, so it warns when a run falls below this level (see warn_on_low_margin).
 MARGIN_CALL_LEVEL = 1.0
+STOP_OUT_LEVEL = 0.5  # IC Markets, diagnostic only
 
 # Optional acceleration
 try:
@@ -107,6 +108,13 @@ def _bt_loop(
 _bt_loop_numba = njit(cache=True)(_bt_loop) if njit is not None else None
 
 
+def margin_levels(price: np.ndarray, equity: np.ndarray, units: np.ndarray, leverage: float) -> np.ndarray:
+    """Equity / margin on units carried into each close, including the exit bar."""
+    held = np.concatenate([[0.0], units[:-1]])
+    margin = np.abs(held * price) / float(leverage)
+    return np.divide(equity, margin, out=np.full(len(price), np.inf), where=margin > 0)
+
+
 def warn_on_low_margin(index: pd.Index, price: np.ndarray, equity: np.ndarray, units: np.ndarray, leverage: float) -> None:
     """Warn if the margin level of an open position falls below MARGIN_CALL_LEVEL at any bar's close.
 
@@ -114,23 +122,20 @@ def warn_on_low_margin(index: pd.Index, price: np.ndarray, equity: np.ndarray, u
     open during bar t is units[t-1], measured at bar t's close: before an exit at t fills.
     Closes only: a bar's low can be lower.
     """
-    held = np.concatenate([[0.0], units[:-1]])
-    margin = np.abs(held * price) / float(leverage)
-    open_ = margin > 0.0
-    level = np.full(len(price), np.inf)
-    level[open_] = equity[open_] / margin[open_]
+    level = margin_levels(price, equity, units, leverage)
     below = np.flatnonzero(level < MARGIN_CALL_LEVEL)
     if not len(below):
         return
     low = int(np.argmin(level))
+    margin = abs(units[low - 1] * price[low]) / leverage
 
     def when(i: int) -> str:
         return pd.Timestamp(index[i]).isoformat(sep=" ", timespec="minutes")
 
     warnings.warn(
         f"Margin level (equity / margin in use) fell below {MARGIN_CALL_LEVEL:.0%} at {when(below[0])}, "
-        f"lowest {level[low]:.0%} at {when(low)} (equity ${equity[low]:,.2f}, margin ${margin[low]:,.2f}). "
-        "A broker would call margin and close the position at its stop-out level (IC Markets: 50%); "
+        f"lowest {level[low]:.0%} at {when(low)} (equity ${equity[low]:,.2f}, margin ${margin:,.2f}). "
+        f"A broker would call margin and close the position at its stop-out level (IC Markets: {STOP_OUT_LEVEL:.0%}); "
         "the backtest does neither, so results from then on are not what the account would get.",
         stacklevel=3,
     )

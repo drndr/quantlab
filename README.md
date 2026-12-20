@@ -166,6 +166,11 @@ includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
   Expand a period to see its largest gains and losses, including execution costs.
 - **Robustness** breaks each independent yearly run into monthly contributions, shows profit concentration
   and compares timing in each tuning and holdout period with 10,000 within-year position shifts.
+  **Start date sensitivity** restarts the account each month with the normal warm-up and at least
+  12 calendar months through the same last close. Select a metric and hover, tap or use the arrow keys
+  to inspect a start. These overlapping runs include holdouts and stay out of scoring. Survival checks
+  positive equity and, for leveraged runs, a margin level above 50% at every close. The engine does
+  not force liquidation or test intrabar lows.
   When IC Markets demo bars are available, it also compares equity and positions across both
   feeds on the latest holdout, using identical cost settings.
 

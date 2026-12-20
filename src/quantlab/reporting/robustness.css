@@ -17,6 +17,39 @@
 .checks div { display:flex; gap:8px; align-items:baseline; justify-content:space-between; padding:5px 0 }
 .checks dd { font-size:15px; letter-spacing:0; white-space:nowrap }
 .checks div:first-child dd { color:var(--gold) }
+.starts h2 { display:inline }
+.start-options { display:flex; flex-wrap:wrap; gap:4px; padding:0 20px 14px }
+.start-options button { padding:6px 12px; color:#bdc2cd; border-radius:6px; background:#24272e; font-size:13px }
+.start-options button[aria-pressed=true] { color:#17191e; background:var(--gold); font-weight:600 }
+.starts .summary { grid-template-columns:repeat(5,1fr); border-block:1px solid var(--line); padding-block:14px }
+.starts dd { font-size:21px }
+.starts #start-median,.starts .actual { color:var(--gold) }
+.starts .plot { margin:22px 22px 36px 78px; cursor:crosshair; touch-action:pan-y }
+.start-bar { flex:1; position:relative }
+.start-bar i { position:absolute; left:10%; width:80%; background:#79a9dc; min-height:2px; border-radius:2px }
+.start-bar i.loss { background:#ff8984 }
+.start-bar.selected { background:#efbd671c }
+.start-bar.selected i { background:var(--gold) }
+.starts .empty { position:absolute; inset:44% 0 auto; text-align:center }
+#start-detail { display:flex; flex-wrap:wrap; gap:8px 18px; padding:12px 22px; background:#202229;
+  justify-content:space-between; color:var(--muted); font-size:13px }
+#start-detail b { font-weight:600; color:#f3f4f6; white-space:nowrap }
+#start-detail .actual { color:var(--gold) }
+#start-detail .gain { color:#64d7ac }
+#start-detail .loss { color:#ff8984 }
+@media (max-width:920px) {
+  .starts .summary { grid-template-columns:repeat(3,1fr); row-gap:12px }
+  .starts .summary div:nth-child(4) { border:none }
+}
+@media (max-width:640px) {
+  .starts .summary { grid-template-columns:repeat(2,1fr) }
+  .starts .summary div:nth-child(odd) { border:none }
+  .starts .summary div:nth-child(4) { border-left:1px solid var(--line) }
+  .starts .plot { margin-inline:58px 12px }
+  .start-options { padding-inline:12px }
+  .start-options button { font-size:12px; padding:6px 9px }
+  #start-detail { padding:10px 14px; gap:5px 12px; font-size:12px }
+}
 .charts.shifts { border-block:1px solid var(--line); gap:1px; background:var(--line) }
 .shifts .chart { background:var(--surface) }
 .shifts svg { display:block; width:100%; margin-top:14px; fill:#79a9dc }
