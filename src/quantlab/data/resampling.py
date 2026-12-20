@@ -137,6 +137,18 @@ def resample_dukascopy_1s_to_bars(
     return n_written
 
 
+def quote_ohlc(quotes: pl.DataFrame, rule: str, price_col: str = "mid") -> pl.DataFrame:
+    """Sorted quotes -> close-stamped bars. Preserve quote order within a millisecond."""
+    price = pl.col(price_col)
+    return (
+        quotes.group_by_dynamic(index_column="ts", every=rule, closed="left", label="right")
+        .agg(price.first().alias("open"), price.max().alias("high"),
+             price.min().alias("low"), price.last().alias("close"))
+        .drop_nulls()
+        .sort("ts")
+    )
+
+
 def resample_dukascopy_1s_to_ohlc(
     *,
     symbol: str,
@@ -172,20 +184,7 @@ def resample_dukascopy_1s_to_ohlc(
 
         df = pl.read_parquet(str(in_path)).select(["ts", price_col]).sort("ts")
 
-        bars = (
-            df.group_by_dynamic(index_column="ts", every=rule, closed="left", label="right")
-            .agg(
-                [
-                    pl.col(price_col).first().alias("open"),
-                    pl.col(price_col).max().alias("high"),
-                    pl.col(price_col).min().alias("low"),
-                    pl.col(price_col).last().alias("close"),
-                ]
-            )
-            .drop_nulls()
-            .sort("ts")
-        )
-
+        bars = quote_ohlc(df, rule, price_col)
         bars.write_parquet(str(out_path))
         n_written += 1
         cur += one

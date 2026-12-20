@@ -19,6 +19,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+mt5 = ["MetaTrader5==5.0.6231; sys_platform == 'win32'"]
 fast = ["numba"]  # optional JIT for the backtest loop (pure-python fallback otherwise)
 dev = ["pytest"]
 

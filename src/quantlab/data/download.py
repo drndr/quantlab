@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Download Dukascopy data and build the parquet files the backtests read.
+"""Download Dukascopy or IC Markets data and build the parquet files the backtests read.
 
-Two sources (see dukascopy.py):
+Sources:
 - candles (default): 1m BID/ASK candles -> 1m mid OHLC -> 5m/15m OHLC.
   2 requests per symbol-day. --end defaults to *yesterday* (UTC): today's candles
   are incomplete, and the raw cache is never re-fetched, so caching them would
   freeze a partial day.
 - ticks: hourly tick files -> 1s quotes -> 5m/15m mid and OHLC.
   24 requests per symbol-day, so backfills are much slower.
+- icmarkets: connected MT5 terminal -> daily quotes -> 5m/15m midpoint OHLC.
 
-Runs incrementally: skips existing files, reuses the raw cache, and keeps going past
-days that fail (they are listed at the end; rerun the same command to retry them).
+Runs incrementally and lists failed days at the end. If the MT5 connection is
+lost or the server changes, remaining days are reported as not attempted.
 
 Usage (from the repo root):
     # Backfill a period from candles
@@ -44,36 +45,39 @@ Errors = list[tuple[str, dt.date, str]]
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Download Dukascopy data and build parquet files",
+        description="Download Dukascopy or IC Markets data and build parquet files",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
-    ap.add_argument("--source", choices=("candles", "ticks"), default="candles",
-                    help="candles: 1m candles, 2 requests/day (default); ticks: hourly tick files, 24 requests/day")
+    ap.add_argument("--source", choices=("candles", "ticks", "icmarkets"), default="candles",
+                    help="Dukascopy candles (default), Dukascopy ticks, or IC Markets ticks via MT5")
     ap.add_argument("--symbols", nargs="+", default=["XAUUSD"], help="Symbols to download")
     ap.add_argument("--start", type=dt.date.fromisoformat, default=None, help="Start date (YYYY-MM-DD)")
     ap.add_argument("--end", type=dt.date.fromisoformat, default=None,
-                    help="End date (YYYY-MM-DD; default: yesterday for candles, today for ticks)")
+                    help="End date (YYYY-MM-DD; yesterday UTC except today for Dukascopy ticks)")
     ap.add_argument("--days", type=int, default=None, help="Download last N days (alternative to --start/--end)")
-    ap.add_argument("--cache-dir", type=Path, default=DATA / "dukascopy_raw", help="Raw .bi5 cache")
+    ap.add_argument("--cache-dir", type=Path, help="Raw Dukascopy .bi5 cache or IC Markets tick root")
     ap.add_argument("--out-1m", type=Path, default=DATA / "dukascopy_1m", help="1m output dir (candles)")
     ap.add_argument("--out-1s", type=Path, default=DATA / "dukascopy_1s", help="1s output dir (ticks)")
     ap.add_argument("--out-5m", type=Path, default=DATA / "dukascopy_5m", help="5m mid output dir (ticks)")
-    ap.add_argument("--out-5m-ohlc", type=Path, default=DATA / "dukascopy_5m_ohlc", help="5m OHLC output dir")
+    ap.add_argument("--out-5m-ohlc", type=Path, help="5m OHLC root (IC Markets adds the server name)")
     ap.add_argument("--out-15m", type=Path, default=DATA / "dukascopy_15m", help="15m mid output dir (ticks)")
-    ap.add_argument("--out-15m-ohlc", type=Path, default=DATA / "dukascopy_15m_ohlc", help="15m OHLC output dir")
+    ap.add_argument("--out-15m-ohlc", type=Path, help="15m OHLC root (IC Markets adds the server name)")
     ap.add_argument("--no-mid", action="store_true", help="Skip mid files, only OHLC (ticks)")
-    ap.add_argument("--overwrite", action="store_true", help="Overwrite existing parquet files (the raw cache is always reused)")
+    ap.add_argument("--overwrite", action="store_true", help="Replace parquet files (refetch IC Markets ticks, reuse Dukascopy .bi5)")
     ap.add_argument("--max-days", type=int, default=None, help="Max days per run (for cron safety)")
     ap.add_argument("--quiet", "-q", action="store_true", help="Minimal output")
     args = ap.parse_args(argv)
 
-    # Determine date range
-    if args.source == "candles":
+    provider = "icmarkets" if args.source == "icmarkets" else "dukascopy"
+    args.cache_dir = args.cache_dir or DATA / ("icmarkets_ticks" if provider == "icmarkets" else "dukascopy_raw")
+    args.out_5m_ohlc = args.out_5m_ohlc or DATA / f"{provider}_5m_ohlc"
+    args.out_15m_ohlc = args.out_15m_ohlc or DATA / f"{provider}_15m_ohlc"
+    if args.source != "ticks":
         yesterday = latest_utc_date() - dt.timedelta(days=1)
         end = args.end or yesterday
         if end > yesterday:
-            print(f"NOTE: clamping --end {end} to {yesterday} (today's candles are incomplete)")
+            print(f"NOTE: clamping --end {end} to {yesterday} (today's data is incomplete)")
             end = yesterday
     else:
         end = args.end or latest_utc_date()
@@ -110,6 +114,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\n== {symbol} ==", flush=True)
         if args.source == "candles":
             errors += _download_candles(symbol, days, args)
+        elif args.source == "icmarkets":
+            from quantlab.data.icmarkets import download
+
+            try:
+                errors += download(symbol, days, args)
+            except RuntimeError as e:
+                print(f"IC Markets: {e}", file=sys.stderr)
+                return 1
         else:
             errors += _download_ticks(symbol, days, args)
 

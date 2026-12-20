@@ -131,6 +131,21 @@ For a full Explorer run, download from 2018-12-11 (the 2019 warm-up) through the
 Backtests read 5m and 15m midpoint OHLC bars. The loader rejects invalid bars and
 warns about missing weekdays and intraday gaps, which can include market closures.
 
+For an optional second feed on Windows, sign in to IC Markets EU in MetaTrader 5 and run
+
+```powershell
+python -m pip install -e ".[mt5]"
+quantlab-download --source icmarkets --symbols XAUUSD --days 7
+```
+
+Use `--start YYYY-MM-DD` for a backfill. The downloader skips today and saves available ticks
+and 5m/15m midpoint bars by UTC day under `data/icmarkets_{ticks,5m_ohlc,15m_ohlc}/<server>/`.
+These folders stay local. Dukascopy remains the default.
+
+Ticks reflect the logged-in account's prices. Keep one account type per server folder so
+Raw Spread and Standard quotes never mix. The current archive comes from `ICMarketsEU-Demo`.
+Check its spreads against a live Raw Spread account before using them to estimate live costs.
+
 ## Reports
 
 **Compare** overlays two saved equity curves and pairs their yearly bars. Each curve
