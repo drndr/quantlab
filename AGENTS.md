@@ -16,7 +16,11 @@ intentional**; don't switch to %-of-equity sizing.
 - [JOURNAL.md](JOURNAL.md) is for research only. Every experiment or strategy decision gets a short entry:
   the question, numbers, what they mean, decision, code commit, and the command to rerun it. Under the title
   goes the model that wrote it, e.g. `*Author: Opus 5.5*`: use your own name, and leave older labels as they
-  are. Keep "Current results", "Configuration" and "Open questions" at the top up to date.
+  are. Keep "Current results", "Configuration", "Current holdouts" (one row per version, no Explorer-refresh
+  changelog prose) and "Open questions" (still-open items only; prune closed ones) up to date.
+- Written study reports and raw CSV/JSON outputs go in `reports/studies/` (`reports/studies/raw/`). Leave
+  `reports/baselines/` and `reports/research/` strictly for Explorer HTML/JSON outputs. Reproduction scripts
+  in studies should load a frozen baseline stamp rather than `current.yaml`.
 - Code changes (fixes, tests, tooling, docs) go in the commit message, not the journal. If one moves the
   results, add a row to the journal's "How the total got here".
 - `configs/research/current.yaml` is the editable working config. All other YAML files in that folder
@@ -29,7 +33,9 @@ intentional**; don't switch to %-of-equity sizing.
   how to rerun them in the report. Extend the CLI only for recurring needs shared across strategies.
 - Timing: a decision at a bar's close fills at the next bar's close. Gates add no delay of their own
   and use no data after the bar's close.
-  A new gate needs a case in `tests/test_gate_truncation.py`, which checks the second part.
+  A new gate needs `configs/schema.py`, a case in `tests/test_gate_truncation.py` (which checks the second
+  part), and a case in `tests/regression/test_golden.py`; keep `"canonical"` in `test_gate_truncation.py`
+  aligned when `current.yaml` changes.
 - Costs come from the config (`costs:`): commission, spread, overnight swap. Don't hard-code them.
 - Run `./check.sh` before committing. The pre-commit hook runs it when code is staged (enable once per clone:
   `git config core.hooksPath .githooks`). Never bypass it with `--no-verify`.
