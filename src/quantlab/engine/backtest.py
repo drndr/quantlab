@@ -13,11 +13,8 @@ MARGIN_CALL_LEVEL = 1.0
 # Optional acceleration
 try:
     from numba import njit  # type: ignore
-
-    _HAVE_NUMBA = True
 except Exception:  # pragma: no cover
     njit = None  # type: ignore
-    _HAVE_NUMBA = False
 
 
 def prices_to_returns(prices: pd.Series | pd.DataFrame, log: bool = False):
@@ -56,30 +53,16 @@ def positions_from_signal(
     return pos.fillna(0.0)
 
 
-def _bt_loop_python(
+def _bt_loop(
     px: np.ndarray,
     units_target: np.ndarray,
     lots_target: np.ndarray,
-    *,
     initial_capital: float,
-    leverage: float | None,
-    fee_per_lot: float,
-    spread_per_lot: float,
-    margin_policy: str,
+    entry_leverage: float | None,
+    cost_per_lot: float,
     swap_per_unit: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Reference loop (pure python). Returns (equity, pnl, costs, contract_units, swap).
-
-    KEEP IN SYNC WITH _bt_loop_numba BELOW.
-    The numba version uses adapted params (no None, bool for margin_policy) but
-    the core loop logic must remain identical. Any change here must be reflected
-    in the numba version and verified via golden regression test.
-    """
-
-    cost_per_lot = float(fee_per_lot) + float(spread_per_lot)
-
-    eq = float(initial_capital)
-
+    """Account for each fill and the position held since the previous close."""
     n = px.shape[0]
     eq_arr = np.empty(n, dtype=np.float64)
     pnl_arr = np.empty(n, dtype=np.float64)
@@ -87,35 +70,26 @@ def _bt_loop_python(
     units_arr = np.empty(n, dtype=np.float64)
     swap_arr = np.empty(n, dtype=np.float64)
 
+    eq = initial_capital
     prev_price = float(px[0])
     prev_units = 0.0
     prev_lots = 0.0
 
-    lev = None if leverage is None else float(leverage)
-
     for t in range(n):
         price = float(px[t])
-
         desired_units = float(units_target[t])
         desired_lots = float(lots_target[t])
 
-        is_entry = (prev_units == 0.0) and (desired_units != 0.0)
-        if lev is not None and is_entry and margin_policy == "skip_entry":
-            req_margin = abs(desired_units * price) / lev
+        if entry_leverage is not None and prev_units == 0.0 and desired_units != 0.0:
+            req_margin = abs(desired_units * price) / entry_leverage
             if req_margin > eq:
                 desired_units = 0.0
                 desired_lots = 0.0
 
-        d_units = desired_units - prev_units
-        d_lots = desired_lots - prev_lots
-
-        costs = abs(d_lots) * cost_per_lot
-
-        d_price = price - prev_price
-        swap = prev_units * float(swap_per_unit[t])  # held through a rollover just before this bar
-        pnl = prev_units * d_price - costs - swap
-
-        eq = eq + pnl
+        costs = abs(desired_lots - prev_lots) * cost_per_lot
+        swap = prev_units * float(swap_per_unit[t])
+        pnl = prev_units * (price - prev_price) - costs - swap
+        eq += pnl
 
         eq_arr[t] = eq
         pnl_arr[t] = pnl
@@ -130,85 +104,7 @@ def _bt_loop_python(
     return eq_arr, pnl_arr, costs_arr, units_arr, swap_arr
 
 
-if _HAVE_NUMBA:
-
-    @njit(cache=True)
-    def _bt_loop_numba(
-        px,
-        units_target,
-        lots_target,
-        initial_capital,
-        leverage,
-        fee_per_lot,
-        spread_per_lot,
-        margin_policy_skip_entry,
-        swap_per_unit,
-    ):
-        """Numba-accelerated loop. Returns (equity, pnl, costs, contract_units, swap).
-
-        KEEP IN SYNC WITH _bt_loop_python ABOVE.
-        Param differences for numba compatibility:
-        - leverage: float (use -1.0 sentinel for "no leverage" instead of None)
-        - margin_policy_skip_entry: bool (pre-computed from margin_policy string)
-
-        Core loop logic must match the python reference exactly.
-        The check `lev != -1.0` here matches `lev is not None` in python.
-        """
-
-        cost_per_lot = fee_per_lot + spread_per_lot
-
-        n = px.shape[0]
-        eq_arr = np.empty(n, dtype=np.float64)
-        pnl_arr = np.empty(n, dtype=np.float64)
-        costs_arr = np.empty(n, dtype=np.float64)
-        units_arr = np.empty(n, dtype=np.float64)
-        swap_arr = np.empty(n, dtype=np.float64)
-
-        eq = initial_capital
-
-        prev_price = px[0]
-        prev_units = 0.0
-        prev_lots = 0.0
-
-        lev = leverage  # -1.0 sentinel for "no leverage"
-
-        for t in range(n):
-            price = px[t]
-
-            desired_units = units_target[t]
-            desired_lots = lots_target[t]
-
-            # Entry-only margin check (matches python reference)
-            # lev = -1.0 sentinel means "no leverage" (matches lev is None in python)
-            if margin_policy_skip_entry and lev != -1.0:
-                if prev_units == 0.0 and desired_units != 0.0:
-                    req_margin = abs(desired_units * price) / lev
-                    if req_margin > eq:
-                        desired_units = 0.0
-                        desired_lots = 0.0
-
-            d_units = desired_units - prev_units
-            d_lots = desired_lots - prev_lots
-
-            costs = abs(d_lots) * cost_per_lot
-
-            d_price = price - prev_price
-            swap = prev_units * swap_per_unit[t]
-            pnl = prev_units * d_price - costs - swap
-
-            eq = eq + pnl
-
-            eq_arr[t] = eq
-            pnl_arr[t] = pnl
-            costs_arr[t] = costs
-            units_arr[t] = desired_units
-            swap_arr[t] = swap
-
-            prev_price = price
-            prev_units = desired_units
-            prev_lots = desired_lots
-
-        return eq_arr, pnl_arr, costs_arr, units_arr, swap_arr
+_bt_loop_numba = njit(cache=True)(_bt_loop) if njit is not None else None
 
 
 def warn_on_low_margin(index: pd.Index, price: np.ndarray, equity: np.ndarray, units: np.ndarray, leverage: float) -> None:
@@ -293,6 +189,7 @@ def backtest_positions_account_margin(
     Notes
     -----
     - lag=1 means the size decided at bar t is applied at t+1.
+    - use_numba=False forces Python. Otherwise use Numba when available.
     - Long-only is not enforced here; provide negative sizes if desired.
     """
     if not isinstance(prices, pd.Series) or not isinstance(positions_size, pd.Series):
@@ -331,35 +228,18 @@ def backtest_positions_account_margin(
         if (pos_disc < 0).any():
             raise ValueError("swap is modelled for long positions only")
 
-    if use_numba is None:
-        use_numba = _HAVE_NUMBA
-
-    if use_numba and _HAVE_NUMBA:
-        # Numba doesn't accept None; use -1.0 sentinel to disable leverage.
-        lev = -1.0 if leverage is None else float(leverage)
-        eq_arr, pnl_arr, costs_arr, units_arr, swap_arr = _bt_loop_numba(
-            px_arr,
-            units_arr_target,
-            lots_arr_target,
-            float(initial_capital),
-            lev,
-            float(fee_per_lot),
-            float(spread_per_lot),
-            margin_policy == "skip_entry",
-            swap_in,
-        )
-    else:
-        eq_arr, pnl_arr, costs_arr, units_arr, swap_arr = _bt_loop_python(
-            px_arr,
-            units_arr_target,
-            lots_arr_target,
-            initial_capital=float(initial_capital),
-            leverage=leverage,
-            fee_per_lot=float(fee_per_lot),
-            spread_per_lot=float(spread_per_lot),
-            margin_policy=margin_policy,
-            swap_per_unit=swap_in,
-        )
+    # Disabling the entry check still permits low-margin warnings below.
+    entry_leverage = float(leverage) if leverage is not None and margin_policy == "skip_entry" else None
+    loop = _bt_loop_numba if use_numba is not False and _bt_loop_numba is not None else _bt_loop
+    eq_arr, pnl_arr, costs_arr, units_arr, swap_arr = loop(
+        px_arr,
+        units_arr_target,
+        lots_arr_target,
+        float(initial_capital),
+        entry_leverage,
+        float(fee_per_lot) + float(spread_per_lot),
+        swap_in,
+    )
 
     if leverage is not None:
         warn_on_low_margin(px.index, px_arr, eq_arr, units_arr, leverage)

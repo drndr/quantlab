@@ -1,15 +1,26 @@
 import warnings
+from unittest.mock import Mock
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from quantlab.engine import backtest
 from quantlab.engine.backtest import backtest_positions_account_margin
 from quantlab.engine.metrics import exposure_from_position
 from quantlab.engine.trades import build_trade_ledger
 
 
-def test_backtest_numba_matches_python():
+@pytest.mark.parametrize("leverage", [20.0, None])
+def test_backtest_numba_matches_python(monkeypatch, leverage):
+    numba = pytest.importorskip("numba")
+    if numba.config.DISABLE_JIT:
+        pytest.skip("Numba JIT is disabled")
+
+    compiled = backtest._bt_loop_numba
+    dispatch = Mock(wraps=compiled)
+    monkeypatch.setattr(backtest, "_bt_loop_numba", dispatch)
+
     # deterministic input
     rng = np.random.default_rng(0)
     idx = pd.date_range("2026-01-01", periods=2000, freq="5min")
@@ -17,28 +28,31 @@ def test_backtest_numba_matches_python():
     pos = pd.Series(rng.choice([0.0, 1.0, 2.0], size=len(idx)), index=idx)
     swap = pd.Series(np.where(np.arange(len(idx)) % 288 == 0, 0.3, 0.0), index=idx)
 
-    bt_py = backtest_positions_account_margin(
+    inputs = dict(
         prices=prices,
         positions_size=pos,
-        lag=0,
+        leverage=leverage,
         fee_per_lot=3.5,
         spread_per_lot=7.0,
-        use_numba=False,
         swap_per_unit=swap,
     )
-    bt_nb = backtest_positions_account_margin(
-        prices=prices,
-        positions_size=pos,
-        lag=0,
-        fee_per_lot=3.5,
-        spread_per_lot=7.0,
-        use_numba=True,
-        swap_per_unit=swap,
-    )
+    expected = backtest_positions_account_margin(**inputs, use_numba=False)
+    dispatch.assert_not_called()
+    for mode in (True, None):
+        actual = backtest_positions_account_margin(**inputs, use_numba=mode)
+        dispatch.assert_called_once()
+        dispatch.reset_mock()
+        assert compiled.nopython_signatures
+        pd.testing.assert_frame_equal(actual, expected, check_exact=True)
 
-    cols = ["equity", "pnl", "costs", "contract_units", "swap"]
-    diff = (bt_py[cols] - bt_nb[cols]).abs().to_numpy().max()
-    assert diff == 0.0
+
+def test_backtest_falls_back_to_python_without_numba(monkeypatch):
+    monkeypatch.setattr(backtest, "_bt_loop_numba", None)
+    prices = pd.Series([100.0, 101.0, 103.0], index=pd.date_range("2024-01-02", periods=3, freq="5min"))
+    pos = pd.Series(1.0, index=prices.index)
+    for mode in (True, None):
+        bt = backtest_positions_account_margin(prices=prices, positions_size=pos, use_numba=mode)
+        assert bt["equity"].tolist() == [1000.0, 1000.0, 1002.0]
 
 
 def test_backtest_lag_shifts_position_one_bar() -> None:
@@ -80,13 +94,16 @@ def test_a_blocked_entry_is_not_a_position() -> None:
     idx = pd.date_range("2026-01-01", periods=6, freq="5min", tz="UTC")
     prices = pd.Series([100, 101, 102, 103, 104, 105], index=idx, dtype=float)
     pos = pd.Series([0, 1, 1, 1, 0, 0], index=idx, dtype=float)
-    for use_numba in (False, True):
-        bt = backtest_positions_account_margin(
-            prices=prices, positions_size=pos, lag=0, initial_capital=50.0, leverage=1.0, use_numba=use_numba
-        )
-        assert (bt[["position", "lots", "contract_units"]] == 0.0).all().all()
-        assert (bt["equity"] == 50.0).all()
-        assert exposure_from_position(bt) == 0.0 and build_trade_ledger(bt).empty
+    inputs = dict(prices=prices, positions_size=pos, lag=0, initial_capital=50.0, leverage=1.0)
+    bt = backtest_positions_account_margin(**inputs)
+    assert (bt[["position", "lots", "contract_units"]] == 0.0).all().all()
+    assert (bt["equity"] == 50.0).all()
+    assert exposure_from_position(bt) == 0.0 and build_trade_ledger(bt).empty
+
+    # Allowing the entry still leaves the margin warning enabled.
+    with pytest.warns(UserWarning, match="Margin level"):
+        allowed = backtest_positions_account_margin(**inputs, margin_policy="allow_negative")
+    assert allowed["position"].tolist() == pos.tolist()
 
     # With the margin available, the same signal is held and reported.
     bt = backtest_positions_account_margin(prices=prices, positions_size=pos, lag=0, initial_capital=1000.0)
