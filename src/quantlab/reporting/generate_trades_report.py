@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from ..engine.trades import agg_trade_table, build_trade_ledger, duration_bin, trade_summary
-from .report_common import asset, fmt_ts, number, report_page, tone
+from .report_common import ALL_YEARS, asset, fmt_ts, number, period_badge, report_page, tone
 
 
 def _histogram(returns: pd.Series) -> str:
@@ -128,7 +128,7 @@ def _render_trades(title: str, symbol: str, ledgers: dict[str, pd.DataFrame], ex
         rows.append(_period_row(name, stats, name in exclude))
         if trades.empty:
             continue
-        badge = ' <span class="badge">Holdout</span>' if name in exclude else ""
+        badge = period_badge(name, name in exclude)
         details.append(f"""<details class="card period">
           <summary>{escape(name)}{badge}
             <span class="note">{_count(len(trades))} · {_money(stats['sum_pnl'])}</span>
@@ -145,7 +145,8 @@ def _render_trades(title: str, symbol: str, ledgers: dict[str, pd.DataFrame], ex
         views.insert(0, ("All tuning", pd.concat(tuning, ignore_index=True)))
     buttons, charts = [], []
     for i, (name, trades) in enumerate(views):
-        marker = ' class="legend" title="Holdout"' if name in exclude else ""
+        label = "Continuous · Includes holdouts" if name == ALL_YEARS else "Holdout"
+        marker = f' class="legend" title="{label}"' if name in exclude else ""
         buttons.append(f'<button{marker} aria-pressed="{"false" if i else "true"}">{escape(name)}</button>')
         charts.append(f"""<div class="pair charts"{" hidden" if i else ""}>
           <section class="card distribution">

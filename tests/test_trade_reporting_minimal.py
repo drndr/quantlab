@@ -84,9 +84,11 @@ def test_trade_charts_pool_only_tuning_periods(tmp_path: Path) -> None:
         index=pd.date_range("2026-03-02", periods=402, freq="5min"),
     )
     page = report_periods_trades_html(
-        periods={"A": tuning, "B": tuning, "2026": long_trade}, out_path=tmp_path / "t.html", score_exclude=["2026"]
+        periods={"All years": long_trade, "A": tuning, "B": tuning, "2026": long_trade},
+        out_path=tmp_path / "t.html", score_exclude=["2026", "All years"]
     ).read_text(encoding="utf-8")
-    _, pooled, a, b, holdout = page.split('<div class="pair charts"')
+    _, pooled, history, a, b, holdout = page.split('<div class="pair charts"')
+    assert "193+" in history and "Includes holdouts" in page
     assert "4 trades" in pooled and "2 trades" in a and "2 trades" in b
     assert "193+" in holdout and "193+" not in pooled
     assert 'title="Holdout" aria-pressed="false">2026</button>' in page

@@ -172,6 +172,23 @@ def max_drawdown_percent(equity) -> float:
     return max_drawdown(equity) * 100.0
 
 
+def max_drawdown_dollars(equity: pd.Series) -> float:
+    """Largest dollar loss from a preceding peak, independent of the percentage trough."""
+    return float((equity - equity.cummax()).min())
+
+
+def longest_underwater_days(equity: pd.Series) -> float:
+    """Longest peak-to-recovery interval in calendar days, including unfinished declines."""
+    if equity.empty:
+        return np.nan
+    below = (equity < equity.cummax()).to_numpy()
+    starts, ends = np.flatnonzero(np.diff(np.r_[False, below, False])).reshape(-1, 2).T
+    if not len(starts):
+        return 0.0
+    end = equity.index[np.minimum(ends, len(equity) - 1)]
+    return float((end - equity.index[starts - 1]).max() / pd.Timedelta(days=1))
+
+
 def drawdown_episodes(equity: pd.Series, top: int) -> list[dict]:
     """Rank uninterrupted runs below peak by depth, earliest first on ties."""
     idx = equity.index

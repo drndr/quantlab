@@ -65,3 +65,23 @@ def test_curve_preserves_intraday_extremes_and_matches_its_report(tmp_path: Path
     assert min(p[2] for p in points) == -25
     report.write_text("replaced", encoding="utf-8")
     assert _saved_curves(report, rows) == {}
+
+
+def test_continuous_drawdowns_use_full_equity_and_independent_peaks(tmp_path):
+    cfg = {"periods": {"mode": "yearly", "score_exclude": ["2021"]}}
+    # The worst percentage loss is $250. The worst dollar loss comes later.
+    idx = pd.date_range("2020-12-29", periods=7, freq="D", tz="UTC")
+    bt = pd.DataFrame({"equity": [1000., 750., 1000., 3000., 2800., 2600., 2750.],
+                       "position": 0., "returns_net": 0.}, index=idx)
+    path = report_periods_equity_only(
+        periods={"All years": bt, "2020": _toy_bt()}, out_path=tmp_path / "test.html", title="Synthetic",
+        initial_capital=1000, score_exclude=["All years"], save_preview=True,
+    )
+    rows = _snapshot(path, cfg)
+    history = rows[0]
+    assert history["continuous"] and not history["holdout"]
+    assert history["Max DD"] == "-25.00%" and history["Max DD ($)"] == "-400.00"
+    assert history["Final equity"] == "2,750.00" and history["Underwater"] == "3.00 d"
+    assert "Includes holdouts" in path.read_text(encoding="utf-8")
+    assert min(p[3] for p in _saved_curves(path, rows)["All years"]) == -400
+    assert [r["Period"] for r in _snapshot(path, cfg, yearly=True)] == ["2020"]

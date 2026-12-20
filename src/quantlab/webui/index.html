@@ -45,7 +45,7 @@
     <div class="overview">
       <section>
         <div class="heading">
-          <h2>Performance</h2>
+          <h2>Performance <span id="continuous-note" hidden>Continuous · Includes holdouts</span></h2>
           <div class="switch" id="periods" role="group" aria-label="Performance period"></div>
         </div>
         <div id="metrics" aria-live="polite">
@@ -55,7 +55,11 @@
           </div>
           <dl>
             <div><dt>Max drawdown</dt><dd id="dd"></dd></div>
+            <div title="Largest dollar decline from a prior peak. This can occur at a different time from the largest percentage decline."><dt>Max drawdown ($$)</dt><dd id="dd-usd"></dd></div>
+            <div><dt>Final equity</dt><dd id="final"></dd></div>
+            <div><dt>Execution costs</dt><dd id="costs"></dd></div>
             <div><dt>Sharpe</dt><dd id="sharpe"></dd></div>
+            <div><dt>Longest underwater</dt><dd id="underwater"></dd></div>
             <div><dt>Win rate</dt><dd id="wins"></dd></div>
             <div><dt>Trades</dt><dd id="trades"></dd></div>
           </dl>
@@ -71,6 +75,7 @@
           <h2><span id="chart-title">Equity curve</span> <span id="chart-range"></span></h2>
           <div class="switch" role="group" aria-label="Chart" id="measure">
             <button value="equity" aria-pressed="true">Equity</button>
+            <button value="drawdown" aria-pressed="false">Drawdown</button>
             <button value="PnL" aria-pressed="false">Yearly return</button>
             <button value="Max DD" aria-pressed="false">Yearly DD</button>
           </div>

@@ -9,11 +9,22 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..baselines import BASELINES
+from ..periods import build_periods
+from ..pipeline import Period
+from ..reporting.report_common import ALL_YEARS
 from ..paths import DATA_ROOTS, QUANTLAB, REPORTS, WORKSPACE  # noqa: F401  (re-exported for the webapp)
 
 CONFIGS = QUANTLAB / "configs"
 RESEARCH = CONFIGS / "research"
 CONFIG_PATH = RESEARCH / "current.yaml"
+
+
+def performance_periods(cfg: dict) -> list[Period]:
+    """Only the Explorer runs the entire configured span as a single account."""
+    blocks = build_periods(cfg)
+    start = min(p[1] for p in blocks)
+    end = max(p[2] for p in blocks)
+    return [(ALL_YEARS, start, end), *blocks]
 
 
 @dataclass(frozen=True)

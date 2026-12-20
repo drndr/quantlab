@@ -14,8 +14,8 @@ from ..configs.schema import validate_config_file
 from ..periods import build_periods, holdout_names
 from ..pipeline import backtest_config, cost_lines
 from ..reporting.generate_equity_report import report_hash
-from ..reporting.report_common import asset, costs_html
-from .config import StrategyInfo, get_strategies
+from ..reporting.report_common import ALL_YEARS, asset, costs_html
+from .config import StrategyInfo, get_strategies, performance_periods
 from .runner import get_report_path
 
 HERE = Path(__file__).parent
@@ -54,11 +54,12 @@ class _PerformanceTable(HTMLParser):
                     self.rows.append(row)
 
 
-def _snapshot(path: Path | None, cfg: dict) -> list[dict]:
+def _snapshot(path: Path | None, cfg: dict, *, yearly: bool = False) -> list[dict]:
     if path is None:
         return []
     holdouts = set(holdout_names(cfg))
-    years = {name: (start.year, end.year) for name, start, end in build_periods(cfg)}
+    periods = build_periods(cfg) if yearly else performance_periods(cfg)
+    years = {name: (start.year, end.year) for name, start, end in periods}
     table = _PerformanceTable(set(years))
     try:
         # Stop after the summary, before the embedded chart images.
@@ -72,7 +73,8 @@ def _snapshot(path: Path | None, cfg: dict) -> list[dict]:
     for row in table.rows:
         row["startYear"], row["endYear"] = years[row["Period"]]
         row["holdout"] = row["Period"] in holdouts
-    return sorted(table.rows, key=lambda row: row["startYear"])
+        row["continuous"] = row["Period"] == ALL_YEARS
+    return sorted(table.rows, key=lambda row: (not row["continuous"], row["startYear"]))
 
 
 def _saved_curves(report: Path, rows: list[dict]) -> dict:
@@ -106,7 +108,7 @@ def _entry(info: StrategyInfo) -> tuple[str, str, str]:
         data["performance"] = _snapshot(info.report, cfg)
         data["curves"] = _saved_curves(info.report, data["performance"])
         annual = {**cfg, "periods": {**cfg["periods"], "mode": "yearly"}}
-        data["years"] = _snapshot(yearly, annual)
+        data["years"] = _snapshot(yearly, annual, yearly=True)
     except (OSError, ValueError, TypeError, yaml.YAMLError) as exc:
         details = f'<p class="error">Cannot load {escape(info.config_path.name)}. {escape(str(exc))}</p>'
         data["invalid"] = True

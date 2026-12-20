@@ -24,6 +24,8 @@ Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 ## Current holdouts
 
 Not used for tuning; run only when the user asks (the explorer shows them in every report).
+On 2026-12-20 the Explorer refreshed equity and trades for all seven entries, including 2019 and 2026
+through 18 Dec. The continuous All years run includes both holdouts and is excluded from tuning and scoring.
 Feed comparison refreshed on 2026-12-20 for all six entries, using the 2026 overlap from 22 Apr to 18 Dec.
 Explorer refreshed 2019 and 2026 on 2026-12-19 for all five entries, including the trade ledgers.
 Position shifts refreshed for both holdouts on 2026-12-19 for the four active strategies, through 18 Dec 2026.

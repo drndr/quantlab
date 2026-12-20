@@ -168,7 +168,12 @@ summary::marker { color:var(--muted) }
     <h1>Buy &amp; hold</h1>
     <section class="card stats">
       <div class="heading table-heading"><h2>Trade statistics by period</h2><span class="note"><span class="legend">Holdouts</span> excluded from tuning</span></div>
-      <div class="scroll"><table><thead><tr><th>Period</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg win</th><th data-sort="num">Avg loss</th><th data-sort="num">Expectancy ($)</th><th data-sort="num">Profit factor</th><th data-sort="num">Avg held</th></tr></thead><tbody><tr><td>2020-2022</td><td>1</td>
+      <div class="scroll"><table><thead><tr><th>Period</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg win</th><th data-sort="num">Avg loss</th><th data-sort="num">Expectancy ($)</th><th data-sort="num">Profit factor</th><th data-sort="num">Avg held</th></tr></thead><tbody><tr class="holdout"><td>All years</td><td>1</td>
+      <td class="gain">1,853.79</td>
+      <td>100.00%</td>
+      <td>185.38%</td><td>—</td>
+      <td class="gain">1,853.79</td><td data-value="Infinity">∞</td>
+      <td data-value="565260.0">47,105h</td></tr><tr><td>2020-2022</td><td>1</td>
       <td class="gain">199.12</td>
       <td>100.00%</td>
       <td>19.91%</td><td>—</td>
@@ -191,7 +196,7 @@ summary::marker { color:var(--muted) }
       <td data-value="68725.0">5,727h 5m</td></tr></tbody></table></div>
     </section>
     <div class="heading"><h2>Trade breakdown</h2>
-      <div class="switch" role="group" aria-label="Chart period"><button aria-pressed="true">All tuning</button><button aria-pressed="false">2020-2022</button><button aria-pressed="false">2023-2025</button><button class="legend" title="Holdout" aria-pressed="false">2019</button><button class="legend" title="Holdout" aria-pressed="false">2026</button></div>
+      <div class="switch" role="group" aria-label="Chart period"><button aria-pressed="true">All tuning</button><button class="legend" title="Continuous · Includes holdouts" aria-pressed="false">All years</button><button aria-pressed="false">2020-2022</button><button aria-pressed="false">2023-2025</button><button class="legend" title="Holdout" aria-pressed="false">2019</button><button class="legend" title="Holdout" aria-pressed="false">2026</button></div>
     </div>
     <div class="pair charts">
           <section class="card distribution">
@@ -206,6 +211,20 @@ summary::marker { color:var(--muted) }
           <td class="bar gain"><i style="width:50.0000%"></i></td>
           <td class="gain">1,560.83</td>
           <td>2</td><td>100.0%</td></tr></tbody></table>
+          </section>
+        </div><div class="pair charts" hidden>
+          <section class="card distribution">
+            <div class="heading table-heading"><h3>Trade returns</h3><span class="note">1 trade</span></div>
+            <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:100%"><span>1</span></div><div class="tick" style="left:12.1054%"><span>185%</span></div><div class="tick" style="left:37.1054%"><span>185.25%</span></div><div class="tick" style="left:62.1054%"><span>185.5%</span></div><div class="tick" style="left:87.1054%"><span>185.75%</span></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="185.38% to 185.39% · 1 trade"><i style="height:100%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+          </section>
+          <section class="card">
+            <div class="heading table-heading"><h3>Holding duration</h3><span class="note">5 min bars</span></div>
+            <table class="duration">
+      <thead><tr><th>Bars</th><th colspan="2">Net P&amp;L ($)</th><th>Trades</th><th>Win rate</th></tr></thead>
+      <tbody><tr><td>193+</td>
+          <td class="bar gain"><i style="width:50.0000%"></i></td>
+          <td class="gain">1,853.79</td>
+          <td>1</td><td>100.0%</td></tr></tbody></table>
           </section>
         </div><div class="pair charts" hidden>
           <section class="card distribution">
@@ -266,6 +285,11 @@ summary::marker { color:var(--muted) }
         </div>
     <div class="heading"><h2>Largest gains and losses</h2><span class="note">Top 10 each · Trading time held · Times in UTC</span></div>
     <div class="periods"><details class="card period">
+          <summary>All years <span class="badge">Continuous · Includes holdouts</span>
+            <span class="note">1 trade · $1,853.79</span>
+          </summary>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Costs ($)</th><th data-sort="num">Held</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>1</td><td class="gain">1,853.79</td><td>185.38%</td><td>0.00</td><td data-value="565260" title="565,260 bars">47,105h</td><td>2019-01-01 23:10</td><td>Open</td></tr></tbody></table></div></div><p class="empty">No losing trades.</p></div>
+        </details><details class="card period">
           <summary>2020-2022
             <span class="note">1 trade · $199.12</span>
           </summary>

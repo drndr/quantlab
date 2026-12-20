@@ -168,7 +168,12 @@ summary::marker { color:var(--muted) }
     <h1>MA crossover (EMA 30/110)</h1>
     <section class="card stats">
       <div class="heading table-heading"><h2>Trade statistics by period</h2><span class="note"><span class="legend">Holdouts</span> excluded from tuning</span></div>
-      <div class="scroll"><table><thead><tr><th>Period</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg win</th><th data-sort="num">Avg loss</th><th data-sort="num">Expectancy ($)</th><th data-sort="num">Profit factor</th><th data-sort="num">Avg held</th></tr></thead><tbody><tr><td>2020-2022</td><td>1,180</td>
+      <div class="scroll"><table><thead><tr><th>Period</th><th data-sort="num">Trades</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Win rate</th><th data-sort="num">Avg win</th><th data-sort="num">Avg loss</th><th data-sort="num">Expectancy ($)</th><th data-sort="num">Profit factor</th><th data-sort="num">Avg held</th></tr></thead><tbody><tr class="holdout"><td>All years</td><td>3,015</td>
+      <td class="gain">2,253.58</td>
+      <td>29.42%</td>
+      <td>1.15%</td><td>-0.41%</td>
+      <td class="gain">0.75</td><td>1.17</td>
+      <td data-value="98.82089552238806">8h 14m</td></tr><tr><td>2020-2022</td><td>1,180</td>
       <td class="loss">-114.61</td>
       <td>29.07%</td>
       <td>1.04%</td><td>-0.43%</td>
@@ -191,7 +196,7 @@ summary::marker { color:var(--muted) }
       <td data-value="95.7163323782235">7h 59m</td></tr></tbody></table></div>
     </section>
     <div class="heading"><h2>Trade breakdown</h2>
-      <div class="switch" role="group" aria-label="Chart period"><button aria-pressed="true">All tuning</button><button aria-pressed="false">2020-2022</button><button aria-pressed="false">2023-2025</button><button class="legend" title="Holdout" aria-pressed="false">2019</button><button class="legend" title="Holdout" aria-pressed="false">2026</button></div>
+      <div class="switch" role="group" aria-label="Chart period"><button aria-pressed="true">All tuning</button><button class="legend" title="Continuous · Includes holdouts" aria-pressed="false">All years</button><button aria-pressed="false">2020-2022</button><button aria-pressed="false">2023-2025</button><button class="legend" title="Holdout" aria-pressed="false">2019</button><button class="legend" title="Holdout" aria-pressed="false">2026</button></div>
     </div>
     <div class="pair charts">
           <section class="card distribution">
@@ -230,6 +235,44 @@ summary::marker { color:var(--muted) }
           <td class="bar gain"><i style="width:50.0000%"></i></td>
           <td class="gain">8,354.05</td>
           <td>370</td><td>95.4%</td></tr></tbody></table>
+          </section>
+        </div><div class="pair charts" hidden>
+          <section class="card distribution">
+            <div class="heading table-heading"><h3>Trade returns</h3><span class="note">3,015 trades</span></div>
+            <div class="histogram" role="group" aria-label="Trade count by return"><div class="level" style="bottom:0%"><span>0</span></div><div class="level" style="bottom:33.3333%"><span>500</span></div><div class="level" style="bottom:66.6667%"><span>1,000</span></div><div class="level" style="bottom:100%"><span>1,500</span></div><div class="tick" style="left:20.2903%"><span>0%</span></div><div class="tick" style="left:70.218%"><span>10%</span></div><div class="bin loss" tabindex="-1" role="img" aria-label="-4.06% to -3.78% · 1 trade"><i style="height:0.0666667%"></i></div><div></div><div></div><div class="bin loss" tabindex="-1" role="img" aria-label="-3.21% to -2.92% · 1 trade"><i style="height:0.0666667%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-2.92% to -2.63% · 6 trades"><i style="height:0.4%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-2.63% to -2.35% · 4 trades"><i style="height:0.266667%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-2.35% to -2.06% · 6 trades"><i style="height:0.4%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-2.06% to -1.77% · 8 trades"><i style="height:0.533333%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-1.77% to -1.49% · 20 trades"><i style="height:1.33333%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-1.49% to -1.20% · 40 trades"><i style="height:2.66667%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-1.20% to -0.92% · 89 trades"><i style="height:5.93333%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-0.92% to -0.63% · 217 trades"><i style="height:14.4667%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-0.63% to -0.34% · 565 trades"><i style="height:37.6667%"></i></div><div class="bin loss" tabindex="-1" role="img" aria-label="-0.34% to -0.06% · 1,060 trades"><i style="height:70.6667%"></i></div><div class="bin " tabindex="-1" role="img" aria-label="-0.06% to 0.23% · 365 trades"><i style="height:24.3333%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="0.23% to 0.51% · 151 trades"><i style="height:10.0667%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="0.51% to 0.80% · 102 trades"><i style="height:6.8%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="0.80% to 1.09% · 81 trades"><i style="height:5.4%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="1.09% to 1.37% · 56 trades"><i style="height:3.73333%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="1.37% to 1.66% · 41 trades"><i style="height:2.73333%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="1.66% to 1.94% · 39 trades"><i style="height:2.6%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="1.94% to 2.23% · 20 trades"><i style="height:1.33333%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="2.23% to 2.52% · 23 trades"><i style="height:1.53333%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="2.52% to 2.80% · 22 trades"><i style="height:1.46667%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="2.80% to 3.09% · 21 trades"><i style="height:1.4%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="3.09% to 3.38% · 12 trades"><i style="height:0.8%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="3.38% to 3.66% · 9 trades"><i style="height:0.6%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="3.66% to 3.95% · 8 trades"><i style="height:0.533333%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="3.95% to 4.23% · 6 trades"><i style="height:0.4%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="4.23% to 4.52% · 9 trades"><i style="height:0.6%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="4.52% to 4.81% · 7 trades"><i style="height:0.466667%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="4.81% to 5.09% · 2 trades"><i style="height:0.133333%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="5.09% to 5.38% · 4 trades"><i style="height:0.266667%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="5.38% to 5.66% · 4 trades"><i style="height:0.266667%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="5.66% to 5.95% · 2 trades"><i style="height:0.133333%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="5.95% to 6.24% · 4 trades"><i style="height:0.266667%"></i></div><div class="bin gain" tabindex="-1" role="img" aria-label="6.24% to 6.52% · 2 trades"><i style="height:0.133333%"></i></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="7.67% to 7.95% · 1 trade"><i style="height:0.0666667%"></i></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="8.24% to 8.53% · 2 trades"><i style="height:0.133333%"></i></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="9.38% to 9.67% · 2 trades"><i style="height:0.133333%"></i></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="10.24% to 10.53% · 1 trade"><i style="height:0.0666667%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="13.10% to 13.39% · 1 trade"><i style="height:0.0666667%"></i></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div class="bin gain" tabindex="-1" role="img" aria-label="15.68% to 15.97% · 1 trade"><i style="height:0.0666667%"></i></div></div>
+          </section>
+          <section class="card">
+            <div class="heading table-heading"><h3>Holding duration</h3><span class="note">5 min bars</span></div>
+            <table class="duration">
+      <thead><tr><th>Bars</th><th colspan="2">Net P&amp;L ($)</th><th>Trades</th><th>Win rate</th></tr></thead>
+      <tbody><tr><td>1</td>
+          <td class="bar loss"><i style="width:0.0745%"></i></td>
+          <td class="loss">-19.44</td>
+          <td>64</td><td>46.9%</td></tr><tr><td>2-3</td>
+          <td class="bar loss"><i style="width:0.6170%"></i></td>
+          <td class="loss">-160.87</td>
+          <td>96</td><td>16.7%</td></tr><tr><td>4-6</td>
+          <td class="bar loss"><i style="width:1.8773%"></i></td>
+          <td class="loss">-489.50</td>
+          <td>117</td><td>2.6%</td></tr><tr><td>7-12</td>
+          <td class="bar loss"><i style="width:5.1709%"></i></td>
+          <td class="loss">-1,348.27</td>
+          <td>242</td><td>0.4%</td></tr><tr><td>13-24</td>
+          <td class="bar loss"><i style="width:9.2830%"></i></td>
+          <td class="loss">-2,420.47</td>
+          <td>340</td><td>0.6%</td></tr><tr><td>25-48</td>
+          <td class="bar loss"><i style="width:13.3163%"></i></td>
+          <td class="loss">-3,472.11</td>
+          <td>463</td><td>0.6%</td></tr><tr><td>49-96</td>
+          <td class="bar loss"><i style="width:14.9527%"></i></td>
+          <td class="loss">-3,898.79</td>
+          <td>605</td><td>5.5%</td></tr><tr><td>97-192</td>
+          <td class="bar gain"><i style="width:3.9347%"></i></td>
+          <td class="gain">1,025.95</td>
+          <td>622</td><td>56.8%</td></tr><tr><td>193+</td>
+          <td class="bar gain"><i style="width:50.0000%"></i></td>
+          <td class="gain">13,037.08</td>
+          <td>466</td><td>95.7%</td></tr></tbody></table>
           </section>
         </div><div class="pair charts" hidden>
           <section class="card distribution">
@@ -386,6 +429,11 @@ summary::marker { color:var(--muted) }
         </div>
     <div class="heading"><h2>Largest gains and losses</h2><span class="note">Top 10 each · Trading time held · Times in UTC</span></div>
     <div class="periods"><details class="card period">
+          <summary>All years <span class="badge">Continuous · Includes holdouts</span>
+            <span class="note">3,015 trades · $2,253.58</span>
+          </summary>
+          <div class="pair"><div><h3>Largest gains</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Costs ($)</th><th data-sort="num">Held</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>2692</td><td class="gain">397.68</td><td>13.14%</td><td>2.97</td><td data-value="489" title="489 bars">40h 45m</td><td>2026-01-27 16:25</td><td>2026-01-29 11:10</td></tr><tr><td>2696</td><td class="gain">300.11</td><td>9.47%</td><td>0.80</td><td data-value="424" title="424 bars">35h 20m</td><td>2026-02-02 23:30</td><td>2026-02-04 11:50</td></tr><tr><td>2413</td><td class="gain">212.45</td><td>15.97%</td><td>2.51</td><td data-value="788" title="788 bars">65h 40m</td><td>2025-04-09 02:05</td><td>2025-04-13 22:45</td></tr><tr><td>2970</td><td class="gain">174.95</td><td>5.32%</td><td>1.84</td><td data-value="459" title="459 bars">38h 15m</td><td>2026-11-03 23:40</td><td>2026-11-05 14:55</td></tr><tr><td>2700</td><td class="gain">170.78</td><td>5.06%</td><td>0.80</td><td data-value="360" title="360 bars">30h</td><td>2026-02-06 03:50</td><td>2026-02-09 10:50</td></tr><tr><td>2687</td><td class="gain">164.42</td><td>6.12%</td><td>0.78</td><td data-value="433" title="433 bars">36h 5m</td><td>2026-01-20 02:35</td><td>2026-01-21 15:40</td></tr><tr><td>2874</td><td class="gain">163.87</td><td>4.79%</td><td>1.82</td><td data-value="340" title="340 bars">28h 20m</td><td>2026-08-05 01:20</td><td>2026-08-06 06:40</td></tr><tr><td>2728</td><td class="gain">157.46</td><td>4.52%</td><td>0.85</td><td data-value="297" title="297 bars">24h 45m</td><td>2026-02-27 12:55</td><td>2026-03-02 14:40</td></tr><tr><td>2674</td><td class="gain">143.96</td><td>5.34%</td><td>1.33</td><td data-value="623" title="623 bars">51h 55m</td><td>2026-01-08 15:20</td><td>2026-01-12 21:15</td></tr><tr><td>2428</td><td class="gain">141.08</td><td>8.31%</td><td>1.17</td><td data-value="550" title="550 bars">45h 50m</td><td>2025-05-04 23:45</td><td>2025-05-06 23:35</td></tr></tbody></table></div></div><div><h3>Largest losses</h3><div class="scroll"><table><thead><tr><th data-sort="num">ID</th><th data-sort="num">Net P&amp;L ($)</th><th data-sort="num">Return</th><th data-sort="num">Costs ($)</th><th data-sort="num">Held</th><th data-sort="text">Entry</th><th data-sort="text">Exit</th></tr></thead><tbody><tr><td>2693</td><td class="loss">-106.95</td><td>-3.12%</td><td>0.15</td><td data-value="38" title="38 bars">3h 10m</td><td>2026-01-29 12:00</td><td>2026-01-29 15:10</td></tr><tr><td>2694</td><td class="loss">-87.04</td><td>-2.62%</td><td>0.15</td><td data-value="28" title="28 bars">2h 20m</td><td>2026-01-29 23:30</td><td>2026-01-30 01:50</td></tr><tr><td>2698</td><td class="loss">-86.83</td><td>-2.51%</td><td>0.15</td><td data-value="35" title="35 bars">2h 55m</td><td>2026-02-04 23:30</td><td>2026-02-05 02:25</td></tr><tr><td>3005</td><td class="loss">-80.99</td><td>-2.41%</td><td>1.74</td><td data-value="50" title="50 bars">4h 10m</td><td>2026-12-09 20:55</td><td>2026-12-10 02:05</td></tr><tr><td>2684</td><td class="loss">-72.87</td><td>-2.65%</td><td>0.15</td><td data-value="5" title="5 bars">25m</td><td>2026-01-16 15:10</td><td>2026-01-16 15:35</td></tr><tr><td>2832</td><td class="loss">-64.63</td><td>-1.87%</td><td>0.15</td><td data-value="61" title="61 bars">5h 5m</td><td>2026-06-17 13:30</td><td>2026-06-17 18:35</td></tr><tr><td>2695</td><td class="loss">-60.79</td><td>-1.88%</td><td>0.15</td><td data-value="61" title="61 bars">5h 5m</td><td>2026-02-02 11:00</td><td>2026-02-02 16:05</td></tr><tr><td>2408</td><td class="loss">-57.77</td><td>-4.06%</td><td>0.15</td><td data-value="21" title="21 bars">1h 45m</td><td>2025-04-04 11:10</td><td>2025-04-04 12:55</td></tr><tr><td>2818</td><td class="loss">-55.46</td><td>-1.58%</td><td>0.15</td><td data-value="59" title="59 bars">4h 55m</td><td>2026-06-05 08:05</td><td>2026-06-05 13:00</td></tr><tr><td>2752</td><td class="loss">-52.44</td><td>-1.60%</td><td>0.15</td><td data-value="74" title="74 bars">6h 10m</td><td>2026-03-24 07:15</td><td>2026-03-24 13:25</td></tr></tbody></table></div></div></div>
+        </details><details class="card period">
           <summary>2020-2022
             <span class="note">1,180 trades · -$114.61</span>
           </summary>

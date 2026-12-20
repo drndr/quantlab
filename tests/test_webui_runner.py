@@ -12,6 +12,42 @@ import quantlab.webui.config as config
 import quantlab.webui.runner as runner
 from quantlab.configs.schema import validate_config_file
 from quantlab.pipeline import PreparedPeriod
+from quantlab.periods import tuning_periods
+
+
+def test_all_years_carries_equity_and_position_across_blocks(monkeypatch):
+    cfg = validate_config_file(config.CONFIG_PATH)
+    history, *blocks = config.performance_periods(cfg)
+    assert history == ("All years", min(p[1] for p in blocks), max(p[2] for p in blocks))
+    assert blocks == runner.build_periods(cfg)
+    assert [p[0] for p in tuning_periods(cfg)] == ["2020-2022", "2023-2025"]
+
+    import quantlab.pipeline as pipeline
+
+    # A midnight close belongs to the previous day's file. Warm-up may include it.
+    index = pd.date_range("2022-12-31 23:45", periods=7, freq="5min", tz="UTC")
+    prices = pd.Series(np.arange(100., 107.), index=index)
+    loads = []
+
+    def load(*args, **kwargs):
+        loads.append(args)
+        return {"prices": prices, "bars_15m": prices.iloc[::3].to_frame("close")}
+
+    monkeypatch.setattr(pipeline, "load_period_data", load)
+    day = index[0].date()
+    next_day = index[-1].date()
+    periods = [("All years", day, next_day), ("first", day, day), ("second", next_day, next_day)]
+    strategy = runner.baseline_strategy("buy_and_hold")
+    prepared = runner.prepare_periods(cfg, periods, strategy=strategy, warmup_days=0)
+    assert len(loads) == 1
+    assert prepared[1].prices.index[-1] == index[3]
+    assert prepared[2].prices.index[0] == index[4]
+    assert prepared[2].context["bars_15m"].index[0] == index[6]
+    frames = runner.run_baseline("buy_and_hold", cfg, prepared=prepared)
+    all_years = frames["All years"]
+    assert all_years.position.iloc[4] > 0 and frames["second"].position.iloc[0] == 0
+    assert all_years.equity.iloc[4] > frames["second"].equity.iloc[0] == 1000
+    assert all_years.equity.iloc[-1] == pytest.approx(1050)
 
 
 def test_optional_demo_overlap_warms_up_both_feeds(tmp_path, monkeypatch):

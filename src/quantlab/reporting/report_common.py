@@ -13,6 +13,15 @@ from pathlib import Path
 
 import pandas as pd
 
+ALL_YEARS = "All years"
+
+
+def period_badge(name: str, excluded: bool) -> str:
+    if not excluded:
+        return ""
+    label = "Continuous · Includes holdouts" if name == ALL_YEARS else "Holdout"
+    return f' <span class="badge">{label}</span>'
+
 
 def asset(name: str) -> str:
     """Inline local styles and scripts so reports also work from disk."""

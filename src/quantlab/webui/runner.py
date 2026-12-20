@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from .config import StrategyInfo, get_strategies
+from .config import StrategyInfo, get_strategies, performance_periods
 from ..baselines import baseline_strategy, run_baseline
 from ..configs.schema import validate_config_dict
 from ..engine.metrics import feed_metrics, shift_period
@@ -18,6 +18,7 @@ from ..periods import build_periods, holdout_names
 from ..pipeline import backtest_config, cost_lines, data_spec, prepare_periods, run_config_periods
 from .. import report_periods_equity_only, report_robustness
 from ..reporting.generate_trades_report import report_periods_trades_html
+from ..reporting.report_common import ALL_YEARS
 
 
 def position_shifts(cfg: dict, baseline: str | None = None) -> dict:
@@ -108,7 +109,7 @@ def run_backtest(
             feeds = feed_comparison(cfg, baseline)
             cfg = {**cfg, "periods": {**(cfg.get("periods") or {}), "mode": "yearly"}}
 
-        periods = build_periods(cfg)
+        periods = performance_periods(cfg) if variant is None else build_periods(cfg)
 
         # The config's costs (commission, spread, overnight swap) for every entry that
         # trades; buy & hold runs without costs (see baselines.buy_and_hold_config).
@@ -148,7 +149,7 @@ def run_backtest(
                     out_path=trades_path,
                     title=info.name,
                     symbol=cfg["symbol"],
-                    score_exclude=holdout_names(cfg),
+                    score_exclude=[*holdout_names(cfg), ALL_YEARS],
                     costs=costs,
                 )
                 trades_line = f"\nGenerated: {trades_path}"
@@ -184,7 +185,7 @@ def _generate_report(
         out_path=report_path,
         title=info.name,
         initial_capital={name: 1000.0 for name in results},
-        score_exclude=holdout_names(cfg),
+        score_exclude=holdout_names(cfg) + ([ALL_YEARS] if variant is None else []),
         symbol=cfg["symbol"],
         **({"save_preview": True, "costs": costs} if variant is None else {"shifts": shifts, "feeds": feeds}),
     )

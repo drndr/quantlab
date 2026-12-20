@@ -167,17 +167,28 @@ def prepare_periods(
     out: list[PreparedPeriod] = []
     for name, start, end in spec.periods:
         load_start = start - dt.timedelta(days=warmup_days)
-        data = load_period_data(
-            symbol,
-            load_start,
-            end,
-            need_htf=spec.need_htf,
-            need_corr=spec.need_corr,
-            corr_symbol=spec.corr_symbol,
-            corr2_symbol=spec.corr2_symbol,
-            root_5m=spec.root_5m,
-            root_15m=spec.root_15m,
-        )
+        if out and out[0].start <= start and end <= out[0].end:
+            # Explorer loads the full history first. Reuse only raw bars, including
+            # each block's own warm-up. Midnight closes belong to the previous file.
+            lo = pd.Timestamp(load_start, tz="UTC")
+            hi = pd.Timestamp(end, tz="UTC") + pd.Timedelta(days=1)
+            source = {"prices": out[0].prices, **out[0].context}
+            data = {
+                key: bars.iloc[bars.index.searchsorted(lo, "right"):bars.index.searchsorted(hi, "right")]
+                for key, bars in source.items() if bars is not None
+            }
+        else:
+            data = load_period_data(
+                symbol,
+                load_start,
+                end,
+                need_htf=spec.need_htf,
+                need_corr=spec.need_corr,
+                corr_symbol=spec.corr_symbol,
+                corr2_symbol=spec.corr2_symbol,
+                root_5m=spec.root_5m,
+                root_15m=spec.root_15m,
+            )
         if data["prices"].empty or data["prices"].index[-1] <= pd.Timestamp(start, tz="UTC"):
             raise ValueError(f"{name}: no {symbol} bars in evaluation period {start}..{end}")
         # Guard: the data may not reach back far enough (e.g. the dataset starts on the

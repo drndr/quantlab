@@ -8,8 +8,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..engine.metrics import PeriodMetrics, drawdown_episodes, drawdown_series, period_metrics
-from .report_common import asset, fmt_ts, number, report_page, tone
+from ..engine.metrics import (
+    PeriodMetrics, drawdown_episodes, drawdown_series, longest_underwater_days, max_drawdown_dollars, period_metrics,
+)
+from .report_common import ALL_YEARS, asset, fmt_ts, number, period_badge, report_page, tone
 
 
 def report_hash(path: Path) -> str:
@@ -18,18 +20,19 @@ def report_hash(path: Path) -> str:
 
 
 def equity_curve(equity: pd.Series) -> list:
-    """UTC seconds, equity and drawdown %. Measure risk before sampling for display."""
+    """UTC seconds, equity, drawdown % and drawdown dollars, measured before sampling."""
     values = equity.to_numpy(dtype=float)
     if not len(values) or not np.isfinite(values).all() or values[0] <= 0:
         return []
     dd = drawdown_series(equity).to_numpy() * 100
     # Keep both ends and the extremes of each bucket, including intraday troughs.
-    keep = {0, len(values) - 1}
+    dollars = values - np.maximum.accumulate(values)
+    keep = {0, len(values) - 1, dollars.argmin()}
     step = (len(values) + 319) // 320
     for i in range(0, len(values), step):
         part = values[i:i + step]
         keep.update((i + part.argmax(), i + part.argmin(), i + dd[i:i + step].argmin()))
-    return [[int(equity.index[i].timestamp()), round(float(values[i]), 2), round(float(dd[i]), 3)]
+    return [[int(equity.index[i].timestamp()), round(float(values[i]), 2), round(float(dd[i]), 3), round(float(dollars[i]), 2)]
             for i in sorted(keep)]
 
 
@@ -96,17 +99,19 @@ def _render_equity(
     benchmarks: dict[str, list], exclude: set[str], costs: list[tuple[str, str, str]] | None,
 ) -> str:
     legend = '<span class="note"><span class="legend">Holdouts</span> excluded from tuning</span>' if exclude else ""
-    columns = ("Period", "PnL", "Buy & hold", "vs B&H", "Max DD", "Sharpe", "Sharpe CI", "Exposure%")
+    columns = ("Period", "PnL", "Buy & hold", "vs B&H", "Max DD", "Max DD ($)", "Sharpe", "Sharpe CI", "Exposure%")
     headers = "".join(
         f'<th data-sort="{"text" if key == "Period" else "num"}">{escape(key)}</th>' for key in columns
     )
-    # The homepage reads these two trade statistics from the saved table.
-    headers += "<th hidden>Win Rate</th><th hidden># Trades</th>"
+    # Additional metrics for the Explorer overview.
+    headers += "<th hidden>Win Rate</th><th hidden># Trades</th><th hidden>Final equity</th><th hidden>Costs</th><th hidden>Underwater</th>"
     table, cards, drawdowns = [], [], []
     for i, row in enumerate(rows):
         name = escape(row.period)
         holdout = row.period in exclude
-        badge = ' <span class="badge">Holdout</span>' if holdout else ""
+        badge = period_badge(row.period, holdout)
+        dollar_dd = max_drawdown_dollars(row.equity)
+        final = number(row.equity.iloc[-1]) if not row.equity.empty else "—"
         ci = f"{number(row.sharpe_ci_lo)} / {number(row.sharpe_ci_hi)}"
         table.append(f"""<tr{' class="holdout"' if holdout else ''}>
           <td>{name}</td>
@@ -114,8 +119,11 @@ def _render_equity(
           <td>{number(row.benchmark, "%")}</td>
           <td class="{tone(row.vs_bh)}">{number(row.vs_bh, " pp", signed=True)}</td>
           <td class="{tone(row.max_drawdown)}">{number(row.max_drawdown, "%")}</td>
+          <td class="{tone(dollar_dd)}">{number(dollar_dd)}</td>
           <td>{number(row.sharpe)}</td><td>{ci}</td><td>{number(row.exposure, "%")}</td>
           <td hidden>{number(row.win_rate, "%")}</td><td hidden>{row.n_trades}</td>
+          <td hidden>{final}</td><td hidden>{number(row.total_costs)}</td>
+          <td hidden>{number(longest_underwater_days(row.equity), " d")}</td>
         </tr>""")
         points = curves[row.period]
         end = f'<span class="note">Final equity <b>${points[-1][1]:,.2f}</b></span>' if points else ""
@@ -131,7 +139,8 @@ def _render_equity(
                 band = f' style="--peak:{left:.5%};--decline:{width:.5%}"'
         data = json.dumps(points, allow_nan=False, separators=(",", ":"))
         benchmark = json.dumps(benchmarks.get(row.period), allow_nan=False, separators=(",", ":"))
-        cards.append(f"""<article class="card chart">
+        wide = " continuous" if row.period == ALL_YEARS else ""
+        cards.append(f"""<article class="card chart{wide}">
           <div class="heading"><h3>{name}{badge}</h3>{end}</div>
           <div class="canvas" id="period-{i}" data-points="{data}" data-benchmark="{benchmark}"{band}></div>
         </article>""")
@@ -150,7 +159,7 @@ def _render_equity(
       </div>
     </section>
     <div class="heading"><h2>Equity curves</h2>
-      <div class="keys note"><span>Worst drawdown · peak to trough</span>{toggle}</div>
+      <div class="keys note"><span>Worst percentage drawdown · peak to trough</span>{toggle}</div>
     </div>
     <div class="charts">{''.join(cards)}</div>
     <div class="heading note"><span>Hover, tap or use arrow keys to inspect sampled bars</span><span>{last}</span></div>

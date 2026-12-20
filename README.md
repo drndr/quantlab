@@ -153,6 +153,13 @@ Check its spreads against a live Raw Spread account before using them to estimat
 shows its own sample times. **Run backtest** refreshes only the first strategy and
 includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
 
+- **All years** runs one $1,000 account from the earliest configured start through the last available
+  close. Indicators warm up once. Positions, equity and drawdown peaks carry across year boundaries.
+  This view includes both holdouts and stays out of scoring and the **All tuning** trade pool.
+  The separate period and yearly runs still start independently.
+- **Max drawdown** shows the worst percentage decline and largest dollar loss from a prior equity peak.
+  Each is measured independently at every bar close, so their dates can differ. **Longest underwater**
+  counts calendar days from a peak to recovery or the final close for an unfinished decline.
 - **Equity** compares each period with buy & hold, highlights the worst decline on the curve
   and lists the three deepest drawdowns from the full equity series.
 - **Trades** shows each period’s trade statistics, return distribution and net P&L by holding duration.

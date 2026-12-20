@@ -6,20 +6,29 @@ const reports = new Map(Array.from(strategy.options, o => [o.value, JSON.parse(o
 let info, other, period, metric = "equity";
 
 const numeric = value => parseFloat(value?.replaceAll(",", ""));
+function displayMetric(row, key) {
+  const value = row?.[key], n = numeric(value);
+  if (!Number.isFinite(n)) return "—";
+  if (["Max DD ($)", "Final equity", "Costs"].includes(key))
+    return n.toLocaleString("en-US", {style:"currency", currency:"USD"});
+  return value;
+}
 const matching = (rows, row) => row && rows?.find(r => r.Period === row.Period &&
   r.startYear === row.startYear && r.endYear === row.endYear && r.holdout === row.holdout);
 
 function compareMetrics(a, b) {
   const body = byId("comparison").tBodies[0];
   body.replaceChildren();
-  for (const [label, key] of [["Net return","PnL"], ["Max drawdown","Max DD"], ["Sharpe","Sharpe"],
+  for (const [label, key] of [["Net return","PnL"], ["Final equity","Final equity"],
+                               ["Max drawdown","Max DD"], ["Max DD ($)","Max DD ($)"],
+                               ["Underwater","Underwater"], ["Costs","Costs"], ["Sharpe","Sharpe"],
                                ["Win rate","Win Rate"], ["Exposure","Exposure%"], ["Trades","# Trades"]]) {
     const row = body.insertRow();
     row.insertCell().textContent = label;
     for (const [current, rival] of [[a,b], [b,a]]) {
       const cell = row.insertCell();
-      cell.textContent = current?.[key] || "—";
-      if (["PnL", "Max DD", "Sharpe"].includes(key) && numeric(current?.[key]) > numeric(rival?.[key]))
+      cell.textContent = displayMetric(current, key);
+      if (["PnL", "Max DD", "Max DD ($)", "Sharpe"].includes(key) && numeric(current?.[key]) > numeric(rival?.[key]))
         cell.className = "better";
     }
   }
@@ -32,15 +41,16 @@ function showPeriod(row) {
   byId("metrics").hidden = !row || !!other;
   byId("comparison").hidden = !row || !other;
   byId("no-performance").hidden = !!row;
+  byId("continuous-note").hidden = !row?.continuous;
   showChart();
   if (!row) return;
   if (other) return compareMetrics(row, matching(other.performance, row));
 
-  for (const [id, key] of Object.entries({pnl:"PnL", dd:"Max DD", sharpe:"Sharpe", wins:"Win Rate", trades:"# Trades"})) {
-    const value = row[key];
-    const valid = Number.isFinite(parseFloat(value));
-    byId(id).textContent = valid ? (id === "pnl" && parseFloat(value) > 0 ? "+" : "") + value : "—";
-    byId(id).classList.toggle("loss", valid && parseFloat(value) < 0);
+  for (const [id, key] of Object.entries({pnl:"PnL", dd:"Max DD", "dd-usd":"Max DD ($)", final:"Final equity",
+      costs:"Costs", underwater:"Underwater", sharpe:"Sharpe", wins:"Win Rate", trades:"# Trades"})) {
+    const n = numeric(row[key]);
+    byId(id).textContent = (id === "pnl" && n > 0 ? "+" : "") + displayMetric(row, key);
+    byId(id).classList.toggle("loss", n < 0);
   }
   const diff = row["vs B&H"];
   byId("benchmark").textContent = Number.isFinite(parseFloat(diff))
@@ -52,11 +62,12 @@ function showChart() {
   chart.replaceChildren();
   for (const button of byId("measure").children)
     button.setAttribute("aria-pressed", button.value === metric);
-  const yearly = metric !== "equity";
+  const drawdown = metric === "drawdown";
+  const yearly = !drawdown && metric !== "equity";
   const holdout = !yearly && period?.holdout;
   const start = yearly ? info.years?.[0]?.startYear : period?.startYear;
   const end = yearly ? info.years?.at(-1)?.endYear : period?.endYear;
-  byId("chart-title").textContent = yearly ? "Yearly breakdown" : other ? "Equity curves" : "Equity curve";
+  byId("chart-title").textContent = yearly ? "Yearly breakdown" : drawdown ? "Drawdown" : other ? "Equity curves" : "Equity curve";
   const range = !start ? "" : start === end ? start : start + "–" + end;
   byId("chart-range").textContent = holdout ? range + " · Holdout" : range;
   byId("chart-range").classList.toggle("holdout", !!holdout);
@@ -69,7 +80,7 @@ function showChart() {
       chart.innerHTML = '<p class="empty">Both strategies need saved curves covering the same dates.</p>';
       return;
     }
-    showCurve(chart, first, byId("chart-range").textContent, holdout, second);
+    showCurve(chart, first, byId("chart-range").textContent, holdout, second, drawdown);
   }
 }
 
@@ -164,7 +175,9 @@ function update() {
     const button = document.createElement("button");
     button.value = row.Period;
     button.textContent = row.Period.replace("-", "–");
-    if (row.holdout) {
+    if (row.continuous) {
+      button.title = "One account from " + row.startYear + " through " + row.endYear + " · Includes holdouts";
+    } else if (row.holdout) {
       button.className = "holdout";
       button.title = button.textContent + " · Holdout";
       button.setAttribute("aria-label", button.title);
@@ -172,7 +185,8 @@ function update() {
     button.onclick = () => showPeriod(row);
     byId("periods").append(button);
   }
-  showPeriod(rows.find(row => row.Period === period?.Period) || rows.findLast(row => !row.holdout) || rows.at(-1));
+  showPeriod(rows.find(row => row.Period === period?.Period) ||
+    rows.findLast(row => !row.holdout && !row.continuous) || rows.at(-1));
 }
 
 byId("compare").onclick = () => {

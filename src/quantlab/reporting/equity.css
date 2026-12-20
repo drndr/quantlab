@@ -1,3 +1,4 @@
+.continuous { grid-column:1/-1 }
 .keys,.keys span,.benchmark { display:flex; flex-wrap:wrap; align-items:center; gap:7px }
 .keys { gap:8px 18px }
 .keys span::before,.canvas[style] .curve::before {
@@ -16,7 +17,7 @@
 .holdout .tip:has(div + div) div:first-child { color:var(--holdout) }
 #episodes tbody + tbody tr:first-child td { border-top-color:#52555e }
 @media (min-width:761px) {
-  #perf-table tr > :nth-last-child(3) { padding-right:22px }
+  #perf-table tr > :not([hidden]):has(+ [hidden]) { padding-right:22px }
 }
 @media (max-width:760px) {
   #perf-table tr > *,#episodes tr > * { font-size:12px; padding:9px 4px }

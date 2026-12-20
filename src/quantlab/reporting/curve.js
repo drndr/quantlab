@@ -8,7 +8,7 @@ function gridLine(plot, bottom, text, zero = false) {
   plot.append(line);
 }
 
-function showCurve(chart, points, label, holdout, second) {
+function showCurve(chart, points, label, holdout, second, drawdown = false) {
   if (!points?.length) {
     chart.innerHTML = '<p class="empty">No saved curve for this period. A performance run will create one.</p>';
     return;
@@ -17,7 +17,8 @@ function showCurve(chart, points, label, holdout, second) {
   plot.className = holdout ? "plot curve holdout" : "plot curve";
   chart.append(plot);
   const series = second ? [points, second] : [points];
-  const values = series.flatMap(line => line.map(p => p[1]));
+  const valueOf = p => p[drawdown ? 2 : 1];
+  const values = series.flatMap(line => line.map(valueOf));
   const min = Math.min(...values), max = Math.max(...values);
   const step = tickStep(max - min || 1);
   const low = Math.floor(min / step) * step - (max === min ? step : 0);
@@ -25,7 +26,7 @@ function showCurve(chart, points, label, holdout, second) {
   const y = value => 100 * (high - value) / (high - low);
   for (let i = Math.round(low / step); i <= Math.round(high / step); i++) {
     const n = +(i * step).toFixed(3);
-    gridLine(plot, 100 - y(n), "$" + n.toLocaleString("en-US"), n === 0);
+    gridLine(plot, 100 - y(n), drawdown ? n + "%" : "$" + n.toLocaleString("en-US"), n === 0);
   }
   const start = points[0][0], span = points.at(-1)[0] - start || 1;
   const x = t => 100 * (t - start) / span;
@@ -40,13 +41,13 @@ function showCurve(chart, points, label, holdout, second) {
     plot.append(label);
   }
   const wash = "wash-" + chart.id;
-  const paths = series.map(line => line.map(([t,v]) => x(t).toFixed(3) + "," + y(v).toFixed(3)).join(" "));
+  const paths = series.map(line => line.map(p => x(p[0]).toFixed(3) + "," + y(valueOf(p)).toFixed(3)).join(" "));
   plot.insertAdjacentHTML("beforeend", `
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id="${wash}" x1="0" x2="0" y1="0" y2="1">
         <stop stop-color="currentColor" stop-opacity=".29"/><stop offset="1" stop-color="currentColor" stop-opacity=".025"/>
       </linearGradient></defs>
-      ${second ? "" : `<polygon fill="url(#${wash})" stroke="none" points="0,100 ${paths[0]} 100,100"/>`}
+      ${second || drawdown ? "" : `<polygon fill="url(#${wash})" stroke="none" points="0,100 ${paths[0]} 100,100"/>`}
       ${paths.map(path => `<polyline vector-effect="non-scaling-stroke" points="${path}"/>`).join("")}
     </svg>
     ${'<div class="guide" hidden><i></i></div>'.repeat(series.length)}<div class="tip" hidden></div>`);
@@ -63,29 +64,31 @@ function showCurve(chart, points, label, holdout, second) {
   let index = timeline.length - 1;
   function inspect(i) {
     index = i;
-    const [t, value] = timeline[i];
+    const t = timeline[i][0];
     tip.hidden = false;
     tip.replaceChildren();
     series.forEach((line, j) => {
-      const [time, equity, dd] = line[second ? nearest(line, t) : i];
+      const point = line[second ? nearest(line, t) : i];
+      const [time, equity, dd, dollars] = point;
       const date = new Date(time * 1000).toISOString().slice(0, 16).replace("T", " ");
       const sample = document.createElement("div");
       sample.textContent = date + " UTC\n$" + equity.toLocaleString("en-US", {minimumFractionDigits:2}) +
-        "  ·  DD " + dd.toFixed(2) + "%";
+        "\nDD " + dd.toFixed(2) + "%" +
+        (dollars == null ? "" : " (" + dollars.toLocaleString("en-US", {style:"currency", currency:"USD"}) + ")");
       tip.append(sample);
       guides[j].hidden = false;
       guides[j].style.left = x(time) + "%";
-      guides[j].firstElementChild.style.top = y(equity) + "%";
+      guides[j].firstElementChild.style.top = y(valueOf(point)) + "%";
     });
     const left = plot.clientWidth * x(t) / 100 - tip.offsetWidth / 2;
     tip.style.left = Math.min(plot.clientWidth - tip.offsetWidth, Math.max(0, left)) + "px";
-    tip.style.top = y(value) < 40 ? plot.clientHeight - tip.offsetHeight + "px" : "4%";
+    tip.style.top = y(valueOf(timeline[i])) < 40 ? plot.clientHeight - tip.offsetHeight + "px" : "4%";
     plot.setAttribute("aria-valuenow", i);
     plot.setAttribute("aria-valuetext", tip.innerText);
   }
   plot.tabIndex = 0;
   plot.setAttribute("role", "slider");
-  plot.setAttribute("aria-label", "Equity curve " + label);
+  plot.setAttribute("aria-label", (drawdown ? "Drawdown curve " : "Equity curve ") + label);
   plot.setAttribute("aria-valuemin", 0);
   plot.setAttribute("aria-valuemax", index);
   plot.setAttribute("aria-valuenow", index);
