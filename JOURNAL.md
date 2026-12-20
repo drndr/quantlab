@@ -82,6 +82,12 @@ The other stamp, `trend_based_gates_v3`, is the search finalist C1, kept for the
 - **New information:** retuning the existing gates on 2020–25 has stopped transferring: the search finalist beat
   v1 on the tuning periods and lost to it on mirrored gold and both holdouts (19 December). The `corr` gate needs
   XAGUSD and EURUSD data, which isn't downloaded; it is the one existing gate the search could not try.
+  Kaufman's Efficiency Ratio on 15m bars doesn't rank v1's trades either. With ATR it forecasts how far a trade
+  swings; there is no evidence that it forecasts whether a trade earns (20 December).
+- **Sizing:** ATR(20) and ER(40) at entry forecast a trade's size and adverse excursion, but cutting to 1 oz when
+  they are elevated didn't beat random cuts of the same number at the bar set beforehand. Sharpe sat at the 54th–91st
+  percentile; risk-normalized sizing is closed for now (20 December). v1's own `ema_strength_sizing` shows no benefit
+  over constant 2 oz either. Should it stay? Replacing it would change the strategy.
 
 ## How the total got here
 
@@ -97,6 +103,100 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-20 · Does downsizing v1's riskiest trades beat downsizing at random?
+*Author: Opus 5.5*
+
+Frozen v1 on the tuning periods, with only the size changed and held from entry to exit. The variants are v1's EMA
+sizing; constant 2 oz; 2 oz cut to 1 oz when ATR(20) in $/oz at entry is in the top third of the previous 100
+entries; and the same with the mean of ATR's and ER(40)'s percentiles. Each informed rule gets a random control:
+10,000 trials (seed 42) cutting as many trades in each year. Fixed beforehand: adopt a rule only if its Sharpe beats
+the random 95th percentile in both periods, it matches v1's Sharpe with no deeper drawdown, and it beats the random
+median yearly Sharpe in at least 4 of 6 years.
+
+| 2020–22 / 2023–25 | Net | Max drawdown | Sharpe | Sharpe beats random trials |
+|---|---|---|---|---|
+| v1 (34 / 21 at 1 oz) | $386 / $3,548 | −17.1% / −15.0% | 0.60 / 2.13 | 43% / 86% |
+| Constant 2 oz | $404 / $3,538 | −15.6% / −14.7% | 0.61 / 2.10 | |
+| ATR (149 / 209 cut) | $341 / $2,648 | −13.7% / −13.4% | 0.60 / 2.09 | 54% / 85% |
+| ATR + ER (160 / 191 cut) | $468 / $2,777 | −12.7% / −12.0% | 0.77 / 2.09 | 91% / 81% |
+
+- Neither rule clears the 95th percentile, and neither is contradicted: both are above the random median in both
+  periods. Their net returns sit at the 49th–89th percentiles, above the 5th, so there is no evidence that cutting
+  the risky trades cost more return than random cuts. That doesn't show the cost is the same: the test flags only
+  an exceptionally poor return.
+- Their drawdowns are shallower than 72–96% of random trials. ATR + ER also held less exposure than 99% of its
+  trials, since it cut longer trades. The trials keep the real trade path but scatter the cuts, so a rule that cuts
+  in clusters may look more unusual than it is.
+- Dollar ATR per oz rose 2.4× from 2023 to 2025, mostly gold's price, so the ATR rule cut half of 2024–25's trades
+  while equity had grown 4.5×. Margin never binds: at most 19.3% of equity in use (a level of 519%), measured as
+  the engine's `warn_on_low_margin` does. Downsizing lowered the peak by at most 0.3 points.
+- v1's EMA sizing shows no benefit over constant 2 oz: drawdowns of −17.1% against −15.6% and −15.0% against −14.7%,
+  with a similar Sharpe. Its drawdown is deeper than 75–78% of random cuts of the same 34 and 21 trades. That is
+  too few cuts to say it hurts.
+- Decision: no risk-based sizing. v1's sizing stays and risk-normalized sizing is closed for now; other ATR forms,
+  thresholds or windows on these years would be tuning. Whether `ema_strength_sizing` should stay is an open
+  question.
+- [Report](reports/research/risk_sizing.md) · CSVs `reports/research/raw/risk_sizing_*.csv` (trades, variants,
+  random, years). Code `0f85fb9`; the script is temporary and given in the report.
+- Rerun: `python risk_sizing.py` (from the report)
+
+## 2026-12-20 · Should ER or volatility size v1's trades?
+*Author: Opus 5.5*
+
+A diagnostic on v1's 938 tuning-period trades: do ER(40) and ATR(20) ÷ price at the entry decision, both on
+completed 15m bars, forecast a trade's net return r, its size |r|, and its worst (MAE) and best (MFE) excursion, all
+as returns on the gold notional? Rules fixed before the run: a relation passes if it is above 0 in both periods,
+pooled one-sided p below 0.05, and above 0 in at least 4 of 6 years.
+
+| Rank correlation, 2020–22 / 2023–25 | ER | ER given ATR | ATR | ATR given ER |
+|---|---|---|---|---|
+| \|r\| | 0.23 / 0.18 | 0.22 / 0.17 | 0.17 / 0.19 | 0.16 / 0.18 |
+| MAE | 0.20 / 0.18 | 0.19 / 0.18 | 0.23 / 0.22 | 0.22 / 0.22 |
+| MFE | 0.20 / 0.10 | 0.20 / 0.10 | 0.06 / 0.14 | 0.05 / 0.13 |
+| r, mean slope (bp per SD) | | −0.35 / +2.29 (p 0.32) | | −2.66 / +1.21 (p 0.63) |
+
+- ER and ATR are almost unrelated at entry (0.06, 0.04). Both forecast how far a trade swings, each beyond the
+  other, with pooled p < 0.001 and 5–6 years of 6. Neither shows evidence of forecasting the mean return, which is
+  not proof that it doesn't: the slopes' standard error is about 3 bp per SD.
+- The effects are small: together they explain under a tenth of the rank variation in |r| and MAE. High-ER
+  entries also last longer (0.35 and 0.22 with holding time). Split into fifths, the means of high-ER trades
+  scatter by more than their differences, so a mean effect is neither shown nor ruled out. The p values permute
+  individual trades and ignore possible dependence between trades close in time.
+- Decision: no conviction sizing by ER. By the rule, risk-normalized sizing with ATR and ER becomes a candidate
+  experiment, but a weak one. v1 already holds 2 oz in 93–96% of trades, so within 1–2 oz it could only drop to
+  1 oz when forecast risk is high. In 2023–25 the high-ATR third made the most dollars ($1,422) and the high-ER
+  third about as much as the middle ($1,254 against $1,257).
+- [Report](reports/research/er_sizing.md) · CSVs `reports/research/raw/er_sizing_*.csv` (trades, stats, terciles).
+  Code `0f85fb9`; the script is temporary and given in the report.
+- Rerun: `python er_sizing.py` (from the report)
+
+## 2026-12-20 · Does Kaufman's Efficiency Ratio add anything to v1's filters?
+*Author: Opus 5.5*
+
+A check before any gate code. ER(n) is the net move of n 15m closes divided by the sum of their absolute moves;
+the primary n = 40 spans the same 10 hours as `nochop`. Rules fixed before the run: ER copies a gate if its rank
+correlation with that gate's measure is at least 0.7 in both periods. An added ER gate needs ER at v1's entry
+decisions to rank with the trade's net return, above 0 in both periods and pooled p below 0.05.
+
+| ER(40) | 2020–22 | 2023–25 |
+|---|---|---|
+| Rank correlation with `ema_sep`'s margin, crossover-long bars | 0.11 | 0.14 |
+| Rank correlation with `nochop`'s count, crossover-long bars | 0.61 | 0.62 |
+| Rank correlation with the trade's net return, v1's trades | −0.06 (p 0.91) | −0.05 (p 0.86) |
+| Mean net return by ER third at entry, low / mid / high (bp) | −1.8 / 3.0 / 7.2 | 10.3 / 14.2 / 13.6 |
+
+- ER is closest to `nochop` but copies neither gate, so there is no case for a replacement.
+- At entry ER ranks slightly against the trade in both periods and in all six years; pooled −0.06 (p 0.95). The
+  ideas note's ER(10) gives −0.10 and +0.04.
+- Ranks aren't expected profit. On means, higher-ER trades did better in both periods, through larger wins that
+  come with larger losses, at about the same median.
+- Removing the lowest-ER third after the fact would have saved $108 in 2020–22 and cost $1,037 in 2023–25. That
+  doesn't simulate a gate, which would also change entries, exits and re-entries.
+- Decision: no ER gate. ADX was not tested. Whether ER or volatility should size trades is the next entry's question.
+- [Report](reports/research/er_check.md) · CSVs `reports/research/raw/er_check_*.csv` (correlations, prediction,
+  trades). Code `9d1e187`; the script is temporary and given in the report.
+- Rerun: `python er_check.py` (from the report)
 
 ## 2026-12-20 · Where does v1 earn, what do its fills cost, and what do weekends add?
 *Author: Opus 5.5*
