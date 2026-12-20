@@ -86,6 +86,8 @@ the search finalist C1, not adopted. Studies before 20 December were run on v1.
   periods swap, and the gates' contribution turns negative in 2023–25 (18 December). Mixed: no edge shown to transfer.
   v1 earns in the months when gold trends over days, but those months can't be picked from the recent past
   (19 December).
+- **EMA separation band:** Does it protect against another drawdown like 2023? Removing it barely changed
+  full-period Sharpe but deepened the 2023–25 drawdown by 2.15 percentage points. Keep it pending fresh data.
 - **New information:** retuning the existing gates on 2020–25 has stopped transferring: the search finalist beat
   v1 on the tuning periods and lost to it on mirrored gold and both holdouts (19 December). The `corr` gate needs
   XAGUSD and EURUSD data, which isn't downloaded; it is the one existing gate the search could not try.
@@ -110,7 +112,23 @@ The strategy's rules and parameters are February's, apart from the sizing; these
 | 2026-12-14 | Timing: shock exits were a bar late, time-filter windows two bars late | 392.71% | `768c834` |
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 | 2026-12-20 | Sizing: every trade at 2 oz instead of `ema_strength_sizing` (v4 becomes `current.yaml`) | 394.24% | `f89ae28` |
-| 2026-12-20 | Sharpe: daily returns on New York 17:00 trading days instead of UTC calendar days (Sharpe 0.61/2.10 → 0.65/2.28) | 394.24% | |
+| 2026-12-20 | Sharpe: daily returns on New York 17:00 trading days instead of UTC calendar days (Sharpe 0.61/2.10 → 0.65/2.28) | 394.24% | `cbf7541` |
+
+---
+
+## 2026-12-20 · Six gate changes tested on v4
+*Author: Opus 4.6 + Astra 6.3*
+
+**Keep v4.** Can we improve it or drop a rule? The daily trend, volatility and session filters lowered
+Sharpe in both tuning periods. Relaxing the EMA band only during holds changed six bars. Removing the
+shock exit gained $88 in 2020–22 and lost $97 in 2023–25, replicating the earlier simplification study.
+
+Removing the band entirely changed NY Sharpe by +0.039 / −0.020. The corrected paired bootstrap cleared
+the −0.15 margin in both periods. Without 2025 the evidence weakened, and 2023–25 drawdown deepened
+from 14.68% to 16.83%. The [audit](research_notes/coordinated_investigation/audit_report.md) covers
+the original errors, controls and validation under both Sharpe definitions.
+
+Engine `cbf7541` · Rerun `python -I research_notes/coordinated_investigation/run_experiments.py`
 
 ---
 
