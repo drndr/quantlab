@@ -86,6 +86,16 @@ class Trend(_ForbidExtra):
     fast: int = 30
     slow: int = 75
     ma_kind: Literal["sma", "ema"] = "sma"  # base crossover smoother
+    # Scales the position after the gates: 1 = 0.01 lot (1 oz), the smallest the broker allows, and lots go in
+    # steps of 0.01, so a whole number. The engine caps size at 2 (BacktestConfig.max_size).
+    size: float = Field(default=1.0, ge=1, le=2)
+
+    @field_validator("size")
+    @classmethod
+    def _whole_size(cls, v: float) -> float:
+        if not float(v).is_integer():
+            raise ValueError("trend.size must be a whole number: 1 or 2 (0.01 lot each)")
+        return v
 
     @model_validator(mode="after")
     def _check_fast_slow(self) -> "Trend":

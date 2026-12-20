@@ -11,9 +11,11 @@ import numpy as np
 import pandas as pd
 import pytest
 import yaml
+from pydantic import ValidationError
 
 import quantlab.rnd as rnd
 from quantlab.baselines import BASELINES, baseline_strategy, run_baseline
+from quantlab.configs.schema import Trend
 from quantlab.engine.trades import extract_trade_log
 from quantlab.pipeline import PreparedPeriod, backtest_config, data_spec
 from quantlab.strategies import BuyAndHoldStrategy, MeanReversionStrategy, TrendStrategy, TrendStrategyWithGates
@@ -100,6 +102,31 @@ def test_trend_strategies_keep_distinct_defaults_and_share_validation() -> None:
     for strategy in (TrendStrategy, TrendStrategyWithGates):
         with pytest.raises(ValueError, match="0 < fast < slow"):
             strategy(10, 10)
+
+
+def test_trend_size_scales_the_position_after_the_gates() -> None:
+    prices = _waves()
+    pipeline = [{"gate": "shock_exit", "params": {"shock_exit_abs_ret": 0.0015}}]
+    trend = {"fast": 30, "slow": 110, "ma_kind": "ema"}
+    one = TrendStrategyWithGates.from_config({"trend": trend, "pipeline": pipeline}).generate_positions(prices)
+    two = TrendStrategyWithGates.from_config({"trend": {**trend, "size": 2.0}, "pipeline": pipeline})
+    assert (one == 0).any() and set(one) == {0.0, 1.0}
+    pd.testing.assert_series_equal(two.generate_positions(prices), one * 2)
+    assert two.name == "Trend(EMA 30/110, size 2) + [ShockExit(abs=0.0015)]"
+
+    plain = TrendStrategy(30, 110, ma_kind="ema")
+    pd.testing.assert_series_equal(TrendStrategy(30, 110, ma_kind="ema", size=2).generate_positions(prices),
+                                   plain.generate_positions(prices) * 2)
+    assert plain.name == "Trend(EMA 30/110)"
+    for size in (0, 0.5, 1.5):  # 1 = 0.01 lot, the smallest position and the lot step
+        with pytest.raises(ValueError, match="size must be a whole number of at least 1"):
+            TrendStrategy(size=size)
+    for size in (0, 0.5, 1.5, 2.5):  # the engine caps size at 2
+        with pytest.raises(ValidationError) as err:
+            Trend.model_validate({**trend, "size": size})
+        assert [e["loc"] for e in err.value.errors()] == [("size",)]
+    for size in (1, 2, 2.0):
+        assert Trend.model_validate({**trend, "size": size}).size == size
 
 
 def test_baselines_are_the_documented_strategies() -> None:

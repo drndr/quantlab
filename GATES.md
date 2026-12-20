@@ -39,8 +39,11 @@ Results of switching gates on and off are in [JOURNAL.md](JOURNAL.md).
 
 Trend following, the only one the gates can run on so far.
 
-`trend: {fast, slow, ma_kind}` on 5-minute closes: position 1 while MA(fast) > MA(slow), else 0.
+`trend: {fast, slow, ma_kind, size}` on 5-minute closes: position 1 while MA(fast) > MA(slow), else 0.
 `ma_kind` is `ema` or `sma`. Canonical: EMA 30/110.
+`size` (default 1) multiplies the position after the last gate, so the gates still see 0/1 and a sizing gate's
+sizes are multiplied by it. It is 1 or 2, a whole number of the smallest position (0.01 lot).
+`trend_based_gates_v4` uses `size: 2` with no sizing gate: every trade at 2 oz.
 
 ## Entry filters
 

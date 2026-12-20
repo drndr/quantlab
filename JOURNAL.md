@@ -29,12 +29,14 @@ Position shifts refreshed for both holdouts on 2026-12-19 for the four active st
 The v2 simplification finalist (not adopted) was last run on 2026-12-18 with prices through 13 Dec.
 The search finalist C1 (not adopted) was run on 2026-12-19 with prices through 18 Dec, with v1 on the same data;
 stamped as `trend_based_gates_v3`, it was added to the explorer on 2026-12-19 with the same prices.
+`trend_based_gates_v4` (v1 at a constant 2 oz, not adopted) was run on 2026-12-20 with prices through 18 Dec, with v1
+on the same data (unchanged), and added to the explorer the same day with its trades, position shifts and feeds.
 Return (max drawdown), Sharpe:
 
-| Holdout | v1 | v2 finalist | C1 (v3) |
-|---|---|---|---|
-| 2019 | −5.58% (−22.06%), −0.28 | −8.36% (−24.53%), −0.43 | −6.57% (−21.61%), −0.29 |
-| 2026 | +149.68% (−18.27%), 1.68 to 18 Dec | +94.42% (−29.17%), 1.28 to 13 Dec | +127.63% (−26.57%), 1.46 to 18 Dec |
+| Holdout | v1 | v2 finalist | C1 (v3) | v4 |
+|---|---|---|---|---|
+| 2019 | −5.58% (−22.06%), −0.28 | −8.36% (−24.53%), −0.43 | −6.57% (−21.61%), −0.29 | −4.63% (−20.92%), −0.21 |
+| 2026 | +149.68% (−18.27%), 1.68 to 18 Dec | +94.42% (−29.17%), 1.28 to 13 Dec | +127.63% (−26.57%), 1.46 to 18 Dec | +149.32% (−18.27%), 1.68 to 18 Dec |
 
 ## Configuration
 
@@ -51,7 +53,8 @@ Return (max drawdown), Sharpe:
 
 Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 21 days.
 
-The other stamp, `trend_based_gates_v3`, is the search finalist C1, kept for the explorer and not adopted.
+The other stamps are kept for the explorer and not adopted: `trend_based_gates_v3` is the search finalist C1, and
+`trend_based_gates_v4` is v1 without `ema_strength_sizing`, every trade at 2 oz (`trend.size: 2`).
 
 ## Open questions
 
@@ -87,7 +90,8 @@ The other stamp, `trend_based_gates_v3`, is the search finalist C1, kept for the
 - **Sizing:** ATR(20) and ER(40) at entry forecast a trade's size and adverse excursion, but cutting to 1 oz when
   they are elevated didn't beat random cuts of the same number at the bar set beforehand. Sharpe sat at the 54th–91st
   percentile; risk-normalized sizing is closed for now (20 December). v1's own `ema_strength_sizing` shows no benefit
-  over constant 2 oz either. Should it stay? Replacing it would change the strategy.
+  over constant 2 oz either. v1 without it, at 2 oz, is stamped as v4 and matches v1 on both holdouts too: $9 more
+  in 2019, $4 less in 2026 (20 December). Should v4 replace v1?
 
 ## How the total got here
 
@@ -103,6 +107,29 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-20 · v1 at a constant 2 oz, stamped as v4, and its holdouts
+*Author: Opus 5.5*
+
+At the user's request: v1 without `ema_strength_sizing`, every trade at 2 oz, stamped so the explorer can show it,
+then run on both holdouts. It is the sizing study's constant 2 oz variant (entry below). A new optional `trend.size`
+(default 1) multiplies the position after the gates; v4 sets 2. v1, v3 and `current.yaml` are unchanged.
+
+| | 2020–22 | 2023–25 | Total | 2019 | 2026 to 18 Dec |
+|---|---|---|---:|---|---|
+| v1 | +38.58% (−17.13%), 0.60 | +354.78% (−14.97%), 2.13 | 393.36% | −5.58% (−22.06%), −0.28 | +149.68% (−18.27%), 1.68 |
+| v4 | +40.43% (−15.64%), 0.61 | +353.81% (−14.68%), 2.10 | 394.24% | −4.63% (−20.92%), −0.21 | +149.32% (−18.27%), 1.68 |
+
+- The tuning figures are the sizing study's constant 2 oz to the cent ($404.33 and $3,538.08).
+- On the holdouts v1 put only 8 of 154 trades at 1 oz in 2019 and 4 of 126 in 2026, so the two barely differ: v4
+  makes $9 more in 2019, with a drawdown 1.1 points shallower (both past the 20% cap), and $4 less in 2026, with the
+  same drawdown. The holdouts can't separate them.
+- Meaning: from 2019 to 2026 the sizing gate changes little, and nothing here or in the sizing study shows it
+  helping. v4 is one gate simpler.
+- Decision: stamped for the explorer, not adopted; `current.yaml` stays v1. Whether v4 replaces v1 is the user's
+  call. The holdouts have now been used on this comparison.
+- Code `e2eac8a` plus `trend.size` and the stamp, committed with this entry.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v4.yaml --with-holdout 2019 2026 --format json`
 
 ## 2026-12-20 · Does downsizing v1's riskiest trades beat downsizing at random?
 *Author: Opus 5.5*
