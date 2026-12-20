@@ -100,7 +100,7 @@ YAML files in [configs/research](src/quantlab/configs/research/) are frozen vers
 reproduce from are in [configs/studies](src/quantlab/configs/studies/). They are neither stamps nor candidates.
 
 - `trend` sets the base crossover, and `size` (default 1) multiplies the gated position: `size: 2` trades 2 oz.
-- `pipeline` applies [gates](GATES.md) in order. The current strategy trades 1 or 2 oz from a $1,000 starting balance.
+- `pipeline` applies [gates](GATES.md) in order. The current strategy trades 2 oz on every trade from a $1,000 starting balance.
 - `periods` sets the evaluation dates and a 21-day indicator warm-up. Trading starts after warm-up.
 - `costs` sets round-trip commission at $7 per lot and spread at 8 cents/oz.
   Overnight financing uses the annual fed funds rate plus 1.10 percentage points.

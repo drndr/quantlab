@@ -10,13 +10,14 @@ about 310 daily values a year, so it reads about 10% low.
 
 ## Current results
 
-`current.yaml`, the same as the stamp `configs/research/trend_based_gates_v1.yaml` (v1):
+`current.yaml`, the same as the stamp `configs/research/trend_based_gates_v4.yaml` (v4, since 20 December;
+v1 until then):
 
 | Period | Return | Max drawdown | Sharpe |
 |---|---|---|---|
-| 2020–22 | +38.58% | −17.13% | 0.60 |
-| 2023–25 | +354.78% | −14.97% | 2.13 |
-| **Total** | **393.36%** | | |
+| 2020–22 | +40.43% | −15.64% | 0.61 |
+| 2023–25 | +353.81% | −14.68% | 2.10 |
+| **Total** | **394.24%** | | |
 
 Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 
@@ -29,8 +30,9 @@ Position shifts refreshed for both holdouts on 2026-12-19 for the four active st
 The v2 simplification finalist (not adopted) was last run on 2026-12-18 with prices through 13 Dec.
 The search finalist C1 (not adopted) was run on 2026-12-19 with prices through 18 Dec, with v1 on the same data;
 stamped as `trend_based_gates_v3`, it was added to the explorer on 2026-12-19 with the same prices.
-`trend_based_gates_v4` (v1 at a constant 2 oz, not adopted) was run on 2026-12-20 with prices through 18 Dec, with v1
-on the same data (unchanged), and added to the explorer the same day with its trades, position shifts and feeds.
+`trend_based_gates_v4` (v1 at a constant 2 oz) was run on 2026-12-20 with prices through 18 Dec, with v1 on the
+same data (unchanged), and added to the explorer the same day with its trades, position shifts and feeds. It became
+`current.yaml` on 2026-12-20, and the explorer's current-strategy reports were refreshed then, with the same prices.
 Return (max drawdown), Sharpe:
 
 | Holdout | v1 | v2 finalist | C1 (v3) | v4 |
@@ -40,21 +42,21 @@ Return (max drawdown), Sharpe:
 
 ## Configuration
 
-`current.yaml` (= `trend_based_gates_v1`), gates in pipeline order ([GATES.md](GATES.md)):
+`current.yaml` (= `trend_based_gates_v4`), gates in pipeline order ([GATES.md](GATES.md)):
 
 | Gate | Parameters |
 |---|---|
-| base signal | trend following, EMA 30 / 110 |
+| base signal | trend following, EMA 30 / 110; every trade 2 oz (`trend.size: 2`) |
 | `ema_sep` | 15m EMA 50 / 300, ATR 20, sep_k 0.07 |
 | `nochop` | 15m EMA 20, ≥ 25 of 40 closes above it |
 | `time_filter` | FOMC: flat 2h before to 0.5h after; June blocked |
-| `ema_strength_sizing` | 15m EMA 40 / 300, ATR 20, strong_k 0.2 → size 1 or 2 |
 | `shock_exit` | exit on a 5m bar move ≥ 0.7% |
 
 Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 21 days.
 
-The other stamps are kept for the explorer and not adopted: `trend_based_gates_v3` is the search finalist C1, and
-`trend_based_gates_v4` is v1 without `ema_strength_sizing`, every trade at 2 oz (`trend.size: 2`).
+The other stamps are kept for the explorer: `trend_based_gates_v1` is the previous `current.yaml`, the same gates
+plus `ema_strength_sizing` (15m EMA 40 / 300, ATR 20, strong_k 0.2 → size 1 or 2), and `trend_based_gates_v3` is
+the search finalist C1, not adopted. Studies before 20 December were run on v1.
 
 ## Open questions
 
@@ -91,13 +93,13 @@ The other stamps are kept for the explorer and not adopted: `trend_based_gates_v
   they are elevated didn't beat random cuts of the same number at the bar set beforehand. Sharpe sat at the 54th–91st
   percentile; risk-normalized sizing is closed for now (20 December). v1's own `ema_strength_sizing` shows no benefit
   over constant 2 oz either. v1 without it, at 2 oz, is stamped as v4 and matches v1 on both holdouts too: $9 more
-  in 2019, $4 less in 2026 (20 December). Should v4 replace v1?
+  in 2019, $4 less in 2026. v4 replaced v1 as `current.yaml` (20 December).
 
 ## How the total got here
 
-The strategy's rules and parameters are February's; these corrections moved its result:
+The strategy's rules and parameters are February's, apart from the sizing (last row); these changes moved its result:
 
-| Date | Correction | Total | Commit |
+| Date | Change | Total | Commit |
 |---|---|---|---|
 | 2026-11-21 | (start) | 438.55% | |
 | 2026-11-22 | FOMC calendar rebuilt from the Fed's own dates and times | 435.24% | `33813d9` |
@@ -105,8 +107,24 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-11-26 | Real costs: $0.08 spread and overnight swap | 402.66% | `6233108` |
 | 2026-12-14 | Timing: shock exits were a bar late, time-filter windows two bars late | 392.71% | `768c834` |
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
+| 2026-12-20 | Sizing: every trade at 2 oz instead of `ema_strength_sizing` (v4 becomes `current.yaml`) | 394.24% | |
 
 ---
+
+## 2026-12-20 · v4 becomes current.yaml
+*Author: Opus 5.5*
+
+At the user's request, `current.yaml` is now v4: v1 without `ema_strength_sizing`, every trade at 2 oz. The entry
+below has the comparison. v4 matches v1 on the tuning periods (394.24% against 393.36%, a shallower drawdown in both,
+Sharpe 0.61 / 2.10 against 0.60 / 2.13) and on both holdouts ($9 more in 2019, $4 less in 2026). The sizing study
+found no benefit from v1's sizing gate, so the simpler strategy is kept.
+
+- Decision: `current.yaml` = `trend_based_gates_v4` minus its header. v1 stays a stamp. Studies dated before today
+  ran on v1; their figures are v1's.
+- v4's stamp header still says "Not adopted": stamps are never edited, and this entry supersedes it.
+- The baselines use `current.yaml`'s periods and costs, which haven't changed, so their figures stand.
+- Code `09ec138` (same results as `1009e08`), with `current.yaml` committed with this entry.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/current.yaml`
 
 ## 2026-12-20 · v1 at a constant 2 oz, stamped as v4, and its holdouts
 *Author: Opus 5.5*

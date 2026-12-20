@@ -20,13 +20,13 @@ Results of switching gates on and off are in [JOURNAL.md](JOURNAL.md).
 
 | Gate | Type | In `current.yaml` | What it does |
 |---|---|---|---|
-| *base signal* | signal | yes (EMA 30/110) | Long while the fast moving average is above the slow one |
+| *base signal* | signal | yes (EMA 30/110, size 2) | Long while the fast moving average is above the slow one |
 | `ema_sep` | entry filter, 15m | yes | Only long when the 15m EMAs are clearly apart (trend, not chop) |
 | `nochop` | entry filter, 15m | yes | Only long when most recent 15m closes are above their EMA |
 | `htf_confirm` | entry filter, 15m | no | Only long when the 15m SMA fast is above slow |
 | `corr` | entry filter + sizing | no | Only enter when gold's correlation with silver/EURUSD is stable; size by confirmations |
 | `time_filter` | force flat | yes | Flat around calendar events (FOMC) and in blocked months (June) |
-| `ema_strength_sizing` | sizing, 15m | yes | Size 2 instead of 1 when the trend is strong at entry |
+| `ema_strength_sizing` | sizing, 15m | no (v1, v3) | Size 2 instead of 1 when the trend is strong at entry |
 | `seasonality_cap` | sizing | no | Cap the size in chosen months |
 | `churn` | entry control | no | Enter only once the signal has been on for N bars; cooldown after an exit |
 | `shock_exit` | exit | yes | Exit when one 5m bar moves more than a threshold |
@@ -43,7 +43,7 @@ Trend following, the only one the gates can run on so far.
 `ma_kind` is `ema` or `sma`. Canonical: EMA 30/110.
 `size` (default 1) multiplies the position after the last gate, so the gates still see 0/1 and a sizing gate's
 sizes are multiplied by it. It is 1 or 2, a whole number of the smallest position (0.01 lot).
-`trend_based_gates_v4` uses `size: 2` with no sizing gate: every trade at 2 oz.
+`current.yaml` and `trend_based_gates_v4` use `size: 2` with no sizing gate: every trade at 2 oz.
 
 ## Entry filters
 

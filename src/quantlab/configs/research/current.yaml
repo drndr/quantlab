@@ -38,6 +38,7 @@ trend:
   fast: 30
   slow: 110
   ma_kind: ema
+  size: 2.0  # every trade at 0.02 lot (2 oz)
 time_filter:
   events:  # data/econ_calendar/events.csv
     FOMC: {pre_hours: 2.0, post_hours: 0.5}
@@ -59,14 +60,6 @@ pipeline:
       entry_held: false
   - gate: time_filter
     params: {}
-  - gate: ema_strength_sizing
-    params:
-      ema_fast: 40
-      ema_slow: 300
-      atr_n: 20
-      strong_k: 0.2
-      size_base: 1.0
-      size_strong: 2.0
   - gate: shock_exit
     params:
       shock_exit_abs_ret: 0.007
