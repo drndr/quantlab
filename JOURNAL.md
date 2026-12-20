@@ -65,6 +65,9 @@ The other stamp, `trend_based_gates_v3`, is the search finalist C1, kept for the
 - **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side. 2023–25 stays
   profitable to +$1.00 and turns negative before +$1.50 (18 December). The core filters break even at $0.20 and
   $1.57; slower crossovers, at 3× to 12×, at $0.47 to $0.95 in 2020–22 (Phase C, 19 December).
+  Dukascopy's quotes at v1's fills average $0.42–0.46, against the configured $0.08 spread; at that spread 2020–22's
+  drawdown is −27%, past the 20% cap. On those quotes v1 fills at ordinary moments, but IC Markets' own level, pattern
+  and slippage need its tick data and real fills (20 December).
 - **One good year:** 2025 made 64% of the 2020–25 profit ($2,501 of $3,934; 2021 and 2022 made $75 together).
   How much is the strategy, and how much is gold's rally? The accounting split is done (17 December);
   it can't separate skill from a market that suited trend rules.
@@ -93,6 +96,47 @@ The strategy's rules and parameters are February's; these corrections moved its 
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 
 ---
+
+## 2026-12-20 · Where does v1 earn, what do its fills cost, and what do weekends add?
+*Author: Opus 5.5*
+
+A diagnostic of frozen v1 on the tuning periods. v1's own backtest is split by trading session, using local London,
+New York and Tokyo hours with daylight saving. Each fill is priced with Dukascopy's bid/ask, and weekend gaps are
+separated out. The rules and decision thresholds were fixed before the run, and every split reconciles to v1's net
+to the cent.
+
+| | 2020–22 | 2023–25 |
+|---|---|---|
+| Gross: Asian / London / Overlap / New York / Remaining | −78 / 54 / 237 / 31 / 160 | 1,216 / 663 / 873 / 623 / 460 |
+| Weekend gaps / other gaps | +122 / +36 | +22 / +98 |
+| Commission / spread / swap | −62 / −71 / −44 | −65 / −75 / −267 |
+| Net (v1) | $385.81 | $3,547.80 |
+| Dukascopy spread at fills, mean (configured $0.08) | $0.42 | $0.46 |
+| Net at Dukascopy's spread (max drawdown) | $88 (−27.1%) | $3,197 (−18.0%) |
+| Weekends held | 44 of 156 | 46 of 156 |
+
+- **Sessions.** Trades last a median 7 hours and earn mostly after the session they began in. In the session
+  occurrence where they began, trades earned $701 of 2023–25's $3,955 gross (18%) and lost $67 in 2020–22. Later
+  visits to the same kind of session added −$60 and −$37. The London–New York overlap is the only session profitable
+  in all six years. It beats gold's own move by most in 2023–25; in 2020–22 the remaining hours do ($0.26 against
+  $0.12 per oz-hour). Per oz-hour, the Asian and remaining hours earned less than the Western sessions in 2020–22
+  and slightly more in 2023–25. No session loses in both periods, so there is no session experiment.
+- **Execution.** On Dukascopy's quotes fills cost the month's average spread (ratios 0.99 and 1.03), so a flat spread
+  fits the proxy. IC Markets' own pattern and slippage are unmeasured. At Dukascopy's level, 2023–25 keeps 90% of
+  its net (drawdown −18.0%). 2020–22 keeps 23%, with 2021 and 2022 negative, and its drawdown of −27.1% is past
+  the 20% cap. 2020–22 breaks even at a $0.51 spread, matching the 15 December slippage test. By the rule set
+  beforehand (net only: 2020–22 stays positive, 2023–25 keeps at least 80%), costs aren't the binding problem. The
+  drawdown breach is why the broker's own execution needs checking.
+- **Weekends.** In this sample gaps were positive in both periods and in 4 of 6 years. They cushioned the 2020–22
+  drawdown by $53, and no gap is among the worst losses. That is 90 held weekends, too few to rule out a bad gap:
+  gold's largest weekend gaps fell on weekends v1 was flat. The worst, −$51.68/oz (May 2025), would have cost $103
+  at 2 oz. Wednesday's two weekend nights of swap ($10 and $74) are paid whether or not v1 holds over the weekend.
+- **Decision:** no gate and no config change. The evidence supports one follow-up: measure IC Markets' own XAUUSD
+  spread from MT5 tick history (on average, by session and at v1's fill times where the history reaches). Compare
+  it with $0.08, with the $0.51 break-even and with the 20% drawdown cap. Real fills remain the final check.
+- [Report](reports/research/session_attribution.md) · CSVs `reports/research/raw/session_attribution_*.csv` (buckets,
+  execution, fills, trades, weekends). Code `c48c566`; the script is temporary and given in the report.
+- Rerun: `python sessions.py` (from the report)
 
 ## 2026-12-19 · Does gold's recent trend persistence predict v1's next month?
 *Author: Opus 5.5*
