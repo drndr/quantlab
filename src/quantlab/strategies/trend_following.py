@@ -111,22 +111,8 @@ class TrendStrategyWithGates(TrendStrategy):
     @staticmethod
     def _infer_requirements(gates: list[SignalGate]) -> dict[str, str]:
         reqs: dict[str, str] = {}
-
-        # Heuristic mapping by class name to avoid importing gate classes here.
         for g in gates:
-            n = g.__class__.__name__
-            if n in {"HTFConfirmGate", "EMASeparationGate", "NoChopGate", "EMAStrengthSizingGate"}:
-                reqs["bars_15m"] = "15-minute OHLC"
-            if n in {"CorrelationGate"}:
-                reqs["prices_xag"] = "XAGUSD prices"
-                reqs["prices_eur"] = "EURUSD prices (optional)"
-        # TimeFilterGate uses allow_mask either from constructor or context.
-        for g in gates:
-            if g.__class__.__name__ == "TimeFilterGate":
-                # If the gate was constructed without a mask, it expects allow_mask in context.
-                if getattr(g, "allow_mask", None) is None:
-                    reqs["allow_mask"] = "Time filter allow mask"
-
+            reqs.update(getattr(g, "data_requirements", {}) or {})
         return reqs
 
     @classmethod

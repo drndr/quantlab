@@ -2,7 +2,8 @@ import pandas as pd
 import pytest
 
 from quantlab.engine.metrics import (
-    exposure_from_position, feed_metrics, max_drawdown, max_drawdown_percent, period_metrics, robustness_metrics, sharpe,
+    daily_returns_from_equity, exposure_from_position, feed_metrics, max_drawdown, max_drawdown_percent, period_metrics,
+    robustness_metrics, sharpe,
 )
 
 
@@ -17,6 +18,35 @@ def test_sharpe_constant_is_nan():
     idx = pd.date_range("2025-01-01", periods=10, freq="D", tz="UTC")
     eq = pd.Series([100.0] * 10, index=idx)
     assert pd.isna(sharpe(eq))
+
+
+def test_daily_returns_group_by_ny_1700_trading_days():
+    # Winter (EST = UTC-5): 17:00 NY is 22:00 UTC.
+    # Sunday reopen (23:05 UTC = 18:05 EST) merges into Monday; Monday 22:00 UTC closes Monday;
+    # Monday 23:05 UTC opens Tuesday; Tuesday 22:00 UTC closes Tuesday.
+    idx = pd.DatetimeIndex([
+        "2024-01-07 23:05:00+00:00",  # Sun 18:05 EST -> Mon trading day
+        "2024-01-08 22:00:00+00:00",  # Mon 17:00 EST -> Mon close (100 -> 110)
+        "2024-01-08 23:05:00+00:00",  # Mon 18:05 EST -> Tue trading day
+        "2024-01-09 22:00:00+00:00",  # Tue 17:00 EST -> Tue close (110 -> 121)
+    ])
+    eq = pd.Series([100.0, 110.0, 115.0, 121.0], index=idx)
+    r = daily_returns_from_equity(eq)
+    assert list(r.index) == [pd.Timestamp("2024-01-09")]
+    assert r.iloc[0] == pytest.approx(0.10)
+
+
+def test_daily_returns_follow_ny_dst():
+    # Summer (EDT = UTC-4): 17:00 NY is 21:00 UTC.
+    idx = pd.DatetimeIndex([
+        "2024-07-08 21:00:00+00:00",  # Mon 17:00 EDT -> Mon close
+        "2024-07-08 21:05:00+00:00",  # Mon 17:05 EDT -> Tue trading day
+        "2024-07-09 21:00:00+00:00",  # Tue 17:00 EDT -> Tue close
+    ])
+    eq = pd.Series([100.0, 102.0, 105.0], index=idx)
+    r = daily_returns_from_equity(eq)
+    assert list(r.index) == [pd.Timestamp("2024-07-09")]
+    assert r.iloc[0] == pytest.approx(0.05)
 
 
 def test_exposure_from_position_simple():

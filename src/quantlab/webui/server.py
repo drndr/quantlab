@@ -109,11 +109,12 @@ def main():
     """Run the backtest UI server."""
     ap = argparse.ArgumentParser(description="Backtest web UI")
     ap.add_argument("--port", type=int, default=8080, help="Port to listen on")
-    ap.add_argument("--host", default="", help="Host to bind (default: all interfaces)")
+    ap.add_argument("--host", default="127.0.0.1", help="Host to bind (default: 127.0.0.1)")
     args = ap.parse_args()
 
     strategies = get_strategies()
-    print(f"Starting backtest UI at http://localhost:{args.port}")
+    display_host = "localhost" if args.host in {"", "127.0.0.1"} else args.host
+    print(f"Starting backtest UI at http://{display_host}:{args.port}")
     print(f"Strategies: {list(strategies.keys())}")
 
     server = ThreadingHTTPServer((args.host, args.port), BacktestHandler)

@@ -24,6 +24,8 @@ class EMAStrengthSizingGate:
     when separation is *stronger* (strong_k > sep_k).
     """
 
+    data_requirements: dict[str, str] = {"bars_15m": "15-minute OHLC"}
+
     def __init__(
         self,
         *,
@@ -51,8 +53,8 @@ class EMAStrengthSizingGate:
         prices: pd.Series,
         context: dict | None = None,
     ) -> pd.Series:
-        if context is None or "bars_15m" not in context:
-            return positions
+        if context is None or context.get("bars_15m") is None:
+            raise ValueError(f"{self.name}: missing required context 'bars_15m'")
 
         bars = context["bars_15m"].copy()
         bars.index = pd.to_datetime(bars.index)
@@ -97,6 +99,8 @@ class SeasonalitySizeCapGate:
 
     Example: cap to 1.0 during June (month=6) while leaving other months unchanged.
     """
+
+    data_requirements: dict[str, str] = {}
 
     def __init__(self, *, month_size_cap: dict[int, float] | None = None):
         self.month_size_cap = month_size_cap or {}

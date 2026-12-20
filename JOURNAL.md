@@ -5,8 +5,8 @@ the commit history; one that moves the results gets a row in "How the total got 
 model that wrote it.
 
 Numbers are for the tuning periods (2020–22 and 2023–25), each starting from $1,000. "Total" is the sum
-of the two period returns; max drawdown is in brackets. Sharpe is annualised with 252 days but gold has
-about 310 daily values a year, so it reads about 10% low.
+of the two period returns; max drawdown is in brackets. Sharpe is annualised with 252 days on New York
+17:00 trading days (~258 a year); earlier entries used UTC calendar days (~310 a year, about 10% low).
 
 ## Current results
 
@@ -15,8 +15,8 @@ v1 until then):
 
 | Period | Return | Max drawdown | Sharpe |
 |---|---|---|---|
-| 2020–22 | +40.43% | −15.64% | 0.61 |
-| 2023–25 | +353.81% | −14.68% | 2.10 |
+| 2020–22 | +40.43% | −15.64% | 0.65 |
+| 2023–25 | +353.81% | −14.68% | 2.28 |
 | **Total** | **394.24%** | | |
 
 Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
@@ -99,7 +99,7 @@ the search finalist C1, not adopted. Studies before 20 December were run on v1.
 
 ## How the total got here
 
-The strategy's rules and parameters are February's, apart from the sizing (last row); these changes moved its result:
+The strategy's rules and parameters are February's, apart from the sizing; these changes moved its result:
 
 | Date | Change | Total | Commit |
 |---|---|---|---|
@@ -109,7 +109,8 @@ The strategy's rules and parameters are February's, apart from the sizing (last 
 | 2026-11-26 | Real costs: $0.08 spread and overnight swap | 402.66% | `6233108` |
 | 2026-12-14 | Timing: shock exits were a bar late, time-filter windows two bars late | 392.71% | `768c834` |
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
-| 2026-12-20 | Sizing: every trade at 2 oz instead of `ema_strength_sizing` (v4 becomes `current.yaml`) | 394.24% | |
+| 2026-12-20 | Sizing: every trade at 2 oz instead of `ema_strength_sizing` (v4 becomes `current.yaml`) | 394.24% | `f89ae28` |
+| 2026-12-20 | Sharpe: daily returns on New York 17:00 trading days instead of UTC calendar days (Sharpe 0.61/2.10 → 0.65/2.28) | 394.24% | |
 
 ---
 

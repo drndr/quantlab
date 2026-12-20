@@ -27,6 +27,8 @@ class ChurnGate:
     - This gate is designed to attack the "churn is toxic" fingerprint.
     """
 
+    data_requirements: dict[str, str] = {}
+
     def __init__(
         self,
         *,

@@ -9,6 +9,8 @@ import pandas as pd
 class SignalGate(Protocol):
     """Protocol for signal modification gates."""
 
+    data_requirements: dict[str, str]
+
     @property
     def name(self) -> str:
         """Gate name for logging/debugging."""

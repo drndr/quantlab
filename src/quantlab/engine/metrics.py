@@ -20,10 +20,15 @@ def _to_series(x) -> pd.Series:
     return pd.Series(x)
 
 
+TRADING_DAY_TZ = "America/New_York"
+TRADING_DAY_ROLLOVER_HOUR = 17  # 17:00 New York (matches engine/swap.py)
+
+
 def daily_returns_from_equity(
     equity,
     *,
-    tz: str | None = "UTC",
+    tz: str | None = TRADING_DAY_TZ,
+    rollover_hour: int = TRADING_DAY_ROLLOVER_HOUR,
 ) -> pd.Series:
     """Compute daily close-to-close returns from an intraday equity curve.
 
@@ -31,12 +36,51 @@ def daily_returns_from_equity(
 
     Notes
     -----
-    - Daily grouping is done by resampling to calendar days ("1D") on the equity
-      index and taking the last value as the daily close.
-    - If you need NY-5pm trading-day boundaries, implement that explicitly and
-      keep this function as the single choke point.
+    - By default, groups close-stamped bars into New York 17:00 trading days
+      (matching the daily rollover in ``engine/swap.py``): bars closing at or
+      before 17:00 NY end that trading day, and bars after 17:00 NY (including
+      Sunday's reopen) belong to the next trading day.
+    - Pass ``rollover_hour=0`` for midnight calendar-day grouping in ``tz``.
     """
-    return _daily_closes(equity, tz).pct_change().dropna()
+    return _trading_day_closes(equity, tz=tz, rollover_hour=rollover_hour).pct_change().dropna()
+
+
+def _trading_day_closes(
+    equity,
+    *,
+    tz: str | None = TRADING_DAY_TZ,
+    rollover_hour: int = TRADING_DAY_ROLLOVER_HOUR,
+) -> pd.Series:
+    if not (0 <= rollover_hour <= 23):
+        raise ValueError(f"rollover_hour must be in 0..23, got {rollover_hour}")
+    e = _to_series(equity).dropna().astype(float)
+    if e.empty:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+
+    if not isinstance(e.index, (pd.DatetimeIndex,)):
+        raise TypeError("equity must be indexed by timestamps (DatetimeIndex)")
+
+    idx = pd.to_datetime(e.index)
+    if tz is not None:
+        if idx.tz is None:
+            idx = idx.tz_localize("UTC")
+        else:
+            idx = idx.tz_convert("UTC")
+    e = e.copy()
+    e.index = idx
+    e = e.sort_index()
+    idx = e.index
+
+    if rollover_hour == 0:
+        local = idx.tz_convert(tz).tz_localize(None) if tz is not None else idx
+        day = local.normalize()
+    else:
+        # Bars are close-stamped: 17:00:00 ends the day, 17:00:00+ opens the next.
+        end = idx - pd.Timedelta(1, "ns")
+        local = end.tz_convert(tz).tz_localize(None) if tz is not None else end
+        day = (local + pd.Timedelta(hours=24 - rollover_hour)).normalize()
+
+    return e.groupby(day, sort=True).last()
 
 
 def _daily_closes(equity, tz: str | None = "UTC") -> pd.Series:
@@ -65,12 +109,12 @@ def sharpe(
     equity,
     *,
     annual_days: int = 252,
-    tz: str | None = "UTC",
+    tz: str | None = TRADING_DAY_TZ,
 ) -> float:
     """Annualized Sharpe ratio computed on **daily** returns.
 
     Canonical definition in this codebase:
-      1) Aggregate equity to daily closes
+      1) Aggregate equity to NY 17:00 trading-day closes
       2) Compute daily returns (close-to-close)
       3) Sharpe = sqrt(252) * mean(daily_ret) / std(daily_ret)
 
@@ -105,7 +149,7 @@ def sharpe_bootstrap(
     ci: float = 0.95,
     block_size: int = 21,
     annual_days: int = 252,
-    tz: str | None = "UTC",
+    tz: str | None = TRADING_DAY_TZ,
     seed: int | None = 42,
 ) -> dict[str, float | int]:
     """Block-bootstrap CI for annualized Sharpe (daily equity returns).

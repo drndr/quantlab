@@ -58,6 +58,8 @@ class MidDurationLossLimiterGate:
     with other gates.
     """
 
+    data_requirements: dict[str, str] = {}
+
     def __init__(
         self,
         *,
@@ -130,6 +132,8 @@ class NoRecoveryExitGate:
     Anti-lookahead: uses last closed bar info (shift(1)).
     """
 
+    data_requirements: dict[str, str] = {}
+
     def __init__(self, *, bar_n: int = 24, min_ret: float = 0.0):
         self.bar_n = int(bar_n)
         self.min_ret = float(min_ret)
@@ -188,6 +192,8 @@ class ProfitMilestoneGate:
     Anti-lookahead: uses last closed bar info (shift(1)).
     """
 
+    data_requirements: dict[str, str] = {}
+
     def __init__(self, *, bar_n: int = 24, milestone_ret: float = 0.002):
         self.bar_n = int(bar_n)
         self.milestone_ret = float(milestone_ret)
@@ -243,6 +249,8 @@ class RollingMaxExitGate:
 
     Anti-lookahead: uses last closed bar info (shift(1)).
     """
+
+    data_requirements: dict[str, str] = {}
 
     def __init__(
         self,
@@ -303,6 +311,8 @@ class ShockExitGate:
     Timing: a shock is the return of bar t, known at bar t's close, so the position is
     zeroed from bar t; the engine fills that at the next bar's close (its one-bar lag).
     """
+
+    data_requirements: dict[str, str] = {}
 
     def __init__(
         self,

@@ -146,6 +146,7 @@ from quantlab.strategies.gates.registry import register_gate
 
 @register_gate("my_gate")
 class MyGate:
+    data_requirements: dict[str, str] = {}  # e.g. {"bars_15m": "15-minute OHLC"}
     def __init__(self, **params): ...
     @property
     def name(self) -> str: ...

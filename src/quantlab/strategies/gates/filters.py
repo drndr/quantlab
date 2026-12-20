@@ -15,6 +15,8 @@ class HTFConfirmGate:
     Gates positions by HTF SMA(fast) > SMA(slow), forward-filled to 5m.
     """
 
+    data_requirements: dict[str, str] = {"bars_15m": "15-minute OHLC"}
+
     def __init__(self, fast: int = 30, slow: int = 75):
         self.fast = fast
         self.slow = slow
@@ -29,8 +31,8 @@ class HTFConfirmGate:
         prices: pd.Series,
         context: dict | None = None,
     ) -> pd.Series:
-        if context is None or "bars_15m" not in context:
-            return positions
+        if context is None or context.get("bars_15m") is None:
+            raise ValueError(f"{self.name}: missing required context 'bars_15m'")
 
         bars = context["bars_15m"]
         if isinstance(bars, pd.DataFrame):
@@ -59,6 +61,8 @@ class EMASeparationGate:
     Uses HTF (15m) bars for proper TR-ATR calculation.
     """
 
+    data_requirements: dict[str, str] = {"bars_15m": "15-minute OHLC"}
+
     def __init__(
         self,
         ema_fast: int = 40,
@@ -81,8 +85,8 @@ class EMASeparationGate:
         prices: pd.Series,
         context: dict | None = None,
     ) -> pd.Series:
-        if context is None or "bars_15m" not in context:
-            return positions
+        if context is None or context.get("bars_15m") is None:
+            raise ValueError(f"{self.name}: missing required context 'bars_15m'")
 
         bars = context["bars_15m"].copy()
         bars.index = pd.to_datetime(bars.index)
@@ -122,6 +126,8 @@ class NoChopGate:
     Supports entry_held mode.
     """
 
+    data_requirements: dict[str, str] = {"bars_15m": "15-minute OHLC"}
+
     def __init__(
         self,
         ema: int = 20,
@@ -144,8 +150,8 @@ class NoChopGate:
         prices: pd.Series,
         context: dict | None = None,
     ) -> pd.Series:
-        if context is None or "bars_15m" not in context:
-            return positions
+        if context is None or context.get("bars_15m") is None:
+            raise ValueError(f"{self.name}: missing required context 'bars_15m'")
 
         htf_close = context["bars_15m"]["close"].astype(float).dropna()
         htf_close.index = pd.to_datetime(htf_close.index)
@@ -185,6 +191,11 @@ class CorrelationGate:
     - Segment-held entry gate
     - Confirm sizing (size based on XAG/EUR confirmation at entry)
     """
+
+    data_requirements: dict[str, str] = {
+        "prices_xag": "XAGUSD prices",
+        "prices_eur": "EURUSD prices (optional)",
+    }
 
     def __init__(
         self,
@@ -249,14 +260,11 @@ class CorrelationGate:
         prices: pd.Series,
         context: dict | None = None,
     ) -> pd.Series:
-        if context is None:
-            return positions
+        if context is None or context.get("prices_xag") is None:
+            raise ValueError(f"{self.name}: missing required context 'prices_xag'")
 
-        xag_close = context.get("prices_xag")
+        xag_close = context["prices_xag"]
         eur_close = context.get("prices_eur")
-
-        if xag_close is None:
-            return positions
 
         px = prices.dropna().astype(float)
         px.index = pd.to_datetime(px.index)
@@ -339,6 +347,10 @@ class TimeFilterGate:
     @property
     def name(self) -> str:
         return "TimeFilter(force_flat)"
+
+    @property
+    def data_requirements(self) -> dict[str, str]:
+        return {"allow_mask": "Time filter allow mask"} if self.allow_mask is None else {}
 
     def __call__(
         self,
