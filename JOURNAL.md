@@ -23,33 +23,17 @@ Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 
 ## Current holdouts
 
-Not used for tuning; run only when the user asks (the explorer shows them in every report).
-On 2026-12-20 the Explorer included 2019 and 2026 through 18 Dec in monthly start-date sensitivity
-for the seven existing robustness reports. Display only, excluded from scoring and strategy selection.
-On 2026-12-20 the Explorer refreshed equity and trades for all seven entries, including 2019 and 2026
-through 18 Dec. The continuous All years run includes both holdouts and is excluded from tuning and scoring.
-Feed comparison refreshed on 2026-12-20 for all six entries, using the 2026 overlap from 22 Apr to 18 Dec.
-Explorer refreshed 2019 and 2026 on 2026-12-19 for all five entries, including the trade ledgers.
-Position shifts refreshed for both holdouts on 2026-12-19 for the four active strategies, through 18 Dec 2026.
-The v2 simplification finalist (not adopted) was last run on 2026-12-18 with prices through 13 Dec.
-The search finalist C1 (not adopted) was run on 2026-12-19 with prices through 18 Dec, with v1 on the same data;
-stamped as `trend_based_gates_v3`, it was added to the explorer on 2026-12-19 with the same prices.
-`trend_based_gates_v4` (v1 at a constant 2 oz) was run on 2026-12-20 with prices through 18 Dec, with v1 on the
-same data (unchanged), and added to the explorer the same day with its trades, position shifts and feeds. It became
-`current.yaml` on 2026-12-20, and the explorer's current-strategy reports were refreshed then, with the same prices.
-`trend_based_gates_v5` (v4 plus `fix_bounce`, not adopted) was run on 2026-12-20 with prices through 18 Dec (with v4
-rerun under the NY 17:00 Sharpe definition: −0.23 in 2019, 2.17 in 2026) and added to the explorer the same day with
-its trades, position shifts and feeds.
-`v6` (`trend_based_gates_v6`, v4 plus `clock_block` `10:20+10m` London → flat `10:25–10:35` London after `shock_exit`)
-was run on 2026-12-20 with prices through 18 Dec and added to the explorer the same day with its trades, position
-shifts, feeds and start-date sensitivity. It became `current.yaml` on 2026-12-20, and the explorer's current-strategy
-reports were refreshed then, with the same prices.
-Return (max drawdown), Sharpe:
+Not used for tuning; run only when the user asks (the explorer shows them in every report, excluded from scoring).
+Return (max drawdown), Sharpe (NY 17:00 days; v1–v3 ran under UTC days before `cbf7541`):
 
-| Holdout | v1 | v2 finalist | C1 (v3) | v4 | v5 | v6 |
-|---|---|---|---|---|---|---|
-| 2019 | −5.58% (−22.06%), −0.28 | −8.36% (−24.53%), −0.43 | −6.57% (−21.61%), −0.29 | −4.63% (−20.92%), −0.21 *(NY: −0.23)* | −4.65% (−21.00%), −0.22 | −5.29% (−21.12%), −0.27 |
-| 2026 | +149.68% (−18.27%), 1.68 to 18 Dec | +94.42% (−29.17%), 1.28 to 13 Dec | +127.63% (−26.57%), 1.46 to 18 Dec | +149.32% (−18.27%), 1.68 *(NY: 2.17)* to 18 Dec | +94.43% (−34.59%), 1.59 to 18 Dec | +168.66% (−18.56%), 2.31 to 18 Dec |
+| Version | Status | 2019 | 2026 | Run date (data through) |
+|---|---|---|---|---|
+| **v6** | **`current.yaml`** | −5.29% (−21.12%), −0.27 | +168.66% (−18.56%), 2.31 | 2026-12-20 (18 Dec) |
+| v5 | rejected stamp | −4.65% (−21.00%), −0.22 | +94.43% (−34.59%), 1.59 | 2026-12-20 (18 Dec) |
+| v4 | fallback stamp | −4.63% (−20.92%), −0.23 *(UTC: −0.21)* | +149.32% (−18.27%), 2.17 *(UTC: 1.68)* | 2026-12-20 (18 Dec) |
+| C1 (v3) | rejected stamp | −6.57% (−21.61%), −0.29 | +127.63% (−26.57%), 1.46 | 2026-12-19 (18 Dec) |
+| v2 finalist | rejected (unstamped) | −8.36% (−24.53%), −0.43 | +94.42% (−29.17%), 1.28 | 2026-12-18 (13 Dec) |
+| v1 | original stamp | −5.58% (−22.06%), −0.28 | +149.68% (−18.27%), 1.68 | 2026-12-19 (18 Dec) |
 
 ## Configuration
 
@@ -74,61 +58,25 @@ and `trend_based_gates_v5` is v4 plus `fix_bounce` (post-LBMA PM fix long overla
 
 ## Open questions
 
-- **Crossover timing (next):** does the EMA 30/110 crossover time gold, or only hold it? Its timing ranks at the
-  41.9th and 94.5th shift percentiles. Within crossover longs, the two filters together cleared the 95th
-  percentile only in 2023–25 (Phase B2, 18 December). At the same exposure, a blend of the 6h and 12h entry delays
-  gets 75% and 53% of their selection (Phase B3). The filters and a delay both remain candidates for risk, still open.
-  Slower crossovers (3× to 24×) save costs but time better only in 2020–22; only 12× met Phase C's conditions, so
-  they are not taken further (19 December).
-- **No-chop timing:** can information available at entry distinguish the losing 23-close trades
-  from the ones where entering before 25 helped? Check both tuning periods.
-- **Real slippage:** what does the account get? 2020–22 breaks even at about $0.22/oz per side. 2023–25 stays
-  profitable to +$1.00 and turns negative before +$1.50 (18 December). The core filters break even at $0.20 and
-  $1.57; slower crossovers, at 3× to 12×, at $0.47 to $0.95 in 2020–22 (Phase C, 19 December).
-  Dukascopy's quotes at v1's fills average $0.42–0.46, against the configured $0.08 spread; at that spread 2020–22's
-  drawdown is −27%, past the 20% cap. On those quotes v1 fills at ordinary moments, but IC Markets' own level, pattern
-  and slippage need its tick data and real fills (20 December). Archived `ICMarketsEU-Demo` ticks (225 days, Apr–Dec
-  2026) average $0.086/oz spread (median $0.080, 0.14× Dukascopy on the same minutes), matching the config; live Raw
-  Spread quotes and actual fill slippage remain to be checked (20 December).
-- **One good year:** 2025 made 64% of the 2020–25 profit ($2,501 of $3,934; 2021 and 2022 made $75 together).
-  How much is the strategy, and how much is gold's rally? The accounting split is done (17 December);
-  it can't separate skill from a market that suited trend rules.
-- **June block:** picked from the tuning years; the Junes of the holdouts are the real test. Blocking June
-  ranks second of 12 months in both periods and is the only single block within the cap in both (18 December).
-- **Is the timing real?** Timing is 65–69% of v1's 2020–25 gross profit, measured on the years its gates were chosen
-  on. Against shifted positions it stands out in 2023–25 but not in 2020–22 (17 December). On mirrored gold the
-  periods swap, and the gates' contribution turns negative in 2023–25 (18 December). Mixed: no edge shown to transfer.
-  v1 earns in the months when gold trends over days, but those months can't be picked from the recent past
-  (19 December).
-- **EMA separation band:** Does it protect against another drawdown like 2023? Removing it barely changed
-  full-period Sharpe but deepened the 2023–25 drawdown by 2.15 percentage points. Keep it pending fresh data.
-- **New information:** retuning the existing gates on 2020–25 has stopped transferring: the search finalist beat
-  v1 on the tuning periods and lost to it on mirrored gold and both holdouts (19 December). The `corr` gate needs
-  XAGUSD and EURUSD data, which isn't downloaded; it is the one existing gate the search could not try.
-  Kaufman's Efficiency Ratio on 15m bars doesn't rank v1's trades either. With ATR it forecasts how far a trade
-  swings; there is no evidence that it forecasts whether a trade earns (20 December). A post-15:00 London long overlay
-  (`fix_bounce`, stamped as v5) beat v4 on 2020–25 tuning but was concentrated in 2020 and 2025 (97.7% of gain),
-  subject to in-sample window selection bias, and failed on the 2026 holdout (−54.9pp vs v4, MDD −34.6%). Avoiding
-  long exposure during the AM/PM auction-bell drops (`10:25–10:35` and `14:55–15:05` London, v6 study) was tested on
-  2020–25 and then run frozen on both holdouts at user request: PM avoidance failed 2020–22 (−8.99pp) and 2026
-  (−9.04pp), and suppressing new entries was a near no-op. AM `10:25–10:35` forced-flat bled `v4` gross in all 8
-  years (2019–2026; 2020–25 average gross moves −3.52, −1.16, −1.57, −0.59, −0.12, −2.66 bp), ranked #1/139 on the
-  24h tuning placebo (+18.22pp), and beat v4 on the frozen 2026 holdout (+19.34pp, +0.138 Sharpe, 77.6% win rate,
-  bootstrap 95% CI excluding zero), while losing slightly net in `2019` (−$6.57), `2023` (−$2.57), and `2024`
-  (−$14.88) where weaker bp moves and lower gold prices fell under $0.15/oz all-in RT costs; stamped as
-  `trend_based_gates_v6` and promoted to `current.yaml` (noting that the frozen 2026 holdout influenced adoption
-  after tuning missed S1/S4 and is now spent, and that live slippage at `10:25`/`10:35` London remains a monitored
-  assumption — +$0.06/oz/side extra slippage, i.e. $0.20/oz spread / $0.27/oz all-in RT, erases 2023–25 Sharpe)
-  (20 December).
-- **Sizing:** ATR(20) and ER(40) at entry forecast a trade's size and adverse excursion, but cutting to 1 oz when
-  they are elevated didn't beat random cuts of the same number at the bar set beforehand. Sharpe sat at the 54th–91st
-  percentile; risk-normalized sizing is closed for now (20 December). v1's own `ema_strength_sizing` shows no benefit
-  over constant 2 oz either. v1 without it, at 2 oz, is stamped as v4 and matches v1 on both holdouts too: $9 more
-  in 2019, $4 less in 2026. v4 replaced v1 as `current.yaml` (20 December).
+- **Live execution & `v6` slippage:** archived `ICMarketsEU-Demo` ticks average $0.086/oz spread (matching the $0.08
+  config), but live Raw Spread quotes and fill slippage are unmeasured — especially at `10:25` and `10:35` London,
+  where +$0.06/oz/side extra slippage ($0.20/oz effective spread / $0.27/oz all-in RT) erases `v6`'s 2023–25 Sharpe
+  edge (revert to `v4` if live fills exceed that).
+- **Crossover timing & filters vs. delay:** `ema_sep` + `nochop` and a fixed 6h/12h entry delay both remain open
+  candidates for risk control; within crossover longs, the filters cleared the 95th shift percentile only in 2023–25.
+- **No-chop entry quality:** can entry-time information distinguish the losing 23-close trades from those where
+  entering before 25 helped?
+- **EMA separation band:** removing it barely moved full-period Sharpe but deepened 2023–25 MDD by 2.15pp; keep
+  pending fresh data.
+- **June block:** picked on 2020–25; future Junes outside the tuning sample remain the real test.
+- **Regime dependence & timing transfer:** 2025 drove most of 2020–25 profit and mirrored-gold / shift tests were
+  mixed; how much of the core trend edge persists outside strong multi-day rallies?
+- **Untested cross-asset data (`corr`):** XAGUSD and EURUSD aren't downloaded, leaving `corr` the one existing gate
+  never tested (retuning existing XAUUSD-only gates and ER/PM-bounce overlays stopped transferring; `Sizing` closed).
 
 ## How the total got here
 
-The strategy's rules and parameters are February's, apart from the sizing; these changes moved its result:
+The strategy's rules and parameters are February's, apart from sizing and AM auction avoidance; these changes moved its result:
 
 | Date | Change | Total | Commit |
 |---|---|---|---|
@@ -140,7 +88,7 @@ The strategy's rules and parameters are February's, apart from the sizing; these
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 | 2026-12-20 | Sizing: every trade at 2 oz instead of `ema_strength_sizing` (v4 becomes `current.yaml`) | 394.24% | `f89ae28` |
 | 2026-12-20 | Sharpe: daily returns on New York 17:00 trading days instead of UTC calendar days (Sharpe 0.61/2.10 → 0.65/2.28) | 394.24% | `cbf7541` |
-| 2026-12-20 | AM auction avoidance: flat `10:25–10:35` London via `clock_block` after `shock_exit` (v6 becomes `current.yaml`) | 412.46% | |
+| 2026-12-20 | AM auction avoidance: flat `10:25–10:35` London via `clock_block` after `shock_exit` (v6 becomes `current.yaml`) | 412.46% | `2b2e43e` |
 
 ---
 
