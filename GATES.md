@@ -26,6 +26,7 @@ Results of switching gates on and off are in [JOURNAL.md](JOURNAL.md).
 | `htf_confirm` | entry filter, 15m | no | Only long when the 15m SMA fast is above slow |
 | `corr` | entry filter + sizing | no | Only enter when gold's correlation with silver/EURUSD is stable; size by confirmations |
 | `time_filter` | force flat | yes | Flat around calendar events (FOMC) and in blocked months (June) |
+| `fix_bounce` | overlay | no (v5) | Long during a scheduled local-clock window, optionally gated by prior-day volatility |
 | `ema_strength_sizing` | sizing, 15m | no (v1, v3) | Size 2 instead of 1 when the trend is strong at entry |
 | `seasonality_cap` | sizing | no | Cap the size in chosen months |
 | `churn` | entry control | no | Enter only once the signal has been on for N bars; cooldown after an exit |
@@ -136,6 +137,13 @@ Both directions count, so an up-spike also exits (it works like a take-profit).
 
 **Status:** not canonical. They use the previous bar's values (one bar more than the timing rule) and
 measure from the signal price, not the fill price.
+
+## Overlays
+
+### `fix_bounce`
+**Purpose:** test a long overlay during a scheduled local-clock window (in v5, hypothesised post-auction unwind after the 15:00 `Europe/London` LBMA PM gold fix, which clears in variable-duration 45-second rounds).
+**How:** raises flat or smaller positions to at least `size` on weekday decision bars in `[start_hhmm, start_hhmm + duration_minutes)` in `tz` (DST-aware). Under the engine's one-bar lag on 5m bars, `start_hhmm: "15:00"` and `duration_minutes: 25` sets decisions on 15:00–15:20 London, entering at the 15:05 close and exiting at the 15:30 close. When `min_vol_pct > 0`, the overlay activates only if trailing daily close-to-close realized volatility over the preceding `vol_days` completed New York 17:00 trading days (annualised with √252, in %) is at least `min_vol_pct`. Placed before `time_filter` and `shock_exit` so FOMC windows, blocked months, and shock exits apply to it automatically.
+**Stamp (v5):** `start_hhmm "15:00", duration_minutes 25, tz "Europe/London", vol_days 10, min_vol_pct 16.0, size 1.0` (scaled to 2 oz by `trend.size: 2.0`).
 
 ## Adding a gate
 

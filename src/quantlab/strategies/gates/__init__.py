@@ -6,6 +6,7 @@ This package holds small, focused gate implementations.
 from .types import SignalGate
 from .registry import GateSpec, make_gate, register_factory, register_gate, registered_gates
 from .filters import HTFConfirmGate, EMASeparationGate, NoChopGate, CorrelationGate, TimeFilterGate
+from .overlays import FixBounceGate
 from .sizing import EMAStrengthSizingGate, SeasonalitySizeCapGate
 from .churn import ChurnGate
 from .exits import (
@@ -30,6 +31,8 @@ __all__ = [
     "NoChopGate",
     "CorrelationGate",
     "TimeFilterGate",
+    # overlays
+    "FixBounceGate",
     # sizing
     "EMAStrengthSizingGate",
     "SeasonalitySizeCapGate",

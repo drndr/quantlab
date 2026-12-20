@@ -303,6 +303,20 @@ class GateShockExit(_ForbidExtra):
     params: ShockExitParams = Field(default_factory=ShockExitParams)
 
 
+class FixBounceParams(_ForbidExtra):
+    start_hhmm: str = "15:00"
+    duration_minutes: int = 25
+    tz: str = "Europe/London"
+    vol_days: int = 10
+    min_vol_pct: float = 16.0
+    size: float = 1.0
+
+
+class GateFixBounce(_ForbidExtra):
+    gate: Literal["fix_bounce"] = "fix_bounce"
+    params: FixBounceParams = Field(default_factory=FixBounceParams)
+
+
 PipelineGate = (
     GateHTFConfirm
     | GateEmaSep
@@ -317,6 +331,7 @@ PipelineGate = (
     | GateProfitMilestone
     | GateRollingMaxExit
     | GateShockExit
+    | GateFixBounce
 )
 
 
@@ -334,6 +349,7 @@ SCHEMA_GATE_NAMES: set[str] = {
     "profit_milestone",
     "rolling_max_exit",
     "shock_exit",
+    "fix_bounce",
 }
 
 

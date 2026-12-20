@@ -24,6 +24,8 @@ Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 ## Current holdouts
 
 Not used for tuning; run only when the user asks (the explorer shows them in every report).
+On 2026-12-20 the Explorer included 2019 and 2026 through 18 Dec in monthly start-date sensitivity
+for the seven existing robustness reports. Display only, excluded from scoring and strategy selection.
 On 2026-12-20 the Explorer refreshed equity and trades for all seven entries, including 2019 and 2026
 through 18 Dec. The continuous All years run includes both holdouts and is excluded from tuning and scoring.
 Feed comparison refreshed on 2026-12-20 for all six entries, using the 2026 overlap from 22 Apr to 18 Dec.
@@ -35,12 +37,15 @@ stamped as `trend_based_gates_v3`, it was added to the explorer on 2026-12-19 wi
 `trend_based_gates_v4` (v1 at a constant 2 oz) was run on 2026-12-20 with prices through 18 Dec, with v1 on the
 same data (unchanged), and added to the explorer the same day with its trades, position shifts and feeds. It became
 `current.yaml` on 2026-12-20, and the explorer's current-strategy reports were refreshed then, with the same prices.
+`trend_based_gates_v5` (v4 plus `fix_bounce`, not adopted) was run on 2026-12-20 with prices through 18 Dec (with v4
+rerun under the NY 17:00 Sharpe definition: −0.23 in 2019, 2.17 in 2026) and added to the explorer the same day with
+its trades, position shifts and feeds.
 Return (max drawdown), Sharpe:
 
-| Holdout | v1 | v2 finalist | C1 (v3) | v4 |
-|---|---|---|---|---|
-| 2019 | −5.58% (−22.06%), −0.28 | −8.36% (−24.53%), −0.43 | −6.57% (−21.61%), −0.29 | −4.63% (−20.92%), −0.21 |
-| 2026 | +149.68% (−18.27%), 1.68 to 18 Dec | +94.42% (−29.17%), 1.28 to 13 Dec | +127.63% (−26.57%), 1.46 to 18 Dec | +149.32% (−18.27%), 1.68 to 18 Dec |
+| Holdout | v1 | v2 finalist | C1 (v3) | v4 | v5 |
+|---|---|---|---|---|---|
+| 2019 | −5.58% (−22.06%), −0.28 | −8.36% (−24.53%), −0.43 | −6.57% (−21.61%), −0.29 | −4.63% (−20.92%), −0.21 *(NY: −0.23)* | −4.65% (−21.00%), −0.22 |
+| 2026 | +149.68% (−18.27%), 1.68 to 18 Dec | +94.42% (−29.17%), 1.28 to 13 Dec | +127.63% (−26.57%), 1.46 to 18 Dec | +149.32% (−18.27%), 1.68 *(NY: 2.17)* to 18 Dec | +94.43% (−34.59%), 1.59 to 18 Dec |
 
 ## Configuration
 
@@ -57,8 +62,9 @@ Return (max drawdown), Sharpe:
 Costs: $7 per lot round turn, spread $0.08/oz, swap fed funds + 1.10%. Warm-up 21 days.
 
 The other stamps are kept for the explorer: `trend_based_gates_v1` is the previous `current.yaml`, the same gates
-plus `ema_strength_sizing` (15m EMA 40 / 300, ATR 20, strong_k 0.2 → size 1 or 2), and `trend_based_gates_v3` is
-the search finalist C1, not adopted. Studies before 20 December were run on v1.
+plus `ema_strength_sizing` (15m EMA 40 / 300, ATR 20, strong_k 0.2 → size 1 or 2), `trend_based_gates_v3` is
+the search finalist C1 (not adopted), and `trend_based_gates_v5` is v4 plus `fix_bounce` (post-LBMA PM fix long
+overlay, not adopted). Studies before 20 December were run on v1.
 
 ## Open questions
 
@@ -75,7 +81,9 @@ the search finalist C1, not adopted. Studies before 20 December were run on v1.
   $1.57; slower crossovers, at 3× to 12×, at $0.47 to $0.95 in 2020–22 (Phase C, 19 December).
   Dukascopy's quotes at v1's fills average $0.42–0.46, against the configured $0.08 spread; at that spread 2020–22's
   drawdown is −27%, past the 20% cap. On those quotes v1 fills at ordinary moments, but IC Markets' own level, pattern
-  and slippage need its tick data and real fills (20 December).
+  and slippage need its tick data and real fills (20 December). Archived `ICMarketsEU-Demo` ticks (225 days, Apr–Dec
+  2026) average $0.086/oz spread (median $0.080, 0.14× Dukascopy on the same minutes), matching the config; live Raw
+  Spread quotes and actual fill slippage remain to be checked (20 December).
 - **One good year:** 2025 made 64% of the 2020–25 profit ($2,501 of $3,934; 2021 and 2022 made $75 together).
   How much is the strategy, and how much is gold's rally? The accounting split is done (17 December);
   it can't separate skill from a market that suited trend rules.
@@ -92,7 +100,11 @@ the search finalist C1, not adopted. Studies before 20 December were run on v1.
   v1 on the tuning periods and lost to it on mirrored gold and both holdouts (19 December). The `corr` gate needs
   XAGUSD and EURUSD data, which isn't downloaded; it is the one existing gate the search could not try.
   Kaufman's Efficiency Ratio on 15m bars doesn't rank v1's trades either. With ATR it forecasts how far a trade
-  swings; there is no evidence that it forecasts whether a trade earns (20 December).
+  swings; there is no evidence that it forecasts whether a trade earns (20 December). A post-15:00 London long overlay
+  (`fix_bounce`, stamped as v5) beat v4 on 2020–25 tuning but was concentrated in 2020 and 2025 (97.7% of gain),
+  subject to in-sample window selection bias, and failed on the 2026 holdout (−54.9pp vs v4, MDD −34.6%). The stronger
+  AM/PM auction-bell drops (`10:28→10:31` t = −10.15, `14:59→15:05` t = −4.60 on 2020–25) remain untested because this
+  account is long-only (20 December).
 - **Sizing:** ATR(20) and ER(40) at entry forecast a trade's size and adverse excursion, but cutting to 1 oz when
   they are elevated didn't beat random cuts of the same number at the bar set beforehand. Sharpe sat at the 54th–91st
   percentile; risk-normalized sizing is closed for now (20 December). v1's own `ema_strength_sizing` shows no benefit
@@ -113,6 +125,46 @@ The strategy's rules and parameters are February's, apart from the sizing; these
 | 2026-12-14 | Time filter: no position carried over a weekend into a blocked month | 393.36% | `13d1d0e` |
 | 2026-12-20 | Sizing: every trade at 2 oz instead of `ema_strength_sizing` (v4 becomes `current.yaml`) | 394.24% | `f89ae28` |
 | 2026-12-20 | Sharpe: daily returns on New York 17:00 trading days instead of UTC calendar days (Sharpe 0.61/2.10 → 0.65/2.28) | 394.24% | `cbf7541` |
+
+---
+
+## 2026-12-20 · London PM fix bounce (`fix_bounce`) stamped as v5 and tested on holdouts
+*Author: Gemini Neon*
+
+Investigated Nilsson's LBMA fixing study (SSRN 2657767) on 2020–25 1-minute Dukascopy XAUUSD (1,549 days, tuning
+periods only). Nilsson documents negative pre-auction pressure outside US hours (AM fix), not a persistent afternoon
+bounce. The LBMA PM auction starts at 15:00 `Europe/London` and clears in variable-duration 45-second rounds; any
+post-15:05 bounce via dealer inventory unwind is an unverified hypothesis. On 2020–25 1m data, sharp drops occur across
+both bells (`10:28→10:31` London −1.23 bp, t = −10.15; `14:59→15:05` −1.65 bp, t = −4.60; confirmed by GMT/BST and
+US/UK DST mismatch controls), followed by a weaker long window (`15:05→15:30`: +1.44 bp, t = +2.53; +3.66 bp in
+`vol20 ≥ 16%`). Archived `ICMarketsEU-Demo` ticks (225 days, spreads only) average $0.086/oz overall and $0.085/$0.072
+at `15:05`/`15:30` London.
+
+Implemented `fix_bounce` (`src/quantlab/strategies/gates/overlays.py`, placed before `time_filter` and `shock_exit`).
+On 2020–25, standalone `15:05→15:30` ranked #1/47 open 25-minute London slots (+48.65% unconditional; +36.57% in
+`vol20 ≥ 16%`), and every cell of `vol_days` ∈ {10, 14, 20} × `min_vol_pct` ∈ {12..20%} beat v4 in both periods.
+Stamped the zero-cold-start center (`start_hhmm: "15:00"`, `duration_minutes: 25`, `vol_days: 10`, `min_vol_pct: 16.0`)
+as `trend_based_gates_v5.yaml` and tested frozen v5 against v4 on 2019 and 2026 (NY 17:00 Sharpe, to 18 Dec 2026):
+
+| | 2020–22 | 2023–25 | Total | 2019 | 2026 to 18 Dec |
+|---|---|---|---:|---|---|
+| v4 | +40.43% (−15.64%), 0.65 | +353.81% (−14.68%), 2.28 | 394.24% | −4.63% (−20.92%), −0.23 | +149.32% (−18.27%), 2.17 |
+| v5 | +55.07% (−15.09%), 0.84 | +378.79% (−13.67%), 2.38 | 433.86% | −4.65% (−21.00%), −0.22 | +94.43% (−34.59%), 1.59 |
+
+- **Concentration & selection bias (2020–25):** Incremental P&L (`v5 − v4`) by year is +$141.81, −$32.58, +$37.12,
+  +$40.07, −$35.65, +$245.43 (+$396.20 total): **2020 and 2025 supply 97.7% (+$387.24)**, and removing the five best
+  incremental days from 2020–22 turns its advantage into **−$8.84** (2023–25 ex-top-5: +$98.95). Paired block-bootstrap
+  95% CIs for ΔSharpe cross zero in both periods (+0.193 `[−0.060, +0.460]`; +0.097 `[−0.135, +0.340]`). Because the
+  clock window and volatility cutoff were discovered by exploring 2020–25, results carry multiple-testing and selection
+  bias; the volatility plateau on the same sample does not independently validate the chosen clock window.
+- **Holdouts (2019 & 2026):** **v5 fails in 2026.** In 2019 `fix_bounce` fired on 24 days (41.7% win, −$0.14 vs v4).
+  In 2026 it fired on 175 days (46.3% win, losing in 8 of 11 active months: Nov −$356, Jan −$129, Feb −$121), costing
+  −$548.91 vs v4 and pushing max drawdown from −18.27% to −34.59%.
+- **Decision:** **v5 is rejected; `current.yaml` stays v4.** `fix_bounce` stays as a tested gate and v5 stays stamped
+  for the Explorer. Both holdouts have been spent on this overlay.
+- [Report and reproduction script](reports/research/fix_bounce_v5.md) · Code `8929e79` plus `fix_bounce` gate, tests and
+  v5 stamp.
+- Rerun: `quantlab-rnd run --config src/quantlab/configs/research/trend_based_gates_v5.yaml --with-holdout 2019 2026 --format text`
 
 ---
 

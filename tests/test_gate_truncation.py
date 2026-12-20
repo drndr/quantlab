@@ -69,6 +69,12 @@ CASES: dict[str, list[dict]] = {
         {"gate": "shock_exit", "params": {"shock_exit_sigma_k": 3.0, "shock_exit_sigma_window": 48,
                                           "shock_cooldown_bars": 6}}
     ],
+    "fix_bounce": [
+        {"gate": "fix_bounce", "params": {"start_hhmm": "12:00", "duration_minutes": 180, "min_vol_pct": 0.0}}
+    ],
+    "fix_bounce_vol": [
+        {"gate": "fix_bounce", "params": {"start_hhmm": "12:00", "duration_minutes": 180, "vol_days": 2, "min_vol_pct": 1.0}}
+    ],
     # Gates in combination, in the canonical order (current.yaml's pipeline).
     "canonical": [
         {"gate": "ema_sep", "params": {"ema_fast": 20, "ema_slow": 80, "atr_n": 14, "sep_k": 0.05}},
