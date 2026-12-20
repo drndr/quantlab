@@ -25,6 +25,49 @@ TRADING_DAY_TZ = "America/New_York"
 TRADING_DAY_ROLLOVER_HOUR = 17  # 17:00 New York (matches engine/swap.py)
 
 
+def trading_day_index(
+    index: pd.DatetimeIndex,
+    *,
+    tz: str | None = TRADING_DAY_TZ,
+    rollover_hour: int = TRADING_DAY_ROLLOVER_HOUR,
+) -> pd.DatetimeIndex:
+    """Map close-stamped bar timestamps to their normalized trading-day date.
+
+    When ``rollover_hour > 0`` (default: 17:00 New York), bars closing at or before
+    ``rollover_hour`` end that trading day, and bars after it belong to the next day.
+    Pass ``rollover_hour=0`` for midnight calendar-day grouping in ``tz``.
+    """
+    if not (0 <= rollover_hour <= 23):
+        raise ValueError(f"rollover_hour must be in 0..23, got {rollover_hour}")
+    idx = pd.to_datetime(index)
+    if tz is not None:
+        idx = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
+    if rollover_hour == 0:
+        local = idx.tz_convert(tz).tz_localize(None) if tz is not None else idx
+        return local.normalize()
+    end = idx - pd.Timedelta(1, "ns")
+    local = end.tz_convert(tz).tz_localize(None) if tz is not None else end
+    return (local + pd.Timedelta(hours=24 - rollover_hour)).normalize()
+
+
+def trading_day_closes(
+    series,
+    *,
+    tz: str | None = TRADING_DAY_TZ,
+    rollover_hour: int = TRADING_DAY_ROLLOVER_HOUR,
+) -> pd.Series:
+    """Aggregate an intraday series to one closing value per trading day."""
+    e = _to_series(series).dropna().astype(float)
+    if e.empty:
+        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
+    if not isinstance(e.index, (pd.DatetimeIndex,)):
+        raise TypeError("series must be indexed by timestamps (DatetimeIndex)")
+
+    e = e.sort_index()
+    day = trading_day_index(e.index, tz=tz, rollover_hour=rollover_hour)
+    return e.groupby(day, sort=True).last()
+
+
 def daily_returns_from_equity(
     equity,
     *,
@@ -43,67 +86,7 @@ def daily_returns_from_equity(
       Sunday's reopen) belong to the next trading day.
     - Pass ``rollover_hour=0`` for midnight calendar-day grouping in ``tz``.
     """
-    return _trading_day_closes(equity, tz=tz, rollover_hour=rollover_hour).pct_change().dropna()
-
-
-def _trading_day_closes(
-    equity,
-    *,
-    tz: str | None = TRADING_DAY_TZ,
-    rollover_hour: int = TRADING_DAY_ROLLOVER_HOUR,
-) -> pd.Series:
-    if not (0 <= rollover_hour <= 23):
-        raise ValueError(f"rollover_hour must be in 0..23, got {rollover_hour}")
-    e = _to_series(equity).dropna().astype(float)
-    if e.empty:
-        return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
-
-    if not isinstance(e.index, (pd.DatetimeIndex,)):
-        raise TypeError("equity must be indexed by timestamps (DatetimeIndex)")
-
-    idx = pd.to_datetime(e.index)
-    if tz is not None:
-        if idx.tz is None:
-            idx = idx.tz_localize("UTC")
-        else:
-            idx = idx.tz_convert("UTC")
-    e = e.copy()
-    e.index = idx
-    e = e.sort_index()
-    idx = e.index
-
-    if rollover_hour == 0:
-        local = idx.tz_convert(tz).tz_localize(None) if tz is not None else idx
-        day = local.normalize()
-    else:
-        # Bars are close-stamped: 17:00:00 ends the day, 17:00:00+ opens the next.
-        end = idx - pd.Timedelta(1, "ns")
-        local = end.tz_convert(tz).tz_localize(None) if tz is not None else end
-        day = (local + pd.Timedelta(hours=24 - rollover_hour)).normalize()
-
-    return e.groupby(day, sort=True).last()
-
-
-def _daily_closes(equity, tz: str | None = "UTC") -> pd.Series:
-    e = _to_series(equity).dropna().astype(float)
-    if e.empty:
-        return pd.Series(dtype=float, index=pd.DatetimeIndex([], tz=tz))
-
-    if not isinstance(e.index, (pd.DatetimeIndex,)):
-        raise TypeError("equity must be indexed by timestamps (DatetimeIndex)")
-
-    # Normalize timestamps to a known timezone for resampling.
-    idx = pd.to_datetime(e.index)
-    if tz is not None:
-        if idx.tz is None:
-            idx = idx.tz_localize(tz)
-        else:
-            idx = idx.tz_convert(tz)
-    e = e.copy()
-    e.index = idx
-    e = e.sort_index()
-
-    return e.resample("1D").last().dropna()
+    return trading_day_closes(equity, tz=tz, rollover_hour=rollover_hour).pct_change().dropna()
 
 
 def sharpe(
@@ -514,7 +497,7 @@ def feed_metrics(duka: pd.DataFrame, ic: pd.DataFrame, capital: float) -> dict |
 
 def daily_pnl(equity: pd.Series, capital: float) -> pd.Series:
     """UTC close-to-close dollars, including the first day relative to starting capital."""
-    close = _daily_closes(equity)
+    close = trading_day_closes(equity, tz="UTC", rollover_hour=0)
     return close - close.shift(fill_value=capital)
 
 

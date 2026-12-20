@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
 from ...engine.backtest import prices_to_returns
 from ...time_filter import apply_time_filter
-from ...time_filter.core import _parse_hhmm
+from ...time_filter.core import _parse_hhmm, local_clock_window_mask
 
 from .registry import register_gate
 
@@ -432,24 +431,15 @@ class ClockBlockGate:
         context: dict | None = None,
     ) -> pd.Series:
         pos = positions.fillna(0.0).astype(float)
-        idx = pd.DatetimeIndex(pos.index)
-        if idx.tz is None:
-            idx_utc = idx.tz_localize("UTC")
-        else:
-            idx_utc = idx.tz_convert("UTC")
-
-        t_loc = idx_utc.tz_convert(self.tz)
-        mins = t_loc.hour * 60 + t_loc.minute
-        end_min = self._start_min + self.duration_minutes
-        if end_min <= 24 * 60:
-            blocked = (mins >= self._start_min) & (mins < end_min)
-        else:
-            blocked = (mins >= self._start_min) | (mins < (end_min % (24 * 60)))
-        if self.weekdays_only:
-            blocked = blocked & (t_loc.dayofweek < 5)
+        blk = local_clock_window_mask(
+            pd.DatetimeIndex(pos.index),
+            start_min=self._start_min,
+            duration_minutes=self.duration_minutes,
+            tz=self.tz,
+            weekdays_only=self.weekdays_only,
+        )
 
         out = pos.to_numpy(dtype=float).copy()
-        blk = np.asarray(blocked, dtype=bool)
         if self.mode == "force_flat":
             out[blk] = 0.0
         else:

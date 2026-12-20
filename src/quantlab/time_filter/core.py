@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import numpy as np
 import pandas as pd
 
 
@@ -43,6 +44,32 @@ def _parse_hhmm(s: str) -> tuple[int, int]:
         return int(hh), int(mm)
     except Exception as e:  # noqa: BLE001
         raise ValueError(f"Invalid HH:MM time: {s!r}") from e
+
+
+def local_clock_window_mask(
+    index: pd.DatetimeIndex,
+    *,
+    start_min: int,
+    duration_minutes: int,
+    tz: str,
+    weekdays_only: bool = True,
+) -> np.ndarray:
+    """Boolean mask for bar timestamps falling in ``[start_min, start_min + duration_minutes)`` in ``tz``.
+
+    Wraps cleanly across midnight. Naive timestamps are treated as UTC.
+    """
+    idx = pd.DatetimeIndex(index)
+    idx_utc = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
+    t_loc = idx_utc.tz_convert(tz)
+    mins = t_loc.hour * 60 + t_loc.minute
+    end_min = start_min + duration_minutes
+    if end_min <= 24 * 60:
+        in_win = (mins >= start_min) & (mins < end_min)
+    else:
+        in_win = (mins >= start_min) | (mins < (end_min % (24 * 60)))
+    if weekdays_only:
+        in_win = in_win & (t_loc.dayofweek < 5)
+    return np.asarray(in_win, dtype=bool)
 
 
 def build_allow_mask_from_sessions(

@@ -3,8 +3,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ...engine.metrics import TRADING_DAY_ROLLOVER_HOUR, TRADING_DAY_TZ
-from ...time_filter.core import _parse_hhmm
+from ...engine.metrics import trading_day_closes, trading_day_index
+from ...time_filter.core import _parse_hhmm, local_clock_window_mask
 from .registry import register_gate
 
 
@@ -69,18 +69,8 @@ class FixBounceGate:
         return f"FixBounce({self.start_hhmm}+{self.duration_minutes}m {self.tz}{vol})"
 
     def _prior_day_vol(self, prices: pd.Series) -> pd.Series:
-        idx = pd.DatetimeIndex(prices.index)
-        if idx.tz is None:
-            idx = idx.tz_localize("UTC")
-        else:
-            idx = idx.tz_convert("UTC")
-        px = prices.astype(float).copy()
-        px.index = idx
-
-        # Group close-stamped bars into NY 17:00 trading days (matches engine/metrics.py & swap.py).
-        end = (idx - pd.Timedelta(1, "ns")).tz_convert(TRADING_DAY_TZ).tz_localize(None)
-        tday = (end + pd.Timedelta(hours=24 - TRADING_DAY_ROLLOVER_HOUR)).normalize()
-        daily_close = px.groupby(tday, sort=True).last()
+        tday = trading_day_index(pd.DatetimeIndex(prices.index))
+        daily_close = trading_day_closes(prices)
         vol = (
             daily_close.pct_change()
             .rolling(self.vol_days, min_periods=self.vol_days)
@@ -97,20 +87,13 @@ class FixBounceGate:
         context: dict | None = None,
     ) -> pd.Series:
         pos = positions.fillna(0.0).astype(float)
-        idx = pd.DatetimeIndex(pos.index)
-        if idx.tz is None:
-            idx_utc = idx.tz_localize("UTC")
-        else:
-            idx_utc = idx.tz_convert("UTC")
-
-        t_loc = idx_utc.tz_convert(self.tz)
-        mins = t_loc.hour * 60 + t_loc.minute
-        end_min = self._start_min + self.duration_minutes
-        if end_min <= 24 * 60:
-            in_win = (mins >= self._start_min) & (mins < end_min)
-        else:
-            in_win = (mins >= self._start_min) | (mins < (end_min % (24 * 60)))
-        active = in_win & (t_loc.dayofweek < 5)
+        active = local_clock_window_mask(
+            pd.DatetimeIndex(pos.index),
+            start_min=self._start_min,
+            duration_minutes=self.duration_minutes,
+            tz=self.tz,
+            weekdays_only=True,
+        )
 
         if self.min_vol_pct > 0.0:
             px = prices.reindex(pos.index).astype(float)
