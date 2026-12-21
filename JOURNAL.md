@@ -23,17 +23,18 @@ Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 
 ## Current holdouts
 
-Not used for tuning; run only when the user asks (the explorer shows them in every report, excluded from scoring).
-Return (max drawdown), Sharpe (NY 17:00 days; v1–v3 ran under UTC days before `cbf7541`):
+Not used for tuning; run only when the user asks (the explorer shows 2019 and 2026 in every report, excluded from
+scoring; 2018 is not a configured period, so it doesn't). Return (max drawdown), Sharpe (NY 17:00 days; v1–v3 ran
+under UTC days before `cbf7541`):
 
-| Version | Status | 2019 | 2026 | Run date (data through) |
-|---|---|---|---|---|
-| **v6** | **`current.yaml`** | −5.29% (−21.12%), −0.27 | +168.66% (−18.56%), 2.31 | 2026-12-20 (18 Dec) |
-| v5 | rejected stamp | −4.65% (−21.00%), −0.22 | +94.43% (−34.59%), 1.59 | 2026-12-20 (18 Dec) |
-| v4 | fallback stamp | −4.63% (−20.92%), −0.23 *(UTC: −0.21)* | +149.32% (−18.27%), 2.17 *(UTC: 1.68)* | 2026-12-20 (18 Dec) |
-| C1 (v3) | rejected stamp | −6.57% (−21.61%), −0.29 | +127.63% (−26.57%), 1.46 | 2026-12-19 (18 Dec) |
-| v2 finalist | rejected (unstamped) | −8.36% (−24.53%), −0.43 | +94.42% (−29.17%), 1.28 | 2026-12-18 (13 Dec) |
-| v1 | original stamp | −5.58% (−22.06%), −0.28 | +149.68% (−18.27%), 1.68 | 2026-12-19 (18 Dec) |
+| Version | Status | 2018 | 2019 | 2026 | Run date (data through) |
+|---|---|---|---|---|---|
+| **v6** | **`current.yaml`** | −14.60% (−18.33%), −1.31 | −5.29% (−21.12%), −0.27 | +168.66% (−18.56%), 2.31 | 2026-12-20 (18 Dec); 2018 on 2026-12-21 |
+| v5 | rejected stamp | — | −4.65% (−21.00%), −0.22 | +94.43% (−34.59%), 1.59 | 2026-12-20 (18 Dec) |
+| v4 | fallback stamp | −13.50% (−18.12%), −1.24 | −4.63% (−20.92%), −0.23 *(UTC: −0.21)* | +149.32% (−18.27%), 2.17 *(UTC: 1.68)* | 2026-12-20 (18 Dec); 2018 on 2026-12-21 |
+| C1 (v3) | rejected stamp | — | −6.57% (−21.61%), −0.29 | +127.63% (−26.57%), 1.46 | 2026-12-19 (18 Dec) |
+| v2 finalist | rejected (unstamped) | — | −8.36% (−24.53%), −0.43 | +94.42% (−29.17%), 1.28 | 2026-12-18 (13 Dec) |
+| v1 | original stamp | — | −5.58% (−22.06%), −0.28 | +149.68% (−18.27%), 1.68 | 2026-12-19 (18 Dec) |
 
 ## Configuration
 
@@ -61,7 +62,8 @@ and `trend_based_gates_v5` is v4 plus `fix_bounce` (post-LBMA PM fix long overla
 - **Live execution & `v6` slippage:** archived `ICMarketsEU-Demo` ticks average $0.086/oz spread (matching the $0.08
   config), but live Raw Spread quotes and fill slippage are unmeasured — especially at `10:25` and `10:35` London,
   where +$0.06/oz/side extra slippage ($0.20/oz effective spread / $0.27/oz all-in RT) erases `v6`'s 2023–25 Sharpe
-  edge (revert to `v4` if live fills exceed that).
+  edge (revert to `v4` if live fills exceed that). In the quiet, ~$1,300 years (2018, 2019) the window's gross loss
+  didn't pay for `v6`'s extra round trips even at configured costs.
 - **Crossover timing & filters vs. delay:** `ema_sep` + `nochop` and a fixed 6h/12h entry delay both remain open
   candidates for risk control; within crossover longs, the filters cleared the 95th shift percentile only in 2023–25.
 - **No-chop entry quality:** can entry-time information distinguish the losing 23-close trades from those where
@@ -70,7 +72,8 @@ and `trend_based_gates_v5` is v4 plus `fix_bounce` (post-LBMA PM fix long overla
   pending fresh data.
 - **June block:** picked on 2020–25; future Junes outside the tuning sample remain the real test.
 - **Regime dependence & timing transfer:** 2025 drove most of 2020–25 profit and mirrored-gold / shift tests were
-  mixed; how much of the core trend edge persists outside strong multi-day rallies?
+  mixed; how much of the core trend edge persists outside strong multi-day rallies? v6 lost in both quiet years
+  before 2020 (2018 −14.60%, 2019 −5.29%); v4 did too (−13.50%, −4.63%).
 - **Untested cross-asset data (`corr`):** XAGUSD and EURUSD aren't downloaded, leaving `corr` the one existing gate
   never tested (retuning existing XAUUSD-only gates and ER/PM-bounce overlays stopped transferring; `Sizing` closed).
 
@@ -89,6 +92,57 @@ The strategy's rules and parameters are February's, apart from sizing and AM auc
 | 2026-12-20 | Sizing: every trade at 2 oz instead of `ema_strength_sizing` (v4 becomes `current.yaml`) | 394.24% | `f89ae28` |
 | 2026-12-20 | Sharpe: daily returns on New York 17:00 trading days instead of UTC calendar days (Sharpe 0.61/2.10 → 0.65/2.28) | 394.24% | `cbf7541` |
 | 2026-12-20 | AM auction avoidance: flat `10:25–10:35` London via `clock_block` after `shock_exit` (v6 becomes `current.yaml`) | 412.46% | `2b2e43e` |
+
+---
+
+## 2026-12-21 · v4 on 2018, against v6
+*Author: Opus 5.5*
+
+At the user's request, frozen v4 on 2018 too, after v6 (entry below). v6 is v4 plus the flat window across the
+10:30 London auction, so the pair tests that window on a year where it wasn't found.
+
+| 2018 | Return | Max drawdown | Sharpe | Trades | Costs + swap |
+|---|---|---|---|---:|---:|
+| v4 | −13.50% | −18.12% | −1.24 | 157 | $63.32 |
+| v6 | −14.60% | −18.33% | −1.31 | 208 | $78.62 |
+
+- v4 lost too: gross −$71.66 (v6 −$67.43), the same Q2–Q3 losses, and Q4 −$8.90 gross where v6 made +$9.40.
+- Window: v4 was long through 10:25–10:35 on 52 days and lost $4.23 gross there (a mean −0.38 bp a day), negative on
+  51.9% of them. It is the ninth year of nine with a gross loss, but too small to pay v6's $15.30 of extra round
+  trips: v6 is $11.07 behind, as in 2019 ($6.57 behind). So far it has paid mainly in volatile years (2020, 2025, 2026).
+- Decision: none; `current.yaml` stays v6. $11 is within noise, and 2018 has now compared v4 and v6, so it shouldn't
+  be used to choose between them again.
+- [Report](reports/studies/holdout_2018.md). Code `977e93e` plus the extended calendar and rates.
+- Rerun: `python holdout_2018_v4.py` (from the report)
+
+---
+
+## 2026-12-21 · v6 on 2018, a new untouched year
+*Author: Opus 5.5*
+
+At the user's request, one run of frozen v6 on 2018. Its prices had never been downloaded, so no version or
+setting was chosen with it. Gold was quiet ($1,160–1,370) and ended 1.6% down. The stamp ran unchanged; only an
+in-memory copy of the config gets the 2018 period. No other version was run, and no decision rule was set beforehand.
+
+| 2018 | Return | Max drawdown | Sharpe (95% CI) |
+|---|---|---|---|
+| v6 | −14.60% | −18.33% | −1.31 (−3.13 to 0.11) |
+| Buy & hold, no costs | −1.59% | −14.93% | −0.23 |
+
+- Net −$146.04: gross −$67.43, commission and spread $62.40 over 208 trades, swap $16.22. The drawdown is still
+  open at the year's last close.
+- Gross lost $107 in Q2–Q3, as gold slid to its August low, and made $9 in Q4, when gold rose $91/oz. At 2018's price the
+  $0.15/oz round trip is about 1.2 bp, 3.4 times its weight at $4,300.
+- Meaning: worse than any tuning year (the weakest, 2021, made +3.28%). With 2019, v6 has lost in both quiet years
+  before 2020. Its edge appears to need a strong, volatile trend, and the persistence study (19 December) found no
+  way to see those months coming.
+- Decision: none; v6 stays in `current.yaml`. 2018 is spent for v6 and isn't added to the config's periods.
+- Data: `quantlab-download --symbols XAUUSD --start 2017-12-11 --end 2018-12-10`; no errors, Good Friday missing,
+  three 15-minute gaps. FOMC calendar extended to the 13 December 2017 statement and fed funds to 1 December 2017.
+  The tuning periods and the 2019 warm-up positions are unchanged.
+- [Report and reproduction script](reports/studies/holdout_2018.md). Code `977e93e` plus the extended calendar and
+  rates (calendar+rates `e1a199bad715`).
+- Rerun: `python holdout_2018.py` (from the report)
 
 ---
 

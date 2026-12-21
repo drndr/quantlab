@@ -8,5 +8,5 @@ backtest charges overnight swap on long positions at this rate plus a broker mar
 Runs past the end of the file use the last rate and warn after two weeks. To update it, from the repo root:
 
 ```powershell
-Invoke-WebRequest "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFF&cosd=2018-12-01" -OutFile data/rates/fed_funds.csv
+Invoke-WebRequest "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFF&cosd=2017-12-01" -OutFile data/rates/fed_funds.csv
 ```
