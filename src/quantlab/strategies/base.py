@@ -116,10 +116,17 @@ class StrategyBase:
 
         # Generate positions
         positions = self.generate_positions(prices, context=context)
+        bars_5m = context.get("bars_5m") if context else None
+        low = bars_5m["low"] if isinstance(bars_5m, pd.DataFrame) and "low" in bars_5m else None
+        high = bars_5m["high"] if isinstance(bars_5m, pd.DataFrame) and "high" in bars_5m else None
         if evaluate_from is not None:
             # Indicators were warmed up on the bars before `evaluate_from`;
             # trade and measure only from there.
             prices = prices[prices.index >= evaluate_from]
+            if low is not None:
+                low = low[low.index >= evaluate_from]
+            if high is not None:
+                high = high[high.index >= evaluate_from]
         swap = None
         if config.swap_long_over_fed_funds is not None:
             from ..engine.swap import load_fed_funds, long_swap_per_oz
@@ -142,6 +149,8 @@ class StrategyBase:
             max_size=config.max_size,
             margin_policy=config.margin_policy,
             swap_per_unit=swap,
+            low=low,
+            high=high,
         )
 
         return BacktestResult(df=df)

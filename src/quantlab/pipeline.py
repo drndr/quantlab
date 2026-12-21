@@ -203,6 +203,7 @@ def prepare_periods(
             )
             load_start = min(first_day, start)
         context = {
+            "bars_5m": data.get("bars_5m"),
             "bars_15m": data.get("bars_15m"),
             "prices_xag": data.get("prices_xag"),
             "prices_eur": data.get("prices_eur"),

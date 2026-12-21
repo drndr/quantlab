@@ -134,3 +134,25 @@ def test_no_margin_warning_with_enough_equity_or_without_leverage() -> None:
         backtest_positions_account_margin(
             prices=SLIDE, positions_size=SLIDE_POS, lag=0, initial_capital=1000.0, leverage=None
         )
+
+
+def test_intrabar_low_wick_warns_even_when_close_recovers() -> None:
+    # 2 oz long from $2,000 on $1,000 at 1:20 (margin $200): bar 2 wicks down to $1,550
+    # (intrabar equity $100 -> 50% margin level) before recovering to close at $1,980 ($960 equity).
+    idx = pd.date_range("2026-01-01", periods=5, freq="5min", tz="UTC")
+    close = pd.Series([2000.0, 2000.0, 1980.0, 1990.0, 2000.0], index=idx)
+    low = pd.Series([1500.0, 2000.0, 1550.0, 1980.0, 1990.0], index=idx)  # bar 0 is flat -> must NOT warn
+    pos = pd.Series([0.0, 2.0, 2.0, 2.0, 0.0], index=idx)
+
+    # Without low: close-only check sees 485% margin -> no warning.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        bt_close = backtest_positions_account_margin(prices=close, positions_size=pos, lag=0, initial_capital=1000.0)
+
+    # With low: bar 2 wick breaches 100% (50% intrabar) and warns without altering equity or positions.
+    with pytest.warns(UserWarning, match=r"below 100% at 2026-01-01 00:10\+00:00, lowest 50% .* \(intrabar\) "
+                      r"\(equity \$100\.00, margin \$200\.00\)"):
+        bt_intra = backtest_positions_account_margin(
+            prices=close, positions_size=pos, lag=0, initial_capital=1000.0, low=low, high=close
+        )
+    pd.testing.assert_frame_equal(bt_intra, bt_close)

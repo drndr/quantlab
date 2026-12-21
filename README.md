@@ -162,8 +162,8 @@ includes holdouts. Purple stripes mark holdouts, which stay out of scoring.
   **Start date sensitivity** restarts the account each month with the normal warm-up and at least
   12 calendar months through the same last close. Select a metric and hover, tap or use the arrow keys
   to inspect a start. These overlapping runs include holdouts and stay out of scoring. Survival checks
-  positive equity and, for leveraged runs, a margin level above 50% at every close. The engine does
-  not force liquidation or test intrabar lows.
+  positive equity and, for leveraged runs, a margin level above 50% at every bar (including 5m intrabar
+  lows/highs). Forced liquidation is not simulated.
   When IC Markets demo bars are available, it also compares equity and positions across both
   feeds on the latest holdout, using identical cost settings.
 

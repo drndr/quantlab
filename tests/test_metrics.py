@@ -28,6 +28,18 @@ def test_start_metrics_distinguish_drawdowns_and_check_margin_before_exit():
     assert start_metrics(frame, prices, 1000, 20)["sharpe"] is None
 
 
+def test_start_metrics_catches_intrabar_stop_out_when_closes_recover():
+    index = pd.date_range("2022-01-01", periods=4, freq="5min", tz="UTC")
+    prices = pd.Series([2000.0, 2000.0, 1980.0, 2000.0], index=index)
+    low = pd.Series([2000.0, 2000.0, 1550.0, 1980.0], index=index)  # bar 2 wick -> equity $100, margin $200 (50%)
+    frame = pd.DataFrame({"equity": [1000.0, 1000.0, 960.0, 1000.0],
+                          "contract_units": [2.0, 2.0, 2.0, 0.0]}, index=index)
+    close_only = start_metrics(frame, prices, 1000.0, 20.0)
+    assert close_only["survived"] and close_only["minimum"] == 960.0
+    intrabar = start_metrics(frame, prices, 1000.0, 20.0, low=low, high=prices)
+    assert not intrabar["survived"] and intrabar["minimum"] == 100.0
+
+
 def test_sharpe_constant_is_nan():
     # Flat equity => 0 daily returns => std=0 => Sharpe is undefined (nan)
     idx = pd.date_range("2025-01-01", periods=10, freq="D", tz="UTC")

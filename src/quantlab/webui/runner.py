@@ -45,7 +45,10 @@ def start_date_sensitivity(cfg: dict, baseline: str | None = None) -> dict:
         else:
             frame = run_config_periods(cfg, prepared=[p], bt_config=config)[p.name]
         leverage = None if baseline == "buy_and_hold" else config.leverage
-        rows.append({"start": p.name, **start_metrics(frame, p.prices, config.initial_capital, leverage)})
+        bars_5m = p.context.get("bars_5m") if p.context else None
+        lo = bars_5m["low"] if isinstance(bars_5m, pd.DataFrame) and "low" in bars_5m else None
+        hi = bars_5m["high"] if isinstance(bars_5m, pd.DataFrame) and "high" in bars_5m else None
+        rows.append({"start": p.name, **start_metrics(frame, p.prices, config.initial_capital, leverage, low=lo, high=hi)})
     return {"rows": rows, "through": last.isoformat(), "capital": config.initial_capital,
             "holdouts": bool(holdout_names(cfg)), "leveraged": baseline != "buy_and_hold"}
 

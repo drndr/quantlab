@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pandas as pd
 
-from .backtest import STOP_OUT_LEVEL, margin_levels
+from .backtest import STOP_OUT_LEVEL, intrabar_equity_low, margin_levels
 from .trades import build_trade_ledger, trade_concentration, trade_summary, trade_windows
 
 if TYPE_CHECKING:
@@ -205,14 +205,28 @@ def max_drawdown_dollars(equity: pd.Series) -> float:
     return float((equity - equity.cummax()).min())
 
 
-def start_metrics(frame: pd.DataFrame, prices: pd.Series, capital: float, leverage: float | None) -> dict:
-    """One fresh account. Check stop-out at closes without simulating liquidation."""
+def start_metrics(
+    frame: pd.DataFrame,
+    prices: pd.Series,
+    capital: float,
+    leverage: float | None,
+    *,
+    low: pd.Series | None = None,
+    high: pd.Series | None = None,
+) -> dict:
+    """One fresh account. Check stop-out at closes and (when provided) intrabar lows/highs without simulating liquidation."""
     equity = frame["equity"]
-    minimum = float(equity.min())
+    px = prices.loc[frame.index].to_numpy(dtype=float)
+    eq_arr = equity.to_numpy(dtype=float)
+    units = frame["contract_units"].to_numpy(dtype=float)
+    swap = frame["swap"].to_numpy(dtype=float) if "swap" in frame else None
+    lo = None if low is None else low.reindex(frame.index).fillna(prices.loc[frame.index]).to_numpy(dtype=float)
+    hi = None if high is None else high.reindex(frame.index).fillna(prices.loc[frame.index]).to_numpy(dtype=float)
+    eq_low = intrabar_equity_low(px, eq_arr, units, low=lo, high=hi, swap=swap)
+    minimum = float(eq_low.min())
     survived = minimum > 0
     if leverage is not None:
-        levels = margin_levels(prices.loc[frame.index].to_numpy(), equity.to_numpy(),
-                               frame["contract_units"].to_numpy(), leverage)
+        levels = margin_levels(px, eq_arr, units, leverage, low=lo, high=hi, swap=swap)
         survived = survived and bool((levels > STOP_OUT_LEVEL).all())
     ratio = sharpe(equity)
     return {

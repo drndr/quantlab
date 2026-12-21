@@ -108,33 +108,102 @@ def _bt_loop(
 _bt_loop_numba = njit(cache=True)(_bt_loop) if njit is not None else None
 
 
-def margin_levels(price: np.ndarray, equity: np.ndarray, units: np.ndarray, leverage: float) -> np.ndarray:
-    """Equity / margin on units carried into each close, including the exit bar."""
+def intrabar_equity_low(
+    price: np.ndarray,
+    equity: np.ndarray,
+    units: np.ndarray,
+    *,
+    low: np.ndarray | None = None,
+    high: np.ndarray | None = None,
+    swap: np.ndarray | None = None,
+) -> np.ndarray:
+    """Worst equity experienced during each bar (combining intrabar adverse extreme and bar close).
+
+    During bar t, the open position is held[t] = units[t-1]. Its worst intrabar price is low[t]
+    when long (held > 0) and high[t] when short (held < 0), before bar t's closing trade costs
+    (while conservatively including swap[t]). Taking min(close_equity, intrabar_equity) ensures
+    closing trade costs are also reflected.
+    """
+    n = len(price)
+    if n == 0 or (low is None and high is None):
+        return np.asarray(equity, dtype=np.float64)
     held = np.concatenate([[0.0], units[:-1]])
-    margin = np.abs(held * price) / float(leverage)
-    return np.divide(equity, margin, out=np.full(len(price), np.inf), where=margin > 0)
+    prev_px = np.concatenate([[price[0]], price[:-1]])
+    prev_eq = np.concatenate([[equity[0]], equity[:-1]])
+    sw = np.zeros(n, dtype=np.float64) if swap is None else swap
+    lo = price if low is None else low
+    hi = price if high is None else high
+    worst_px = np.where(held >= 0.0, lo, hi)
+    eq_intra = prev_eq + held * (worst_px - prev_px) - sw
+    eq_intra = np.where(held != 0.0, eq_intra, equity)
+    return np.minimum(equity, eq_intra)
 
 
-def warn_on_low_margin(index: pd.Index, price: np.ndarray, equity: np.ndarray, units: np.ndarray, leverage: float) -> None:
-    """Warn if the margin level of an open position falls below MARGIN_CALL_LEVEL at any bar's close.
+def margin_levels(
+    price: np.ndarray,
+    equity: np.ndarray,
+    units: np.ndarray,
+    leverage: float,
+    *,
+    low: np.ndarray | None = None,
+    high: np.ndarray | None = None,
+    swap: np.ndarray | None = None,
+) -> np.ndarray:
+    """Equity / margin on units carried into each bar, checking intrabar extremes when low/high are given."""
+    held = np.concatenate([[0.0], units[:-1]])
+    margin_close = np.abs(held * price) / float(leverage)
+    level = np.divide(equity, margin_close, out=np.full(len(price), np.inf), where=margin_close > 0)
+    if low is None and high is None:
+        return level
+    eq_low = intrabar_equity_low(price, equity, units, low=low, high=high, swap=swap)
+    prev_px = np.concatenate([[price[0]], price[:-1]])
+    # Conservatively anchor intrabar required margin to max(close, prev_close) so a sudden drop
+    # cannot shrink required margin and mask a breach.
+    margin_ref = np.abs(held * np.maximum(price, prev_px)) / float(leverage)
+    level_intra = np.divide(eq_low, margin_ref, out=np.full(len(price), np.inf), where=margin_ref > 0)
+    return np.minimum(level, level_intra)
+
+
+def warn_on_low_margin(
+    index: pd.Index,
+    price: np.ndarray,
+    equity: np.ndarray,
+    units: np.ndarray,
+    leverage: float,
+    *,
+    low: np.ndarray | None = None,
+    high: np.ndarray | None = None,
+    swap: np.ndarray | None = None,
+) -> None:
+    """Warn if the margin level of an open position falls below MARGIN_CALL_LEVEL.
 
     `units` are the contract units the engine returns (held from each bar's close), so the position
-    open during bar t is units[t-1], measured at bar t's close: before an exit at t fills.
-    Closes only: a bar's low can be lower.
+    open during bar t is units[t-1]. Checks each bar's close and, when `low`/`high` are provided,
+    its intrabar adverse extreme before any exit at bar t fills.
     """
-    level = margin_levels(price, equity, units, leverage)
+    level = margin_levels(price, equity, units, leverage, low=low, high=high, swap=swap)
     below = np.flatnonzero(level < MARGIN_CALL_LEVEL)
     if not len(below):
         return
-    low = int(np.argmin(level))
-    margin = abs(units[low - 1] * price[low]) / leverage
+    worst = int(np.argmin(level))
+    held_w = abs(float(units[worst - 1])) if worst > 0 else 0.0
+    margin_close = held_w * float(price[worst]) / float(leverage)
+    level_close = float(equity[worst]) / margin_close if margin_close > 0 else np.inf
+    if (low is not None or high is not None) and level[worst] < level_close:
+        eq_w = float(intrabar_equity_low(price, equity, units, low=low, high=high, swap=swap)[worst])
+        margin_w = held_w * max(float(price[worst]), float(price[worst - 1])) / float(leverage)
+        where = " (intrabar)"
+    else:
+        eq_w = float(equity[worst])
+        margin_w = margin_close
+        where = ""
 
     def when(i: int) -> str:
         return pd.Timestamp(index[i]).isoformat(sep=" ", timespec="minutes")
 
     warnings.warn(
         f"Margin level (equity / margin in use) fell below {MARGIN_CALL_LEVEL:.0%} at {when(below[0])}, "
-        f"lowest {level[low]:.0%} at {when(low)} (equity ${equity[low]:,.2f}, margin ${margin:,.2f}). "
+        f"lowest {level[worst]:.0%} at {when(worst)}{where} (equity ${eq_w:,.2f}, margin ${margin_w:,.2f}). "
         f"A broker would call margin and close the position at its stop-out level (IC Markets: {STOP_OUT_LEVEL:.0%}); "
         "the backtest does neither, so results from then on are not what the account would get.",
         stacklevel=3,
@@ -156,6 +225,8 @@ def backtest_positions_account_margin(
     margin_policy: str = "skip_entry",  # skip_entry | allow_negative
     use_numba: bool | None = None,
     swap_per_unit: pd.Series | None = None,
+    low: pd.Series | None = None,
+    high: pd.Series | None = None,
 ) -> pd.DataFrame:
     """Backtest a 1D strategy using a simple *account + margin* model.
 
@@ -247,7 +318,12 @@ def backtest_positions_account_margin(
     )
 
     if leverage is not None:
-        warn_on_low_margin(px.index, px_arr, eq_arr, units_arr, leverage)
+        low_arr = None if low is None else low.reindex(px.index).fillna(px).to_numpy(dtype=np.float64)
+        high_arr = None if high is None else high.reindex(px.index).fillna(px).to_numpy(dtype=np.float64)
+        warn_on_low_margin(
+            px.index, px_arr, eq_arr, units_arr, leverage,
+            low=low_arr, high=high_arr, swap=swap_arr,
+        )
 
     eq_s = pd.Series(eq_arr, index=px.index, name="equity")
     pnl_s = pd.Series(pnl_arr, index=px.index, name="pnl")

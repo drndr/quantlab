@@ -86,9 +86,9 @@ def _start_section(starts: dict) -> str:
     survived = sum(r["survived"] for r in rows)
     profitable = sum(r["pnl"] > 0 for r in rows)
     breached = sum(r["dd"] < -20 for r in rows)
-    rule = (f"Survival requires positive equity and margin level above {STOP_OUT_LEVEL:.0%} at every close. "
+    rule = (f"Survival requires positive equity and margin level above {STOP_OUT_LEVEL:.0%} at every bar (including 5m intrabar lows/highs). "
             "Forced liquidation is not simulated." if starts["leveraged"] else
-            "Survival requires positive equity at every close. Buy &amp; hold is unlevered.")
+            "Survival requires positive equity at every bar (including 5m intrabar lows). Buy &amp; hold is unlevered.")
     metrics = {"pnl": "Net P&L", "sharpe": "Sharpe", "dd": "Max DD (%)",
                "dollars": "Max DD ($)", "minimum": "Min equity"}
     buttons = "".join(f'<button type="button" data-key="{k}">{escape(label)}</button>'
