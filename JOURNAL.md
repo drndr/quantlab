@@ -25,7 +25,8 @@ Baselines: buy & hold 156.08%, MA crossover 151.54%, mean reversion −36.21%.
 
 Not used for tuning; run only when the user asks (the explorer shows 2019 and 2026 in every report, excluded from
 scoring; 2018 is not a configured period, so it doesn't). Return (max drawdown), Sharpe (NY 17:00 days; v1–v3 ran
-under UTC days before `cbf7541`):
+under UTC days before `cbf7541`). The table resets each year. The [continuous 2018–19 study](reports/studies/continuous_2018_2019.md)
+ran v6 and v4 through 31 December 2019 on 2026-12-21, with a separate 2019 reset control for each.
 
 | Version | Status | 2018 | 2019 | 2026 | Run date (data through) |
 |---|---|---|---|---|---|
@@ -72,8 +73,11 @@ and `trend_based_gates_v5` is v4 plus `fix_bounce` (post-LBMA PM fix long overla
   pending fresh data.
 - **June block:** picked on 2020–25; future Junes outside the tuning sample remain the real test.
 - **Regime dependence & timing transfer:** 2025 drove most of 2020–25 profit and mirrored-gold / shift tests were
-  mixed; how much of the core trend edge persists outside strong multi-day rallies? v6 lost in both quiet years
-  before 2020 (2018 −14.60%, 2019 −5.29%); v4 did too (−13.50%, −4.63%).
+  mixed; how much of the core trend edge persists outside strong multi-day rallies? V6 lost in both 2018 and
+  2019 (−14.60%, −5.29% on separate accounts). Even as gold rose $234.92/oz in 2019, v6 earned only $32.99
+  gross against $85.90 in costs.
+- **Account risk:** how can the fixed-lot strategy meet the 20% drawdown limit through consecutive weak years?
+  On one $1,000 account through 2018–19, intrabar drawdown reached 28.10% for v6 and 27.15% for v4.
 - **Untested cross-asset data (`corr`):** XAGUSD and EURUSD aren't downloaded, leaving `corr` the one existing gate
   never tested (retuning existing XAUUSD-only gates and ER/PM-bounce overlays stopped transferring; `Sizing` closed).
 
@@ -92,6 +96,27 @@ The strategy's rules and parameters are February's, apart from sizing and AM auc
 | 2026-12-20 | Sizing: every trade at 2 oz instead of `ema_strength_sizing` (v4 becomes `current.yaml`) | 394.24% | `f89ae28` |
 | 2026-12-20 | Sharpe: daily returns on New York 17:00 trading days instead of UTC calendar days (Sharpe 0.61/2.10 → 0.65/2.28) | 394.24% | `cbf7541` |
 | 2026-12-20 | AM auction avoidance: flat `10:25–10:35` London via `clock_block` after `shock_exit` (v6 becomes `current.yaml`) | 412.46% | `2b2e43e` |
+
+---
+
+## 2026-12-21 · One account through 2018 and 2019
+*Author: Astra 6.3*
+
+Would carrying losses into 2019 breach 20% drawdown or the modeled 50% stop-out level? Both frozen
+strategies exceeded 20% in October 2019. Neither triggered a margin warning.
+
+| From $1,000 | End equity | Return | Close DD | Intrabar DD | Lowest margin level |
+|---|---:|---:|---:|---:|---:|
+| v6 | $801.05 | −19.90% | −28.02% | −28.10% | 506.6% |
+| v4 | $818.68 | −18.13% | −27.04% | −27.15% | 518.3% |
+
+V6's January 2018 peak was still unrecovered at the end of 2019. Its 2019 positions and dollar P&L
+matched a fresh account bar for bar. The smaller balance and earlier peak raised close drawdown from
+21.12% to 28.02%. Auction avoidance saved $12.37 gross at $30 extra cost across the two years.
+Both years were already inspected. Leave v6 frozen and keep live deployment on hold under the 20% limit.
+
+[Study and monthly data](reports/studies/continuous_2018_2019.md) · Engine and inputs `bcb71ee` ·
+Rerun with `python reports/studies/continuous_2018_2019.py --plot`.
 
 ---
 
