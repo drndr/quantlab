@@ -516,7 +516,7 @@ def _shift_text(study: dict) -> str:
     lines = [
         "\nTiming against circular shifts of the executed positions, USD. Global: every offset (exact).",
         f"Annual and quarterly: {study['replicates']} random combinations of each block's offsets (seed {study['seed']}).",
-        "Each scope measures timing from its own blocks' average oz. Gate increment = gated 1 oz - MA crossover.",
+        "Each scope measures timing from its own blocks' average oz. Gate increment = gated 1 oz - MA crossover (1 oz).",
         "Descriptive: the rules were chosen on these years, so a high percentile is not a p-value.",
     ]
     for name, scopes in study["periods"].items():
@@ -558,7 +558,7 @@ def _timing_text(payload: dict) -> str:
 
 
 def cmd_timing(args: argparse.Namespace) -> int:
-    """Average exposure and timing of the strategy, the strategy at 1 oz and its ungated signal.
+    """Average exposure and timing of the strategy, the strategy at 1 oz and its ungated signal at 1 oz.
 
     --shifts adds how their timing ranks among circular shifts of the same positions.
     --mirror runs them on gold mirrored in each period's first evaluation close (see mirror_period).
@@ -578,11 +578,12 @@ def cmd_timing(args: argparse.Namespace) -> int:
         }
         prepared = [mirror_period(p) for p in prepared]
     settings = backtest_config(cfg)
+    one_oz = replace(settings, max_size=1.0)  # caps trend.size too, so the gate increment compares equal sizes
     runs = {
         "strategy": run_config_periods(cfg, prepared=prepared, bt_config=settings),
-        "gated 1 oz": run_config_periods(cfg, prepared=prepared, bt_config=replace(settings, max_size=1.0)),
+        "gated 1 oz": run_config_periods(cfg, prepared=prepared, bt_config=one_oz),
         "MA crossover": run_config_periods(
-            cfg, prepared=prepared, bt_config=settings, strategy=TrendStrategy(**cfg["trend"])
+            cfg, prepared=prepared, bt_config=one_oz, strategy=TrendStrategy(**cfg["trend"])
         ),
     }
     by_period = {p.name: {run: frames[p.name] for run, frames in runs.items()} for p in prepared}

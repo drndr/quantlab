@@ -256,6 +256,21 @@ def test_timing_agrees_with_run_and_never_loads_holdouts(loads, tmp_path, capsys
     assert list(study["shifts"]["periods"]) == ["A", "B"]
 
 
+def test_timing_compares_the_gates_with_the_crossover_at_1_oz_when_the_strategy_trades_2(tmp_path, capsys):
+    path = tmp_path / "run.yaml"
+    path.write_text(yaml.safe_dump({**CFG, "trend": {**CFG["trend"], "size": 2.0}}), encoding="utf-8")
+    rnd.main(["timing", "--config", str(path), "--shifts", "20"])
+    out = _strict_json(capsys.readouterr().out)
+    for name, period in out["periods"].items():
+        total = period["windows"]["total"]
+        assert total["gated 1 oz"]["avg_units"] > 0
+        assert total["strategy"]["avg_units"] == pytest.approx(2 * total["gated 1 oz"]["avg_units"])
+        # No gates here, so at equal size they add nothing.
+        assert total["gated 1 oz"] == total["MA crossover"]
+        increment = out["shifts"]["periods"][name]["global"]["total"]["gate increment"]
+        assert increment["actual"] == pytest.approx(0, abs=1e-5)
+
+
 def test_mirrored_timing_is_labelled_and_reflects_each_period_in_its_first_close(tmp_path, capsys):
     path = tmp_path / "run.yaml"
     path.write_text(yaml.safe_dump(CFG), encoding="utf-8")
